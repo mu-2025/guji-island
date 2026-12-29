@@ -16,14 +16,14 @@
 | `BUILD.txt` | 构建号、完整提交号和精确源码链接 |
 | `SHA256SUMS` | 两个 ZIP 的校验值。在同目录运行 `shasum -a 256 -c SHA256SUMS` |
 | `*-local.zip` | 已构建的本地完整版，解压后按照 START.txt 用 Python 3.11+ 启动，无需安装 Node.js。模型和私人配置需自行准备 |
-| `*-lite.zip` | 轻量版静态文件和响应头规则，供独立验收。浏览器请通过 HTTPS 或回环地址访问 |
+| `*-lite.zip` | 轻量版静态文件和响应头规则，供独立验收和官方站点发布。浏览器请通过 HTTPS 或回环地址访问 |
 
 运行号与提交号一起标识版本，重跑同一次 Actions 保留同一运行号。需要重建时，在干净副本检出 `BUILD.txt` 对应提交，按[贡献指南](../CONTRIBUTING.md)执行检查，随后运行 `python3 scripts/package_build.py`。本地输出位于被忽略的 `builds/` 下。
 
 ## 单独发布 Cloudflare
 
-1. 确认目标主线提交的 `island-ci` 已成功，核对上一个线上版本与预期变更，取得该版本的单独发布确认。未确认时到此为止。
-2. 在干净工作区检出目标提交，按[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)重新构建轻量版、预检并手动发布。不要把 Cloudflare 凭据放入 CI 或仓库。
+1. 从成功的主线构建链接取得运行 ID，按[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)执行只读预检。核对完整提交号、上一个线上版本与预期变更，取得该版本的单独发布确认。未确认时到此为止。
+2. 用同一运行 ID 和确认的完整提交号执行发布命令。脚本从 GitHub 下载并校验原始轻量版产物，在临时目录预检并发布。无需本机重新构建，不要把 Cloudflare 凭据放入 CI 或仓库。
 3. 在[官方站点](https://island.musama.tech/)验证首页、进入小岛、造物、刷新及旧档兼容性，记录提交号和 Cloudflare 版本。失败时先保留现场，回滚或重新发布也需单独确认。
 
 ## 维护规则

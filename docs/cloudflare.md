@@ -42,23 +42,34 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ## 发布到 Cloudflare
 
-合并 PR 后，GitHub Actions 自动构建并保存[两个版本的下载包](releases.md)。官方站点只在目标主线提交通过检查、维护者对该版本单独确认后手动发布。下列部署命令不要放进自动构建流程。
+官方站点使用 [GitHub Actions 主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) 的轻量版 ZIP。推送只触发构建。发布者在本机使用 GitHub CLI、Python 3.11+ 和 Node.js 24，无需安装项目依赖或重新构建。Cloudflare 凭据留在本机。
 
-[Wrangler 配置](../wrangler.jsonc) 只选择 `dist-lite/`，使用 [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/get-started/) 提供静态文件。官方站点的[自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 在 Cloudflare 控制台绑定到 `guji-island`，仓库配置不写入该绑定。不要上传整个源码目录或本机服务配置。构建后运行预检。
+### 预检
 
-```sh
-npx wrangler@4 deploy --dry-run
-```
-
-发布者本人在浏览器完成授权。确认账户、项目名称和发布内容，首次部署前检查是否已有同名 Worker。自行托管时先把配置里的名字换成自己的项目名。
+在官方仓库根目录运行。确保 `gh` 已登录且能下载产物。将 `RUN_ID` 替换为成功运行链接 `/actions/runs/RUN_ID` 末尾的数字，注意与页面显示的构建序号区分。
 
 ```sh
-npx wrangler@4 login
-npx wrangler@4 whoami
-npx wrangler@4 deploy
+git fetch origin main
+python3 -m scripts.deploy_lite RUN_ID
 ```
 
-每次发布前重新构建和预检。官方版本发布后，在 [island.musama.tech](https://island.musama.tech/) 确认首页、进入小岛和刷新读档正常。自行托管时使用自己的 HTTPS 地址。推送 Git 提交不会自动发布，也不需要将 Cloudflare 登录信息写入仓库。
+[发布脚本](../scripts/deploy_lite.py)只接受官方仓库由 main 推送触发、已成功的 CI 构建。脚本校验 GitHub 产物摘要、版本记录和轻量版 ZIP 的 SHA256，只解出允许的静态资源，检查响应头，并从本机 Git 对象库读取目标提交的 Wrangler 配置。临时目录与本机已有的 `dist-lite/` 隔离。默认仅执行 Wrangler 预检，不会发布。
+
+产物保留 30 天。产物过期、校验失败或本机缺少对应提交时，脚本中止。可补全 Git 历史或选择另一份通过检查的主线构建，重新核对版本。不要用本机编译结果替代缺失的发布包。
+
+### 确认并发布
+
+核对预检输出的完整提交号、变更范围和目标 Worker `guji-island`。用 `npx wrangler@4 whoami` 核对 Cloudflare 账户，登录失效时由发布者本人执行 `npx wrangler@4 login`。**取得该版本的单独发布确认后**，使用相同的运行 ID，将 `FULL_SHA` 替换为已确认的 40 位提交号。
+
+```sh
+python3 -m scripts.deploy_lite RUN_ID --publish FULL_SHA
+```
+
+脚本再次核验版本和产物，预检通过后在同一临时目录用 Wrangler 发布。仅上传轻量版静态资源。发布后按[发布清单](releases.md#单独发布-cloudflare)验收 [island.musama.tech](https://island.musama.tech/) 并记录版本。
+
+### 自行托管
+
+自行托管可按上方本机验证步骤构建，在 [Wrangler 配置](../wrangler.jsonc) 中改用自己的项目名和账户，核对 `dist-lite/` 后使用 Wrangler 预检和部署。官方[自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 在 Cloudflare 控制台绑定，仓库配置不包含域名。
 
 ## 存档和域名
 
