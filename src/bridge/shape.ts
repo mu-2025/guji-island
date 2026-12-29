@@ -55,6 +55,7 @@ export class Shape {
       const a = g.getAttribute(tag);
       if (a) {
         check(a.array.length === v.length);
+        g.userData.deforming = true;
         a.array.set(v);
         a.needsUpdate = true;
       } else {

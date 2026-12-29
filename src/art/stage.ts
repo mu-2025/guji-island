@@ -1,4 +1,5 @@
 import * as T from "three";
+import { IslandBatches } from "./batches";
 import { FrameRate } from "./frame-rate";
 import { overview } from "./framing";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -64,6 +65,7 @@ export class Stage {
   private width = 1;
   private height = 1;
   private frame = 0;
+  private batches = new IslandBatches();
   private rate = new FrameRate();
   private prev = 0;
   private anim = 0;
@@ -588,24 +590,39 @@ export class Stage {
   private refreshScenery(w: World, now: number) {
     if (!this.ground || now < this.nextSceneryCheck) return;
     this.nextSceneryCheck = now + 500;
-    const meshes: T.Mesh[] = [];
+    // Use the same world-space spheres as Mesh.raycast to reject whole creations
+    // before testing individual parts. Recompute after motion and deformation.
+    const targets: { bounds: T.Box3; meshes: T.Mesh[] }[] = [];
+    const sphere = new T.Sphere();
+    const corner = new T.Vector3();
     for (const e of w.entities) {
       const a = this.actors.get(e.id);
       if (!a?.custom || !a.group.visible || (e.role !== "object" && e.role !== "shelter")) continue;
       a.group.updateMatrixWorld(true);
+      const bounds = new T.Box3();
+      const meshes: T.Mesh[] = [];
       a.figure.root.traverseVisible((o) => {
-        if (o instanceof T.Mesh && o.material.opacity > 0.4) meshes.push(o);
+        if (!(o instanceof T.Mesh) || o.material.opacity <= 0.4) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+        bounds.expandByPoint(corner.copy(sphere.center).addScalar(sphere.radius));
+        bounds.expandByPoint(corner.copy(sphere.center).subScalar(sphere.radius));
+        meshes.push(o);
       });
+      if (meshes.length) targets.push({ bounds, meshes });
     }
     const ray = new T.Raycaster(v(0, 0, 0), v(0, -1, 0), 0, 0.78);
     for (const clump of this.ground.children) {
       if (!clump.userData.scenery) continue;
       const pos = clump.position;
       clump.visible =
-        !meshes.length ||
+        !targets.length ||
         ![0, -0.33, 0.33].some((dx) => {
           ray.ray.origin.set(pos.x + dx, pos.y + 0.57, pos.z);
-          return ray.intersectObjects(meshes, false).length > 0;
+          return targets.some(
+            ({ bounds, meshes }) =>
+              ray.ray.intersectsBox(bounds) && ray.intersectObjects(meshes, false).length > 0,
+          );
         });
     }
   }
@@ -704,7 +721,7 @@ export class Stage {
         this.guide.scale.y = a.y - floor;
       }
     }
-    this.gl.render(this.scene, this.camera);
+    this.batches.render(this.gl, this.scene, this.camera, this.actors);
     if (init || !speed) this.rate.reset();
     else this.rate.sample(performance.now(), this.ui.onSlow);
     if (!this.canvas.dataset.painted) this.canvas.dataset.painted = "yes";
@@ -741,6 +758,7 @@ export class Stage {
     this.canvas.removeEventListener("webglcontextlost", this.lost);
     this.canvas.removeEventListener("webglcontextrestored", this.restored);
     this.controls.dispose();
+    this.batches.dispose();
     for (const a of this.actors.values()) a.dispose();
     this.actors.clear();
     dispose(this.scene);

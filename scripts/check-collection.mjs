@@ -1,4 +1,5 @@
 // Exercise the actual creation, revision, QuickJS and simulation paths without a model or user save.
+import { checkBatches } from "./check-batches.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
@@ -20,6 +21,7 @@ try {
   const { openScene } = await use("bridge/art-vm");
   const { start, native, capacity, make } = await use("engine/library");
   const { FrameRate } = await use("art/frame-rate");
+  checkBatches((await use("art/batches")).IslandBatches);
   const monitor = new FrameRate();
   let warnings = 0;
   let time = 0;

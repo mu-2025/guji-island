@@ -125,6 +125,7 @@ function dynamic(
   return {
     root,
     loaded,
+    modelRoot: () => instance?.root,
     painted: () => instance?.painted(),
     step(t, subject, night, walk, _wind, traveled) {
       if (walk > 0.25) walkingUntil = t + 0.17;

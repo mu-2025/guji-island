@@ -16,6 +16,7 @@ export type Figure = {
   ) => void;
   drop?: () => void;
   loaded?: Promise<void>;
+  modelRoot?: () => T.Group | undefined;
   painted?: () => Promise<void> | undefined;
 };
 export const TAU = Math.PI * 2;
