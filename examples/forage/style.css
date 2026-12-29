@@ -1,0 +1,106 @@
+* { box-sizing:border-box }
+:root { color:#173f38; background:#f6f5eb; font:16px/1.5 system-ui,sans-serif; --green:#086e59 }
+body,h1,h2,h3,p,ol { margin:0 }
+main { max-width:1240px; padding:22px 26px 40px; margin:auto }
+header, .row, .buttons, .brand, label, nav, button { display:flex; align-items:center; gap:9px }
+header, .row { justify-content:space-between }
+header { margin-bottom:16px }
+.brand { font-size:14px; font-weight:700; color:#4e7566 }
+.brand svg { width:23px; color:var(--green) }
+h1 { font-size:clamp(26px,3vw,36px); line-height:1.3; letter-spacing:-.035em }
+h2 { font-size:17px }
+button, select, input { font:inherit; color:inherit }
+button, select, input[type=text], #name { border:1px solid #d3e1d6; background:white; border-radius:12px; padding:9px 14px; cursor:pointer; font-size:15px; font-weight:650; justify-content:center }
+button:disabled { opacity:.45; cursor:default }
+button:enabled:hover { border-color:#0b886e; box-shadow:0 2px 4px #23493312 }
+:focus-visible { outline:3px solid #ea982c; outline-offset:2px }
+.primary { background:var(--green); border-color:var(--green); color:white }
+#play { min-width:135px }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) 316px; gap:18px; align-items:start }
+section, .speed, dialog { border:1px solid #dbe6da; background:white; border-radius:22px; padding:18px; box-shadow:0 3px 10px #20382105 }
+.editor { padding:0 }
+nav { padding:12px 14px 0; gap:4px; justify-content:space-between; flex-wrap:wrap }
+nav button { flex:1; padding:4px 6px; flex-direction:column; gap:0; border-color:transparent; border-radius:12px; font-size:13px; white-space:nowrap }
+nav button svg { width:35px; height:35px; overflow:visible }
+nav button[aria-pressed=true] { color:#065945; border-color:#55a787; background:#e2f6e7 }
+#hint { font-size:14px; color:#44645b; padding:9px 18px 12px; min-height:42px }
+#hint.error { color:#aa3a23 }
+#board { position:relative; touch-action:none; cursor:crosshair; user-select:none; -webkit-user-select:none }
+#map { display:block; width:100%; pointer-events:none; background:#b0df81 }
+#actor { transition:transform var(--duration,0s) linear }
+#actor.walk #stride { animation:bob .28s ease-in-out infinite alternate }
+@keyframes bob { to{ transform:translateY(-5px) rotate(-3deg) } }
+#ghost { opacity:.8 }
+.mapbar { padding:11px 16px; flex-wrap:wrap; justify-content:start; font-size:14px }
+.mapbar button { padding:6px 11px; font-size:14px }
+#clock { margin-left:auto; font-weight:650; font-variant-numeric:tabular-nums }
+input[type=checkbox], input[type=range] { accent-color:var(--green); margin:0; cursor:pointer }
+input[type=checkbox] { width:17px; height:17px }
+label { cursor:pointer; font-size:14px; gap:6px }
+aside { display:grid; gap:12px }
+small, footer, summary, p { font-size:14px; color:#527066 }
+#mode, #fridge { font-size:13px; font-weight:700; background:#e7f5e8; color:#116349; padding:4px 10px; border-radius:20px }
+#fridge.off { background:#fff0df; color:#964022 }
+h3 { font-size:24px; margin:12px 0 4px; overflow-wrap:anywhere }
+#explain { min-height:50px; margin-bottom:6px }
+#hunger { width:100%; height:22px }
+.scorehead { padding:11px 0 5px; margin-top:8px; border-top:1px solid #edf0e7; font-size:14px }
+#rank { max-height:210px; overflow:auto }
+#rank button { display:flex; width:100%; background:#f6f7f2; padding:7px 9px; margin-bottom:5px; border:1px solid transparent; justify-content:start; font-size:14px; gap:8px }
+#rank button.chosen { background:#fff4d1; color:#77460b; border-color:#f5d98b }
+#rank button:hover { border-color:#77b591 }
+#rank svg { width:31px; height:31px; flex-shrink:0 }
+#rank span { text-align:left; min-width:0; overflow-wrap:anywhere }
+#rank small { display:block; font-size:12px; font-weight:500 }
+#rank strong { margin-left:auto; font-size:15px; white-space:nowrap }
+summary { margin-top:9px; cursor:pointer; font-weight:650; color:#166b55 }
+details p,.settings p { margin-top:9px }
+.switches { margin-top:13px }
+.speed { padding:12px 16px }
+select { font-size:14px; padding:5px }
+.log { margin-top:16px }
+#journal { list-style:none; padding:0; margin-top:10px; max-height:142px; overflow:auto }
+li { font-size:14px; padding:5px; overflow-wrap:anywhere }
+li span { display:inline-block; min-width:65px; color:#608375; font-variant-numeric:tabular-nums }
+footer { font-size:13px; margin-top:16px }
+dialog { width:min(400px,94vw); color:inherit; padding:24px }
+dialog::backdrop { background:#0b2e2980 }
+dialog label { display:flex; flex-wrap:wrap; justify-content:space-between; font-size:15px; margin:12px 0 }
+dialog input[type=range],#name { width:100% }
+#name { cursor:text }
+dialog p { margin:12px 0 18px }
+@media(max-width:1070px) {
+  main { padding:14px } .layout { grid-template-columns:minmax(0,1fr) 285px; gap:12px }
+  section { padding:14px } nav button { padding:4px 2px; font-size:12px } nav { padding:8px 7px 0; gap:2px }
+}
+@media(max-width:900px) {
+ .layout { grid-template-columns:1fr }
+ aside { grid-template-columns:1.2fr 1fr; align-items:start }
+ .decision { grid-row:span 2 } .mapbar { padding:9px 12px }
+}
+@media(max-width:640px) {
+ main { padding:10px }
+ header { flex-wrap:wrap; margin-bottom:9px }
+ .top { width:100% } .top button { flex:1; padding:8px 5px; font-size:14px }
+ .brand { font-size:12px } .brand svg { width:17px }
+ h1 { font-size:24px }
+ aside { display:flex; flex-direction:column; align-items:stretch; gap:9px }
+ nav { display:grid; grid-template-columns:repeat(5,1fr); padding:7px 6px 0 }
+ nav button { font-size:12px; padding:3px 1px; border-radius:9px }
+ nav button svg { width:26px; height:26px }
+ #hint { font-size:13px; padding:7px 10px; min-height:36px }
+ .mapbar { gap:6px; padding:8px; font-size:12px }
+ .mapbar button { font-size:12px; padding:5px 6px }
+ .mapbar label { font-size:12px }
+ #explain { min-height:0 } h3 { margin-top:3px; font-size:20px }
+ section,.speed { border-radius:16px }
+}
+@media(prefers-reduced-motion:reduce) { #actor, #stride { animation:none!important; transition:none!important } }
+@media(min-width:760px) and (max-height:600px) {
+  .layout { grid-template-columns:minmax(0,1fr) 255px }
+  aside { display:grid; grid-template-columns:1fr }
+  header { margin:0 0 7px } .brand { display:none }
+  nav button { font-size:11px } nav button svg { width:23px; height:23px }
+  #hint { font-size:12px; min-height:28px; padding:4px 9px }
+  #rank { max-height:140px }
+}

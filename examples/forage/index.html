@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>小熊觅食场 · 咕叽岛</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <header>
+    <div>
+      <div class="brand"><svg viewBox="0 0 32 30" fill="currentColor"><ellipse cx="5" cy="12" rx="3.6" ry="5"/><ellipse cx="12" cy="6" rx="3.5" ry="5"/><ellipse cx="21" cy="6" rx="3.5" ry="5"/><ellipse cx="28" cy="12" rx="3.4" ry="5"/><path d="M7 21Q16 5 25 21Q31 32 16 27Q1 32 7 21"/></svg>咕叽岛　/　因果实验 03</div>
+      <h1>小熊觅食场</h1>
+    </div>
+    <div class="buttons top">
+      <button id="reset">重置地图</button>
+      <button id="step">走一步</button>
+      <button id="play" class="primary">▶　开始觅食</button>
+    </div>
+  </header>
+  <div class="layout">
+    <section class="editor">
+      <nav id="tools" aria-label="地图工具"></nav>
+      <div id="hint" role="status"></div>
+      <div id="board" tabindex="0" aria-label="觅食地图。方向键选格子，空格使用工具，删除键清除，按 M 选择移动工具。">
+        <svg id="map" viewBox="0 0 864 554" xmlns="http://www.w3.org/2000/svg">
+          <defs id="art">
+<linearGradient id="fur" x2=".6" y2="1"><stop stop-color="#de9854"/><stop offset="1" stop-color="#b55b2e"/></linearGradient><g id="flower"><path stroke="#629a44" stroke-width="3" d="M0 10V0"/><path stroke="#fff9da" stroke-width="7" stroke-linecap="round" d="M0-5V5M-5 0H5"/><circle r="3.3" fill="#ffc057"/></g><g id="apple"><path d="M0-8Q-5-23 11-19Q9-9 0-8" fill="#326744"/><path d="M0-8C-19-19-18 9-6 13L0 12Q16 18 15-4Q13-15 0-8" fill="#f55235" stroke="#b9472c" stroke-width="2"/><ellipse cx="-6" cy="-3" rx="3" ry="4" fill="#ffb287"/></g><g id="trout"><path d="M-16 0L-34-14Q-40 0-34 14Z" fill="currentColor" stroke="#895139" stroke-width="2"/><path d="M-23 0Q0-29 29-4Q34 1 29 5Q0 26-23 0" fill="currentColor" stroke="#895139" stroke-width="2"/><path d="M-6 3L2 10 9 2" fill="#ffe1b3"/><circle cx="17" cy="-3" r="3.5" fill="#392e2a"/></g><g id="cub" transform="translate(0 27) scale(.49)">
+<ellipse cy="-1" rx="49" ry="10" fill="#8b7437" opacity=".36"/>
+<g><g id="body">
+<circle cx="33" cy="-29" r="12" fill="#ae592c" stroke="#733b22" stroke-width="4"/>
+<g fill="#a6542b" stroke="#6b3824" stroke-width="4"><ellipse class="foot" cx="-20" cy="-9" rx="16" ry="10"/><ellipse class="foot" cx="18" cy="-9" rx="16" ry="10"/></g>
+<ellipse cy="-39" rx="35" ry="38" fill="url(#fur)" stroke="#733d25" stroke-width="4"/>
+<ellipse cx="-5" cy="-33" rx="21" ry="22" fill="#f4c080"/>
+<path d="M-29-55Q-57-28-34-26Q-26-27-22-43M25-55Q42-43 27-25Q10-16 13-42" fill="#b96733" stroke="#773c24" stroke-width="4" stroke-linecap="round"/>
+<path d="M20-67L53-53 34-50 39-38 13-55" fill="#f45638" stroke="#a43c22" stroke-width="3"/>
+<ellipse cy="-64" rx="35" ry="13" fill="#f45533" stroke="#aa3e22" stroke-width="3"/>
+<g id="head" stroke="#743920" stroke-width="4">
+<circle cx="-36" cy="-121" r="18" fill="#c7713e"/><circle cx="34" cy="-121" r="18" fill="#c7713e"/>
+<circle cx="-36" cy="-121" r="10" fill="#864529" stroke="none"/><circle cx="34" cy="-121" r="10" fill="#864529" stroke="none"/>
+<path fill="url(#fur)" d="M-52-87Q-51-132-1-132Q44-132 49-90C58-37-61-41-52-87Z"/>
+<g stroke="none">
+<ellipse cx="-10" cy="-79" rx="23" ry="17" fill="#ffe1ac"/>
+<ellipse cx="-39" cy="-78" rx="7" ry="4" fill="#ee9267"/><ellipse cx="24" cy="-78" rx="8" ry="4" fill="#ee9267"/>
+<g id="eyes" fill="#39231c"><ellipse cx="-31" cy="-92" rx="4.6" ry="6.4"/><ellipse cx="13" cy="-92" rx="4.6" ry="6.4"/><circle cx="-32" cy="-94" r="1.6" fill="white"/><circle cx="12" cy="-94" r="1.6" fill="white"/></g>
+<path id="joy" display="none" d="M-38-90q7-11 14 0M6-90q7-11 14 0" fill="none" stroke="#39231c" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M-21-87Q-11-93-2-87Q-2-78-12-78Q-20-79-21-87" fill="#42251c"/>
+<path id="mouth" d="M-12-79v4q-6 7-10 0m10 0q5 7 10 0" fill="none" stroke="#563122" stroke-width="2.5" stroke-linecap="round"/>
+<ellipse id="sad" display="none" cx="-12" cy="-71" rx="4" ry="4.5" fill="#6f3827"/>
+</g></g>
+</g></g></g>
+</defs>
+          <g id="land"></g>
+          <g id="vision"></g>
+          <g id="walls"></g>
+          <g id="path"></g>
+          <g id="food"></g>
+          <g id="actor"><g id="stride"><use href="#cub"/></g></g>
+          <g id="focus"></g>
+          <g id="ghost"></g>
+        </svg>
+      </div>
+      <div class="row mapbar">
+        <label><input type="checkbox" id="showPath" checked>路线</label>
+        <label><input type="checkbox" id="showSight">视野</label>
+        <span id="clock"></span>
+        <button id="undo">撤销</button>
+        <button id="clear">清空</button>
+      </div>
+    </section>
+    <aside>
+      <section class="decision">
+        <div class="row"><h2>小熊的决定</h2><small id="mode"></small></div>
+        <h3 id="target"></h3>
+        <p id="explain"></p>
+        <label class="row" for="hunger">饥饿值 <b id="hungry"></b></label>
+        <input id="hunger" type="range" min="0" max="100" value="78">
+        <div class="row scorehead"><b>发现的食物</b><small>选择分</small></div>
+        <div id="rank"></div>
+        <details>
+          <summary>它是怎么选的？</summary>
+          <p>小熊知道地形，能看到 4.5 格内没有被岩石或树挡住的食物，也能隔墙闻到气味。它会记住旧位置最多 24 步。水面挡路，但不挡视线。</p>
+          <p>饥饿达到 35 就找吃的，每步增加 2。选择分由喜爱度 × 0.42、有效饱腹值 × 0.46、预计抵达时的新鲜度 × 0.24 相加，再减去步数 ×（2 + 饥饿值 ÷ 40）。仅凭记忆再减 8 分，同分时先选较早放置的食物。</p>
+          <p>没有合适目标时先去没看过的地方，之后巡视最久没看过的地方。分数只比较它发现过的食物。点食物可以查看属性。</p>
+        </details>
+      </section>
+      <section class="settings">
+        <div class="row"><h2>冷藏格</h2><small id="fridge"></small></div>
+        <div class="row switches">
+          <label><input id="wind" type="checkbox" checked>有风</label>
+          <label><input id="backup" type="checkbox">备用电</label>
+          <label><input id="cooling" type="checkbox" checked>冷藏</label>
+        </div>
+        <p>把食物拖到雪花格。供电时暂停变质，已经损失的新鲜度不会恢复。</p>
+      </section>
+      <div class="row speed">
+        <label>速度 <select id="speed"><option value="1300">慢速</option><option selected value="780">正常</option><option value="320">快速</option></select></label>
+        <label><input id="after" type="checkbox" checked>吃到后暂停</label>
+      </div>
+    </aside>
+  </div>
+  <section class="log"><div class="row"><h2>觅食足迹</h2><small>最近 20 条</small></div><ol id="journal"></ol></section>
+  <footer>独立的规则实验 · 本机模拟，不调用模型。刷新页面会恢复初始布局。所有属性均为游戏演示数值。</footer>
+</main>
+<dialog id="recipe">
+  <form id="form">
+    <h2 id="recipeTitle">自定义食物</h2>
+    <label>名字<input id="name" required maxlength="10" autocomplete="off" placeholder="例如 月光果"></label>
+    <div id="sliders"></div>
+    <p id="recipeHint"></p>
+    <div class="row"><button type="button" id="cancel">取消</button><button class="primary" id="save">放到地图上</button></div>
+  </form>
+</dialog>
+<script src="simulation.js"></script>
+<script src="ui.js"></script>
+</html>
