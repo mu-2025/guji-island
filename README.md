@@ -118,9 +118,11 @@ pnpm build
 
 ## 参与开发
 
-前端使用 React、TypeScript、Vite 和 Three.js。Python 提供本机服务，造型和法则在隔离的 QuickJS 环境中运行。提交前运行 `pnpm test` 和 `pnpm build`。修改造物或运行机制时，再运行 `pnpm check:collection`。
+欢迎[报告问题或提议新玩法](https://github.com/mu-2025/guji-island/issues/new/choose)。提交代码请先看[贡献指南](CONTRIBUTING.md)和[行为准则](CODE_OF_CONDUCT.md)。安全问题请按[安全说明](SECURITY.md)私下报告。
 
-[开发与升级说明](docs/development.md) · [轻量版与 Cloudflare 部署指南](docs/cloudflare.md) · [协作约定](AGENTS.md) · [造物库源码](src/collection) · [AI 适配器](service/providers)
+所有改动通过 PR 进入 `main`。检查通过后，维护者可以自行 Squash 合并。每次合入都会[自动构建本地完整版和轻量版](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)，Cloudflare 单独发布。
+
+[构建产物与发布步骤](docs/releases.md) · [更新记录](CHANGELOG.md) · [开发与升级说明](docs/development.md) · [Cloudflare 部署指南](docs/cloudflare.md) · [协作约定](AGENTS.md) · [造物库源码](src/collection) · [AI 适配器](service/providers)
 
 ## 许可证
 
