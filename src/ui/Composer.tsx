@@ -4,6 +4,7 @@ import { useConnection } from "../bridge/browserAI";
 import { lite } from "../edition";
 import {
   ArrowUp,
+  Check,
   Reply,
   Languages,
   LoaderCircle,
@@ -238,6 +239,15 @@ export function Composer({ g }: { g: Game }) {
   };
   return (
     <div className="composer">
+      <div className="feedback" role="status" aria-atomic="true">
+        {g.note && (
+          <div className="toast" key={g.note.timer}>
+            {g.note.sent && <Check size={16} aria-hidden="true" />}
+            {g.note.message}
+            {g.note.sent && <span lang="en">{g.note.sent}</span>}
+          </div>
+        )}
+      </div>
       {g.moving ? (
         <div className="moving shell">
           点击画面放置 {name}
@@ -428,7 +438,7 @@ export function Composer({ g }: { g: Game }) {
               disabled={!g.draft.trim() || g.recording}
               onClick={send}
             >
-              <ArrowUp size={23} />
+              {g.note?.sent && !g.draft ? <Check size={23} /> : <ArrowUp size={23} />}
             </button>
           </>
         )}

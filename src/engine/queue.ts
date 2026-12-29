@@ -122,11 +122,17 @@ export class CreationQueue {
       abort: new AbortController(),
     };
     try {
+      const previous = this.game.note;
       if (!direct && !work && !audio && this.shortcuts(text, job)) {
+        // Keep specific feedback from shortcuts such as undo.
+        if (!job.voice && this.game.note === previous && !this.game.error)
+          this.game.toast("已发送", text);
         if (!this.game.replyTo && !job.voice) this.game.draftText("");
         return;
       }
+      const waiting = this.game.active || this.game.queue.length;
       this.game.queue.push(job);
+      if (!job.voice && !work) this.game.toast(waiting ? "已排队" : "已发送", text);
       // A spoken command owns no part of the keyboard draft.
       if (!this.game.replyTo || replyTo === this.game.replyTo) {
         this.game.replyTo = undefined;

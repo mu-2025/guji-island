@@ -824,6 +824,39 @@ input::placeholder {
   padding: 10px 18px;
   z-index: 6;
 }
+.composer > .feedback {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  width: 100%;
+  pointer-events: none;
+}
+.composer .feedback .toast {
+  position: static;
+  transform: none;
+  margin: auto;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.feedback .toast:has(span) {
+  white-space: nowrap;
+}
+.feedback .toast svg {
+  flex: none;
+}
+.feedback .toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 450;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback .toast {
+    animation: arrive 160ms ease-out;
+  }
+}
 .jump {
   gap: 10px;
 }

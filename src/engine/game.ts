@@ -138,7 +138,7 @@ export class Game {
   queue: Task[] = [];
   failed?: Task;
   stage?: Stage;
-  note = "";
+  note?: { message: string; sent?: string; timer: number };
   error = "";
   status = "loading";
   storing = false;
@@ -232,7 +232,6 @@ export class Game {
 
   private lastEmit = 0;
   private lastPersist = 0;
-  private noteTimer = 0;
 
   private async loadPreferences() {
     const [cn, keepVoice, tone, phrases] = await Promise.all([
@@ -257,17 +256,23 @@ export class Game {
     this.version++;
     this.signals.forEach((fn) => fn());
   };
-  toast = (s: string) => {
-    this.note = s;
-    window.clearTimeout(this.noteTimer);
-    this.noteTimer = window.setTimeout(() => {
-      this.note = "";
+  private clearNote = () => {
+    window.clearTimeout(this.note?.timer);
+    this.note = undefined;
+  };
+  toast = (message: string, sent?: string) => {
+    this.clearNote();
+    const timer = window.setTimeout(() => {
+      this.clearNote();
       this.notify();
-    }, 3700);
+    }, sent ? 2400 : 3700);
+    const preview = sent && sent.length > 100 ? sent.slice(0, 100) + "…" : sent;
+    this.note = { message, sent: preview, timer };
     this.notify();
   };
   warn = (s: string) => {
     this.repair.notice = undefined;
+    if (this.note?.sent) this.clearNote();
     this.error = s;
     this.notify();
   };
@@ -407,7 +412,7 @@ export class Game {
         }
       } catch {}
       this.stage?.reset();
-      this.note = "";
+      this.clearNote();
       this.hidden = false;
 
       if (fresh)

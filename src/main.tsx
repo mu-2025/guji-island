@@ -200,11 +200,6 @@ function App() {
                 <Pause size={16} />
               </button>
             )}
-            {!!g.note && !g.stepTo && (
-              <div className="toast" role="status">
-                {g.note}
-              </div>
-            )}
           </>
         )}
       </div>
