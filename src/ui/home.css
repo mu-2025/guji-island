@@ -33,14 +33,12 @@
   mask-image: linear-gradient(to bottom, transparent 4%, black 70%);
 }
 .home-bar,
-.home-foot,
 .home-hero {
   width: 100%;
   max-width: 1480px;
   margin-inline: auto;
 }
-.home-bar,
-.home-foot {
+.home-bar {
   position: relative;
   z-index: 1;
   display: flex;
@@ -49,8 +47,9 @@
   gap: 12px;
 }
 .home-logo,
-.home-foot span,
-.home-foot a,
+.home-intro small span,
+.home-actions,
+.home-github,
 .home-tag,
 .connection-state {
   display: flex;
@@ -72,13 +71,41 @@
   width: 78%;
   height: auto;
 }
-.home-logo span:last-child {
+.home-logo .home-edition {
   font-size: 12px;
   letter-spacing: 0.06em;
   padding: 4px 9px;
   border: 1px solid #21786e55;
   border-radius: 22px;
   font-weight: 640;
+}
+.home-subtitle {
+  font-size: 0.82em;
+  font-weight: 680;
+}
+.home-github {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  border-radius: 50%;
+}
+.home-github:hover {
+  background: #ffffff70;
+}
+.home-actions {
+  gap: clamp(10px, 1.4vw, 24px);
+  flex-wrap: wrap;
+}
+.home-actions .home-config {
+  background: #ffffff35;
+  border: 1px solid #155d5366;
+  box-shadow: none;
+  min-height: 44px;
+}
+.home-actions .home-config:hover {
+  background: #ffffff80;
+  color: #124943;
 }
 .home-config,
 .shelf .home-config {
@@ -182,7 +209,7 @@
   font-size: 21px;
   font-weight: 760;
   border-radius: 40px;
-  padding: 17px 26px 20px;
+  padding: 17px 30px 20px;
   border: 2px solid #fff5cb;
   box-shadow:
     inset 0 -5px 0 #c94e22aa,
@@ -190,17 +217,15 @@
     0 10px 23px #256c672e;
   text-shadow: 0 1px 2px #9a3707;
 }
-.enter-island svg:last-child {
-  margin-left: 20px;
-}
 .enter-island:hover:not(:disabled) {
   color: white;
   filter: brightness(1.07);
 }
 .home-intro small {
-  display: block;
+  display: grid;
+  gap: 4px;
   font-size: 14px;
-  margin-top: 16px;
+  margin-top: 20px;
   color: #255755;
 }
 .home-intro .home-error,
@@ -209,18 +234,6 @@
   background: #fff2da;
   border-radius: 12px;
   padding: 9px;
-}
-.home-foot {
-  font-size: 14px;
-  color: #1d5357;
-}
-.home-foot a {
-  color: inherit;
-  text-decoration: none;
-  font-weight: 660;
-}
-.home-foot a:hover {
-  text-decoration: underline;
 }
 .island-sheet {
   color: var(--ink);
@@ -360,8 +373,14 @@ html[data-layout="portrait"] .home-message {
   text-align: center;
   align-self: center;
 }
+html[data-layout="portrait"] .home-actions,
+html[data-layout="portrait"] .home-intro small span {
+  justify-content: center;
+}
 html[data-layout="portrait"] .home-tag {
-  display: none;
+  justify-content: center;
+  font-size: 14px;
+  margin-bottom: 10px;
 }
 html[data-layout="portrait"] .home-message h1 {
   font-size: clamp(36px, 10.4vw, 68px);
@@ -398,25 +417,42 @@ html[data-layout="portrait"] .home-intro small {
     padding-block: calc(15px + var(--top)) calc(16px + var(--bottom));
   }
   .home-logo {
-    font-size: 19px;
-    gap: 7px;
+    font-size: clamp(16px, 5vw, 19px);
+    gap: 6px;
   }
   .home-logo .crest {
     width: 36px;
     height: 36px;
     border-radius: 13px;
   }
-  .home-logo span:last-child {
+  .home-logo .home-edition {
     padding: 3px 6px;
   }
   .home-config {
     font-size: 14px;
     padding: 9px 12px;
   }
-  .home-foot {
-    font-size: 12px;
-    flex-wrap: wrap;
-    justify-content: center;
+  .home-intro small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 940px) {
+  html[data-layout="landscape"] .enter-island {
+    font-size: 17px;
+    padding: 13px 16px 16px;
+  }
+  html[data-layout="landscape"] .home-config {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+}
+@media (max-width: 720px) {
+  html[data-layout="landscape"] .home-hero {
+    grid-template-columns: 48% 52%;
+  }
+  html[data-layout="landscape"] .home-message,
+  html[data-layout="landscape"] .home-intro {
+    padding-left: 0;
   }
 }
 @media (max-height: 560px) {
@@ -435,9 +471,13 @@ html[data-layout="portrait"] .home-intro small {
     line-height: 1.5;
     margin: 10px 0;
   }
-  html[data-layout="landscape"] .home-tag,
+  html[data-layout="landscape"] .home-tag {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
   html[data-layout="landscape"] .home-intro small {
-    display: none;
+    font-size: 12px;
+    margin-top: 10px;
   }
   html[data-layout="landscape"] .home-scene {
     width: min(110%, 90dvh);
@@ -471,9 +511,6 @@ html[data-layout="portrait"] .home-intro small {
   }
   html[data-layout="portrait"] .home-intro small {
     margin-top: 9px;
-  }
-  html[data-layout="portrait"] .home-foot {
-    gap: 6px;
   }
 }
 @container game (max-width: 365px) {
