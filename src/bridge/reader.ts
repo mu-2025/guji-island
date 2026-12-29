@@ -286,7 +286,13 @@ function waitForVoices(synth: SpeechSynthesis, signal: AbortSignal) {
   });
 }
 
-async function browserRead(text: string, slow: boolean, problem: (s: string) => void, focus: string) {
+async function browserRead(
+  text: string,
+  slow: boolean,
+  problem: (s: string) => void,
+  focus: string,
+  remaining = text,
+) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance)
     return problem("此浏览器不支持朗读，可以直接阅读英语文字。");
   const synth = window.speechSynthesis;
@@ -313,7 +319,7 @@ async function browserRead(text: string, slow: boolean, problem: (s: string) => 
         return silence();
       remoteVoiceAllowed = true;
     }
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(remaining);
     const voice = local || voices[0];
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || "en-US";
@@ -367,7 +373,10 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
     if (!signal.aborted && lite) {
       // Let the current sentence finish before switching the unread suffix to the device.
       if (pending) {
-        const finished = await pending.then(() => true, () => false);
+        const finished = await pending.then(
+          () => true,
+          () => false,
+        );
         if (signal.aborted) return;
         if (finished) completed++;
       }
@@ -379,7 +388,7 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
             ? "云端额度不足或请求过快，改用浏览器朗读。"
             : "云端或音频暂不可用，改用浏览器朗读。",
         );
-      return browserRead(chunks.slice(completed).join(" "), slow, problem, focus);
+      return browserRead(text, slow, problem, focus, chunks.slice(completed).join(" "));
     }
     if (!signal.aborted) problem("本机朗读暂不可用，请检查咕叽岛服务后再试。");
   } finally {

@@ -78,6 +78,30 @@ try {
   assert.match(errors.at(-1),/声音管理/);
   resetVolumes();
   assert.equal(volume("voice"),1);
+  // Keep the full-caption stop toggle when only the unread tail switches to device speech.
+  voices = [voice("Samantha")];
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  globalThis.AudioContext = window.AudioContext = class {
+    createGain() { return { gain: {}, connect() {} }; }
+    resume() {}
+    decodeAudioData() { return { sampleRate: 24000, copyFromChannel() {} }; }
+    createBuffer() { return { getChannelData() {} }; }
+    createBufferSource() {
+      return { connect() {}, disconnect() {}, start() { queueMicrotask(() => this.onended()); } };
+    }
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("clip");
+  try {
+    const caption = "Here comes the rain! A blue cat is dancing.";
+    await readAloud(caption, false, assert.fail);
+    assert.equal(spoken.at(-1).text, "A blue cat is dancing.");
+    await readAloud(caption, false, assert.fail);
+    assert.equal(spoken.length, 4);
+  } finally {
+    globalThis.fetch = originalFetch;
+    silence();
+  }
   console.log("Reader voice selection, cancellation and consent passed.");
 } finally {
   await server.close();
