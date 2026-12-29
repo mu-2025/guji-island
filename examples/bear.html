@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>小熊的午餐 · 咕叽岛因果实验</title>
+<style>
+* { box-sizing:border-box }
+:root { color:#1e443e; background:#f7f5eb; font:16px/1.5 system-ui,sans-serif }
+body { margin:0 }
+main { max-width:1080px; margin:auto; padding:24px 28px 36px }
+header,.controls,.controls>div,.options,.brand,.switch,.narration,button { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+header,.controls,.options { justify-content:space-between }
+.brand { font-size:14px; font-weight:700; color:#477068 }
+.brand svg { width:25px; color:#157462 }
+h1 { font-size:clamp(26px,3.5vw,37px); line-height:1.25; margin:6px 0; letter-spacing:-.04em }
+p { margin:0; color:#527069 }
+button { font:inherit; font-size:15px; font-weight:650; color:inherit; border:1px solid #cddcd2; background:white; border-radius:14px; min-height:43px; justify-content:center; padding:8px 15px; cursor:pointer }
+button svg { width:20px; height:20px; flex-shrink:0 }
+button:enabled:hover { border-color:#167b67; box-shadow:0 2px 5px #1e443e16 }
+button:active { transform:translateY(1px) }
+button:focus-visible,input:focus-visible { outline:3px solid #de8820; outline-offset:3px }
+button:disabled { opacity:.45; cursor:default }
+#calm { background:#096d58; color:white; border-color:#096d58 }
+#breeze { background:#e3f4ea; border-color:#c6e4d5 }
+.card { background:white; border-radius:24px; margin-top:18px; border:1px solid #dce4d8; overflow:hidden; box-shadow:0 5px 12px #25472b08 }
+.scene { position:relative; background:#9fddee }
+#island { width:100%; display:block; overflow:hidden }
+#clock { position:absolute; top:5%; left:2%; padding:6px 13px; border-radius:30px; color:#244c4d; background:#fffffff0; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums }
+#talk { position:absolute; transform:translate(-50%,-100%); top:47%; left:60%; padding:7px 14px; border-radius:18px; font-size:clamp(13px,1.5vw,17px); font-weight:700; white-space:nowrap; background:#fffdf2; color:#6b432a; filter:drop-shadow(0 3px 2px #59461c16) }
+#talk:after { content:""; position:absolute; width:13px; height:13px; background:inherit; bottom:-5px; left:calc(50% - 7px); transform:rotate(45deg) }
+.narration { padding:12px 20px; background:#fffae9; color:#584421; font-size:16px; min-height:54px; flex-wrap:nowrap }
+.narration b { color:#8b5814; white-space:nowrap; padding-right:12px; border-right:1px solid #dfd4b9 }
+.controls { padding:15px 18px }
+.options { padding:12px 19px; border-top:1px solid #e7ede6; gap:14px }
+.switch { font-size:15px; font-weight:600; gap:7px; cursor:pointer }
+.switch input { margin:0; appearance:none; border-radius:20px; background:#a5b5ae; width:36px; height:22px; cursor:pointer; padding:3px }
+.switch input:checked { background:#15836b }
+.switch input:before { content:""; display:block; background:white; border-radius:50%; width:16px; height:16px }
+.switch input:checked:before { transform:translateX(14px) }
+#why { margin:20px 0 9px; font-size:18px }
+#why small { color:#58716a; font-weight:450; margin-left:10px; font-size:14px }
+#chain { display:grid; grid-template-columns:repeat(5,1fr); gap:14px }
+#chain button { display:block; position:relative; text-align:left; background:#fffdf8; padding:12px 14px; font-size:17px }
+#chain small { display:block; color:#567169; font-weight:500; margin-bottom:4px }
+#chain button:not(:last-child):after { content:"›"; position:absolute; top:50%; transform:translateY(-54%); right:-13px; font-size:21px; color:#758c7f }
+#chain button[aria-pressed=true] { border-color:#0d806c; box-shadow:inset 0 0 0 1px #0d806c }
+#chain .warn { background:#fff0df; color:#9b441d }
+#chain .done { background:#fff4be; color:#7d4a19 }
+#reason { margin:10px 2px; font-size:15px }
+footer { font-size:13px; color:#61756e; margin-top:16px }
+#spokes { transform-origin:162px 149px; animation:spin 5s linear infinite }
+@keyframes spin { to { transform:rotate(360deg) } }
+#electric { stroke-dasharray:8 12; animation:flow 1.3s linear infinite }
+@keyframes flow { to { stroke-dashoffset:-40 } }
+#air { animation:drift 2.6s ease-in-out infinite }
+@keyframes drift { 50% { transform:translateX(15px); opacity:.55 } }
+#bear { transition:transform 1.1s ease-in-out }
+#head { transform-origin:0 -76px; animation:nod 3s ease-in-out infinite }
+@keyframes nod { 50% { transform:translateY(2px) rotate(3deg) } }
+#eyes { transform-origin:0 -86px; animation:blink 4s infinite }
+@keyframes blink { 0%,44%,48%,100% { transform:scaleY(1) } 46% { transform:scaleY(.08) } }
+.walk #body { animation:hop .36s infinite ease-in-out }
+@keyframes hop { 50% { transform:translateY(-5px) } }
+.walk .foot { animation:gait .48s linear infinite }
+.walk .foot + .foot { animation-delay:-.24s }
+@keyframes gait { 50% { transform:translate(-6px,-7px) } }
+#stench { animation:smell 1.6s ease-in-out infinite }
+@keyframes smell { 50% { transform:translateY(-7px); opacity:.6 } }
+#talk { transition:left 1.1s ease-in-out }
+.frozen #island *, .still #spokes, .unplugged #electric { animation-play-state:paused }
+.still #air { display:none }
+.unplugged #electric, .unplugged #lamp, .warm #snow, .eaten #fish, .picked #fruit { opacity:0 }
+.warm #glass { fill:#f6d393 }
+.bad #glass { fill:#c9c5a5 }
+.bad #fish { color:#8e8c6d }
+#stench, #meal, #battery, #joy, #sad { display:none }
+.bad #stench, .backup #battery, .happy #joy, .happy #meal, .hungry #sad { display:inline }
+.happy #eyes,.hungry #mouth { display:none }
+@media(max-width:800px) {
+ main { padding:16px 12px 26px } header { flex-wrap:nowrap; gap:6px }
+ button { padding:8px 11px; font-size:14px; gap:5px }
+ .controls,.controls>div,.options { gap:8px }
+ .narration,.controls,.options { padding:10px 12px }
+ #chain { gap:6px } #chain button { padding:9px 5px; text-align:center; font-size:14px }
+ #chain button:after { display:none }
+ #clock { font-size:12px; padding:3px 8px }
+ .card { border-radius:18px; margin-top:10px }
+ #talk { padding:4px 8px; top:44% }
+}
+@media(max-width:630px) {
+ header p { font-size:14px } #reset { padding:7px; flex-shrink:0 }
+ .controls>div { width:100% } .controls button { flex:1 }
+ .options { justify-content:flex-start; column-gap:14px } .switch { font-size:14px }
+ .narration { font-size:14px; min-height:68px } .narration b { padding-right:7px }
+ #island { margin-top:28px } .scene { background:linear-gradient(#93d7ed 30%,#daf3eb) }
+ #talk { top:46%; font-size:12px } #clock { top:4px }
+ #why small { display:block; margin:2px 0 }
+ #chain button { font-size:13px; padding:7px 2px }
+ #chain small { font-size:11px }
+}
+@media(prefers-reduced-motion:reduce) { #island *,#talk { transition:none; animation:none } }
+</style>
+<main>
+<header>
+<div>
+<div class="brand"><svg viewBox="0 0 32 30" fill="currentColor" aria-hidden="true"><ellipse cx="5" cy="12" rx="3.6" ry="5" transform="rotate(-23 5 12)"/><ellipse cx="12" cy="6" rx="3.5" ry="5"/><ellipse cx="21" cy="6" rx="3.5" ry="5"/><ellipse cx="28" cy="12" rx="3.4" ry="5" transform="rotate(23 28 12)"/><path d="M7 21Q16 5 25 21Q31 32 16 27Q1 32 7 21"/></svg>咕叽岛　/　因果实验 02</div>
+<h1>风停了，小熊吃什么？</h1>
+<p>风车给冰箱供电。试着停风，看看小熊能不能吃到鲜鱼。</p>
+</div>
+<button id="reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>重置</button>
+</header>
+<section class="card">
+<div class="scene" id="scene">
+<svg id="island" viewBox="0 0 1000 368" role="img" aria-label="风车连接着装有鲜鱼的冰箱，小熊在冰箱和苹果树之间">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#93d7ed"/><stop offset="1" stop-color="#ecf8dc"/></linearGradient>
+<linearGradient id="hill" x2="0" y2="1"><stop stop-color="#bada84"/><stop offset="1" stop-color="#83bd67"/></linearGradient>
+<linearGradient id="grass" x2="0" y2="1"><stop stop-color="#d5e784"/><stop offset="1" stop-color="#a8d875"/></linearGradient>
+<linearGradient id="tower"><stop stop-color="#fcf3d3"/><stop offset=".55" stop-color="#fff3c6"/><stop offset="1" stop-color="#e9b679"/></linearGradient>
+<linearGradient id="fur" x2=".6" y2="1"><stop stop-color="#de9854"/><stop offset="1" stop-color="#b55b2e"/></linearGradient>
+<linearGradient id="leaves" x2=".3" y2="1"><stop stop-color="#84c65e"/><stop offset="1" stop-color="#35895a"/></linearGradient>
+<linearGradient id="fridge"><stop stop-color="#82e2c3"/><stop offset="1" stop-color="#44b898"/></linearGradient>
+<g id="cloud" fill="#fffef3"><rect x="-60" y="-16" width="124" height="29" rx="15"/><circle cx="-16" cy="-14" r="28"/><circle cx="19" cy="-10" r="21"/></g>
+<g id="pine"><path stroke="#776347" stroke-width="11" d="M0 0v-52"/><path fill="#398968" d="M0-121Q4-123 12-104L42-38Q48-22 0-23Q-48-22-42-38L-12-104Q-4-123 0-121"/><path fill="#5bab70" d="M0-121Q6-119 30-72Q-2-54-29-72Q-5-122 0-121"/></g>
+<g id="flower"><path stroke="#629a44" stroke-width="3" d="M0 10V0"/><path stroke="#fff9da" stroke-width="7" stroke-linecap="round" d="M0-5V5M-5 0H5"/><circle r="3.3" fill="#ffc057"/></g>
+<g id="apple"><path d="M0-8Q-5-23 11-19Q9-9 0-8" fill="#326744"/><path d="M0-8C-19-19-18 9-6 13L0 12Q16 18 15-4Q13-15 0-8" fill="#f55235" stroke="#b9472c" stroke-width="2"/><ellipse cx="-6" cy="-3" rx="3" ry="4" fill="#ffb287"/></g>
+<g id="trout"><path d="M-16 0L-34-14Q-40 0-34 14Z" fill="currentColor" stroke="#895139" stroke-width="2"/><path d="M-23 0Q0-29 29-4Q34 1 29 5Q0 26-23 0" fill="currentColor" stroke="#895139" stroke-width="2"/><path d="M-6 3L2 10 9 2" fill="#ffe1b3"/><circle cx="17" cy="-3" r="3.5" fill="#392e2a"/></g>
+<g id="wing"><path d="M0 0V-101" stroke="#915636" stroke-width="7" stroke-linecap="round"/><path d="M-3-34L-28-51L-24-98H-3Z" fill="#fffcef" stroke="#ac704c" stroke-width="3"/><path d="M-3-85H-25M-3-77H-25" stroke="#ee7950" stroke-width="5"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1000v368H0z"/>
+<circle fill="#fff7c1" cx="738" cy="75" r="45" opacity=".38"/><circle fill="#ffed96" cx="738" cy="75" r="34"/>
+<use href="#cloud" transform="translate(306 83) scale(.88)"/><use href="#cloud" transform="translate(649 50) scale(.59)"/><use href="#cloud" transform="translate(966 58) scale(.7)"/>
+<path d="M0 169Q73 97 176 184Q290 76 390 172Q472 68 547 162Q631 95 735 164Q871 89 1000 177V302H0" fill="#88c7b2"/>
+<path d="M0 182Q132 113 352 198Q631 121 828 191L1000 159V300H0" fill="#65b193"/>
+<path d="M0 209Q230 187 443 211T1000 174V280H0" fill="#85d4cc"/>
+<path d="M260 222h63m220 14h71m40-20h63m-312 8h54" stroke="#e2faf1" stroke-width="4" stroke-linecap="round"/>
+<path d="M0 211Q195 207 355 240T710 227Q920 203 1000 233V368H0" fill="url(#hill)"/>
+<g id="air" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"><path d="M27 98h54q20-1 13-17q-7-12-16 0M-12 112H45M440 74h81q24 0 15-17q-6-10-16-1M457 89h96q22 0 15 12q-6 11-16 3"/></g>
+<use href="#pine" transform="translate(19 267) scale(1.2)"/><use href="#pine" transform="translate(61 262) scale(.75)"/>
+<use href="#pine" transform="translate(305 264) scale(.86)"/><use href="#pine" transform="translate(269 263) scale(.58)"/>
+<use href="#pine" transform="translate(737 256) scale(.78)"/><use href="#pine" transform="translate(696 255) scale(.53)"/>
+<path d="M0 282Q186 230 516 269Q652 275 1000 241V368H0" fill="url(#grass)"/>
+<path d="M-10 376Q134 289 283 318T584 308Q745 273 829 313T1040 299" fill="none" stroke="#efd598" stroke-width="46"/>
+<path d="M0 369Q134 291 283 321T584 313Q745 280 829 316T1040 304" fill="none" stroke="#f5e2ab" stroke-width="36"/>
+<g fill="#77a858" opacity=".65"><ellipse cx="170" cy="290" rx="113" ry="18"/><ellipse cx="884" cy="283" rx="100" ry="21"/><ellipse cx="408" cy="308" rx="93" ry="14"/></g>
+<!-- Windmill and the feed to the refrigerator -->
+<path fill="url(#tower)" stroke="#ba794c" stroke-width="4" d="M94 280L115 133H207L230 280Q174 301 94 280"/>
+<path fill="#df6342" stroke="#b35032" stroke-width="5" d="M97 144Q98 111 162 71Q223 112 226 144Z"/>
+<path fill="#ff9755" d="M110 131Q117 114 159 86L146 131Z"/>
+<path d="M107 196Q166 209 217 196" fill="none" stroke="#c57849" stroke-width="9"/>
+<path d="M139 288V249A23 23 0 0 1 185 249V288" fill="#925532" stroke="#693c28" stroke-width="4"/>
+<path d="M153 235v52m16-52v52" stroke="#bf7745" stroke-width="4"/><circle cx="175" cy="264" r="4" fill="#ffce60"/>
+<g id="spokes"><use href="#wing" x="162" y="149" transform="rotate(40 162 149)"/><use href="#wing" x="162" y="149" transform="rotate(130 162 149)"/><use href="#wing" x="162" y="149" transform="rotate(220 162 149)"/><use href="#wing" x="162" y="149" transform="rotate(310 162 149)"/></g>
+<circle cx="162" cy="149" r="15" fill="#a65432" stroke="#f6b35d" stroke-width="6"/>
+<path id="cable" d="M222 275C238 318 318 260 351 293" stroke="#4b6651" stroke-width="8" fill="none"/>
+<path id="electric" d="M222 275C238 318 318 260 351 293" stroke="#fff7a4" stroke-width="5" stroke-linecap="round" fill="none"/>
+<!-- Apple tree -->
+<path fill="#965433" d="M859 279Q875 239 852 199L812 160 827 153 864 177 862 119 890 124 890 192 937 153 949 169Q874 225 902 282Z"/>
+<path stroke="#bc7950" stroke-width="8" fill="none" d="M871 272Q881 206 864 192" stroke-linecap="round"/>
+<g fill="url(#leaves)"><circle cx="825" cy="154" r="58"/><circle cx="928" cy="152" r="65"/><circle cx="886" cy="108" r="71"/><circle cx="881" cy="153" r="55"/></g>
+<path d="M847 82q20-29 47-25M788 145q5-23 29-29M935 108q16 2 25 18" stroke="#a7da64" stroke-width="12" fill="none" stroke-linecap="round"/>
+<use href="#apple" x="817" y="161"/><use href="#apple" x="870" y="106"/><use href="#apple" x="929" y="153"/><use href="#apple" x="883" y="175"/>
+<g id="fruit"><ellipse cx="808" cy="306" rx="23" ry="6" fill="#cca663"/><use href="#apple" transform="translate(808 288) scale(1.35)"/></g>
+<!-- The food is visible even with the refrigerator closed. -->
+<rect x="348" y="293" width="109" height="20" rx="7" fill="#315549"/>
+<rect x="336" y="131" width="135" height="175" rx="25" fill="#34987e" stroke="#235f55" stroke-width="4"/>
+<rect x="336" y="131" width="121" height="175" rx="23" fill="url(#fridge)" stroke="#235f55" stroke-width="4"/>
+<path stroke="#cefff3" stroke-width="5" fill="none" stroke-linecap="round" d="M345 158q0-18 19-18h62"/>
+<path d="M337 184H470" stroke="#256457" stroke-width="5"/>
+<rect x="347" y="199" width="98" height="77" rx="14" fill="#38786e"/>
+<rect id="glass" x="352" y="204" width="88" height="65" rx="11" fill="#d6faff"/>
+<path d="M360 256h72" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<use id="fish" href="#trout" x="398" y="237" color="#fa8050"/>
+<g id="stench" stroke="#7d802b" fill="none" stroke-width="4" stroke-linecap="round"><path d="M382 214q-9-7 0-14t0-14M399 218q-9-7 0-14t0-14M415 214q-9-7 0-14t0-14"/></g>
+<circle cx="362" cy="162" r="9" fill="#315549"/><circle id="lamp" cx="362" cy="162" r="6" fill="#faff8d"/>
+<path id="snow" stroke="white" stroke-width="4" stroke-linecap="round" d="M423 149v25m-11-19 22 13m-22 0 22-13"/>
+<rect x="355" y="286" width="82" height="8" rx="4" fill="#396859"/>
+<rect id="meter" x="355" y="286" width="82" height="8" rx="4" fill="#edf993"/>
+<g id="battery"><rect x="293" y="251" width="37" height="46" rx="7" fill="#ffbd56" stroke="#705137" stroke-width="4"/><path d="M306 248h12" stroke="#705137" stroke-width="7"/><path d="M317 257l-15 19h9l-4 14 15-20h-9z" fill="#fffce5"/></g>
+<g id="garden"></g>
+<!-- Bear, rooted at ground level -->
+<g id="bear">
+<ellipse cy="-1" rx="49" ry="10" fill="#8b7437" opacity=".36"/>
+<g id="facing"><g id="body">
+<circle cx="33" cy="-29" r="12" fill="#ae592c" stroke="#733b22" stroke-width="4"/>
+<g fill="#a6542b" stroke="#6b3824" stroke-width="4"><ellipse class="foot" cx="-20" cy="-9" rx="16" ry="10"/><ellipse class="foot" cx="18" cy="-9" rx="16" ry="10"/></g>
+<ellipse cy="-39" rx="35" ry="38" fill="url(#fur)" stroke="#733d25" stroke-width="4"/>
+<ellipse cx="-5" cy="-33" rx="21" ry="22" fill="#f4c080"/>
+<path d="M-29-55Q-57-28-34-26Q-26-27-22-43M25-55Q42-43 27-25Q10-16 13-42" fill="#b96733" stroke="#773c24" stroke-width="4" stroke-linecap="round"/>
+<path d="M20-67L53-53 34-50 39-38 13-55" fill="#f45638" stroke="#a43c22" stroke-width="3"/>
+<ellipse cy="-64" rx="35" ry="13" fill="#f45533" stroke="#aa3e22" stroke-width="3"/>
+<g id="head" stroke="#743920" stroke-width="4">
+<circle cx="-36" cy="-121" r="18" fill="#c7713e"/><circle cx="34" cy="-121" r="18" fill="#c7713e"/>
+<circle cx="-36" cy="-121" r="10" fill="#864529" stroke="none"/><circle cx="34" cy="-121" r="10" fill="#864529" stroke="none"/>
+<path fill="url(#fur)" d="M-52-87Q-51-132-1-132Q44-132 49-90C58-37-61-41-52-87Z"/>
+<g stroke="none">
+<ellipse cx="-10" cy="-79" rx="23" ry="17" fill="#ffe1ac"/>
+<ellipse cx="-39" cy="-78" rx="7" ry="4" fill="#ee9267"/><ellipse cx="24" cy="-78" rx="8" ry="4" fill="#ee9267"/>
+<g id="eyes" fill="#39231c"><ellipse cx="-31" cy="-92" rx="4.6" ry="6.4"/><ellipse cx="13" cy="-92" rx="4.6" ry="6.4"/><circle cx="-32" cy="-94" r="1.6" fill="white"/><circle cx="12" cy="-94" r="1.6" fill="white"/></g>
+<path id="joy" d="M-38-90q7-11 14 0M6-90q7-11 14 0" fill="none" stroke="#39231c" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M-21-87Q-11-93-2-87Q-2-78-12-78Q-20-79-21-87" fill="#42251c"/>
+<path id="mouth" d="M-12-79v4q-6 7-10 0m10 0q5 7 10 0" fill="none" stroke="#563122" stroke-width="2.5" stroke-linecap="round"/>
+<ellipse id="sad" cx="-12" cy="-71" rx="4" ry="4.5" fill="#6f3827"/>
+</g></g>
+<g id="meal"><use id="snack" href="#apple" transform="translate(-12 -46) scale(1.1)" color="#f48751"/></g>
+</g></g>
+</g>
+</svg>
+<div id="talk"></div>
+<div id="clock"></div>
+</div>
+<div class="narration" aria-live="polite"><b id="stage"></b><span id="story"></span></div>
+<div class="controls">
+<div>
+<button id="calm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h16a2 2 0 1 0-2-2M3 16h11a3 3 0 1 1-3 3"/></svg>停风试试</button>
+<button id="breeze">有风对照</button>
+</div>
+<div><button id="play">播放</button><button id="step">下一步</button></div>
+</div>
+<div class="options">
+<label class="switch"><input id="wind" type="checkbox" checked>有风</label>
+<label class="switch"><input id="backup" type="checkbox">备用电源</label>
+<label class="switch"><input id="cooling" type="checkbox" checked>通电就冷藏</label>
+</div>
+</section>
+<h2 id="why">因果足迹<small>点任一环节，看看它为什么会变化</small></h2>
+<div id="chain"></div>
+<p id="reason"></p>
+<footer>两种实验都会从第 0 分钟重新开始，保留备用电源和冷藏设置。模拟时间经过压缩，保鲜数值仅用于演示。</footer>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+for (const [x,y,k] of [[26,315,1.1],[54,324,.7],[95,298,.8],[266,354,1],[286,345,.65],
+  [477,352,1.1],[494,344,.7],[510,355,.5],[674,270,.75],[687,265,.5],[897,284,.65],[947,273,1.1],[960,282,.7]]) {
+  const flower = document.createElementNS("http://www.w3.org/2000/svg","use");
+  flower.setAttribute("href","#flower");
+  flower.setAttribute("transform","translate("+x+" "+y+") scale("+k+")");
+  el("garden").append(flower);
+}
+const controls = () => ({
+  wind:el("wind").checked, backup:el("backup").checked, cooling:el("cooling").checked
+});
+const initial = () => ({
+  minute:0, fresh:100, hunger:0, phase:"rest", x:607, cause:"", lossAt:0
+});
+// Turn environmental inputs into energy and cooling. Only the food system reads cold.
+function climate({wind,backup,cooling}) {
+  const power = wind || backup;
+  return {power, cold:power && cooling, battery:!wind && backup};
+}
+function storeFood(s, cold, cause) {
+  if (cold || s.fresh === 0) return;
+  s.fresh -= 20;
+  s.lossAt = s.minute;
+  s.cause = cause;
+}
+// No wind, generator or timer conditions here. Decide only from hunger, position and food.
+function forage(s) {
+  if (s.phase === "rest" && s.hunger >= 70) s.phase = "visit";
+  if (s.phase === "visit") {
+    s.x = Math.max(518, s.x-45);
+    if (s.x === 518) s.phase = "inspect";
+  } else if (s.phase === "inspect") {
+    s.phase = s.fresh > 0 ? "fish" : "search";
+  } else if (s.phase === "search") {
+    s.x = Math.min(755, s.x+79);
+    if (s.x === 755) s.phase = "pick";
+  } else if (s.phase === "pick") {
+    s.phase = "apple";
+  }
+  if (finished(s)) s.hunger = 0;
+}
+function finished(s) { return s.phase === "fish" || s.phase === "apple"; }
+function advance(prev, input) {
+  if (finished(prev)) return prev;
+  const s = {...prev, minute:prev.minute+1, hunger:Math.min(prev.hunger+10,100)};
+  const {power, cold} = climate(input);
+  storeFood(s, cold, power ? "冷藏法则停用" : "风车停转且无备用电源");
+  forage(s);
+  return s;
+}
+function story(s, env) {
+  const {phase,minute,fresh} = s;
+  if (phase === "apple") return ["找到苹果","鱼坏了，小熊捡了树下的苹果吃。","苹果真甜！"];
+  if (phase === "fish") return ["吃到鲜鱼","鱼还新鲜，小熊从冰箱里拿走了鱼，吃饱了。","鲜鱼真好吃！"];
+  if (phase === "pick") return ["发现食物","苹果树下有一颗刚掉下来的红苹果。","找到啦！"];
+  if (phase === "search") return ["外出觅食","小熊放弃了变质的鱼，转身去苹果树下找吃的。","去树下看看！"];
+  if (phase === "inspect") return ["检查食物",fresh ? "小熊凑近冰箱，闻了闻里面的鱼。" : "小熊闻到了怪味，决定不吃这条鱼。",fresh ? "闻起来好香！" : "这条鱼坏了！"];
+  if (phase === "visit") return ["肚子饿了","饥饿值到了 70，小熊先去平常偷吃的冰箱前看看。","去找点吃的！"];
+  if (!fresh) return ["鱼已变质","鱼的新鲜度降到了零。现在恢复冷藏也不能让鱼重新变鲜。","肚子咕咕叫…"];
+  if (!minute) return ["准备午餐","选「停风试试」或「有风对照」自动演示，也可以逐步观察。","今天吃什么呢？"];
+  if (!env.cold) return [env.power ? "冷藏关闭":"冰箱断电",
+    (env.power ? "电还在，但冷藏法则关了。" : "风车停止发电。") + "鱼每分钟失去 20 点新鲜度。","好像有点饿…"];
+  if (env.battery) return ["备用供电","虽然风车停了，备用电源仍能让冰箱保鲜。","再等一等…"];
+  if (fresh<100) return ["恢复冷藏","鱼停止变质。冷藏能保住剩余的新鲜度，不能补回已经失去的部分。","快到饭点了！"];
+  return ["冰箱保鲜","风车持续发电，鱼保持新鲜。小熊的饥饿值仍然在上升。","快到饭点了！"];
+}
+const names = ["风力","发电机","冰箱","鲜鱼","小熊"];
+let state = initial(), timer, selected = 4;
+const cards = names.map((name,i) => {
+  const b = document.createElement("button"), small = document.createElement("small");
+  small.textContent = name;
+  b.append(small, document.createTextNode(""));
+  b.onclick = () => { selected = i; draw(); };
+  el("chain").append(b);
+  return b;
+});
+function draw() {
+  const {wind,backup,cooling} = controls(), env = climate({wind,backup,cooling});
+  const {minute,x,phase,fresh,hunger,lossAt,cause} = state;
+  const done = finished(state), gone = phase === "fish", bad = fresh === 0;
+  const far = phase === "search" || phase === "pick" || phase === "apple";
+  const [title,detail,bubble] = story(state,env);
+  const classes = {
+    still:!wind, unplugged:!env.power, warm:!env.cold, backup, bad,
+    eaten:gone, picked:phase === "apple", happy:done, hungry:hunger>=70,
+    walk:phase==="visit" || phase==="search", frozen:!timer && minute>0 && !done
+  };
+  el("scene").className = "scene " + Object.keys(classes).filter(k=>classes[k]).join(" ");
+  el("clock").textContent = "第 "+minute+" 分钟" + (classes.frozen ? " · 暂停" : "");
+  el("stage").textContent = title;
+  el("story").textContent = detail;
+  el("talk").textContent = bubble;
+  el("talk").style.left = x/10+"%";
+  el("bear").style.transitionDuration = minute > 1 ? "" : "0s";
+  el("talk").style.transitionDuration = minute > 1 ? "" : "0s";
+  el("bear").style.transform = "translate("+x+"px,319px)";
+  el("facing").setAttribute("transform",far ? "scale(-1 1)" : "scale(1 1)");
+  el("snack").setAttribute("href", gone ? "#trout" : "#apple");
+  el("snack").setAttribute("transform","translate(-12 -43) scale("+(gone ? .75 : 1.1)+")");
+  el("meter").setAttribute("width",gone ? 0 : .82*fresh);
+  el("meter").setAttribute("fill",fresh>40 ? "#edf993" : "#ff834f");
+  el("play").textContent = timer ? "暂停" : done ? "再看一遍" : minute ? "继续" : "播放";
+  el("step").disabled = done;
+  const labels = [
+    wind ? "有风":"无风", wind ? "发电":"停转",
+    env.cold ? "冷藏中" : env.power ? "未冷藏" : "断电",
+    gone ? "已吃掉" : bad ? "已变质" : fresh+"%",
+    done ? "吃饱了" : far ? "找苹果" : "饥饿 "+hunger
+  ];
+  const reasons = [
+    wind ? "风正吹着，叶片转动。关掉「有风」可以立即停风。" : "风停了，风车没有动力。打开「有风」可恢复。",
+    wind ? "叶片带动发电机，给冰箱供电。" : env.battery ? "风车没有发电，冰箱正在使用备用电源。" : "叶片停止，发电机不再供电。",
+    !env.power ? "没有电源，冰箱无法制冷。" : !cooling ? "虽然有电，但「通电就冷藏」已停用。" :
+      (env.battery ? "备用电源" : "风车") + "供电，冷藏法则生效。",
+    gone ? "小熊检查时鱼还有 "+fresh+"% 的新鲜度，所以把它吃掉了。" :
+      lostReason(fresh,lossAt,cause,env.cold),
+    done ? gone ? "小熊饿了，检查时鱼仍新鲜，所以选择了鱼。" :
+      "第 "+lossAt+" 分钟，"+cause+"，鱼变质了。小熊没有找到能吃的鱼，改吃树下的苹果。" :
+      hunger<70 ? "每分钟增加 10 点饥饿值，达到 70 就去冰箱找鱼。" : detail
+  ];
+  cards.forEach((card,i) => {
+    card.lastChild.nodeValue = labels[i];
+    card.setAttribute("aria-pressed", String(i===selected));
+    card.className = [!wind,!wind,!env.cold,bad,hunger>=70][i] ? "warn" : done && i===4 ? "done" : "";
+  });
+  el("reason").textContent = reasons[selected];
+  el("island").setAttribute("aria-label", labels.join("，")+"。"+detail);
+}
+function lostReason(fresh,at,cause,cold) {
+  if (!fresh) return "第 "+at+" 分钟鱼已变质，当时"+cause+"。恢复冷藏也不能逆转。";
+  if (!cold) return "冷藏失效，每过一分钟新鲜度就减少 20 点，降至零时鱼会变质。";
+  return fresh===100 ? "冷藏让鱼保持新鲜。" : "上一次损失在第 "+at+" 分钟，当时"+cause+"。现在冷藏已恢复。";
+}
+function pause() {
+  clearInterval(timer);
+  timer = undefined;
+}
+function tick() {
+  state = advance(state,controls());
+  if (finished(state)) pause();
+  draw();
+}
+function play() {
+  pause();
+  timer = setInterval(tick,1600);
+  tick();
+}
+function restart(wind) {
+  state = initial();
+  selected = 4;
+  el("wind").checked = wind;
+  play();
+}
+el("calm").onclick = () => restart(false);
+el("breeze").onclick = () => restart(true);
+el("step").onclick = () => { pause(); tick(); };
+el("play").onclick = () => {
+  if (timer) { pause(); draw(); }
+  else if (finished(state)) restart(el("wind").checked);
+  else play();
+};
+for (const id of ["wind","backup","cooling"]) el(id).onchange = draw;
+function reset() {
+  pause();
+  state = initial();
+  selected = 4;
+  el("wind").checked = el("cooling").checked = true;
+  el("backup").checked = false;
+  draw();
+}
+el("reset").onclick = reset;
+reset();
+</script>
+</html>
