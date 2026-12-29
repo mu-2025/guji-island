@@ -30,7 +30,7 @@ export async function checkSleep(use, mod) {
       if (frame.source) this.scene = openScene(mod, frame.source);
       else ticks++;
       const data = frame.source ? this.scene.render({ t: 0, dt: 0 }, true) : this.scene.render(frame);
-      queueMicrotask(() => this.onmessage({ data }));
+      queueMicrotask(() => this.onmessage({ data: { ...data, id: frame.id } }));
     }
     terminate() {
       if (workers.delete(this)) this.scene?.close();
@@ -96,6 +96,7 @@ export async function checkSleep(use, mod) {
     assert.equal(animated.mesh().matrix.elements[12], prior + 1);
     assert.equal(animated.mesh().matrix.elements[13], 7);
     const worker = [...workers][0];
+    animated.f.step(4, animated.e, 0, 0, 0, 0, 0);
     worker.onmessageerror();
     worker.onmessageerror();
     assert.equal(animated.f.status().state, "failed");
