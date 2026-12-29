@@ -1,4 +1,5 @@
 import { Home } from "./ui/Home";
+import { restoreConnection } from "./bridge/browserAI";
 import { silence } from "./bridge/reader";
 import "./ui/theme.css";
 import { lite } from "./edition";
@@ -248,5 +249,14 @@ function renderRoute() {
     }
   });
 }
-if (lite) window.addEventListener("hashchange", renderRoute);
-renderRoute();
+if (lite) {
+  const start = async () => {
+    await restoreConnection();
+    window.addEventListener("hashchange", renderRoute);
+    renderRoute();
+  };
+  void start();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted && !started) void restoreConnection();
+  });
+} else renderRoute();

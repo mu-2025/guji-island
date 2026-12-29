@@ -1,17 +1,16 @@
 import { lite } from "../edition";
 import { useSyncExternalStore } from "react";
 import { getVoice } from "../engine/storage";
-import { profileId } from "../engine/storage";
+import { writeSetting } from "../engine/settings";
 export type Tone = "light" | "warm" | "calm";
-const preference = "genesis-reader-" + profileId;
 const channel = new Set<() => void>();
-let tone: Tone = "light";
-try {
-  tone = (localStorage.getItem(preference) || "light") as Tone;
-} catch {
-  /* Storage may be disabled. */
-}
-let status = { phase: "idle" as "idle" | "loading" | "playing", text: "", slow: false, tone, focus: "" };
+let status = {
+  phase: "idle" as "idle" | "loading" | "playing",
+  text: "",
+  slow: false,
+  tone: "light" as Tone,
+  focus: "",
+};
 let controller: AbortController | undefined;
 let audio: AudioContext | undefined, source: AudioBufferSourceNode | undefined;
 const history = new Map<string, AudioBuffer>();
@@ -43,11 +42,14 @@ export function silence() {
     window.speechSynthesis.cancel();
   publish({ phase: "idle", text: "", slow: false, focus: "" });
 }
-export function pickVoice(v: Tone) {
-  silence();
-  tone = v;
-  localStorage.setItem(preference, v);
+export function restoreTone(v?: Tone) {
+  if (v !== "light" && v !== "warm" && v !== "calm") return;
   publish({ tone: v });
+}
+export async function pickVoice(v: Tone) {
+  silence();
+  restoreTone(v);
+  await writeSetting("tone", v);
 }
 function lines(input: string) {
   // Start the first complete clause quickly, then prepare later sections while playing it.
@@ -65,6 +67,7 @@ function lines(input: string) {
   return chunks;
 }
 async function synth(line: string, slow: boolean, ctx: AudioContext, signal: AbortSignal) {
+  const { tone } = status;
   const id = JSON.stringify([line, tone, slow]);
   const cached = history.get(id);
   if (cached) return cached;

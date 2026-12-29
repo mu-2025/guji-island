@@ -33,12 +33,7 @@ export function Sheet({
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           const r = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < r.left ||
-            e.clientX > r.right ||
-            e.clientY < r.top ||
-            e.clientY > r.bottom
-          )
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
             close();
         }
       }}
@@ -56,6 +51,7 @@ export function Sheet({
 export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
   const [open, set] = useState(false);
   const [error, warn] = useState("");
+  const [saving, setSaving] = useState(false);
   const current = useConnection();
   const [provider, select] = useState<typeof custom>();
   const activeProvider = providers.find((item) => item.endpoint === current?.endpoint);
@@ -64,6 +60,7 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
     warn("");
   };
   const close = () => {
+    if (saving) return;
     set(false);
     choose();
   };
@@ -86,31 +83,37 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
           <div className="ai-privacy">
             <ShieldCheck size={20} aria-hidden />
             <div>
-              <strong>咕叽岛不保存你的 API Key</strong>
-              密钥只在当前浏览器页面内存中，刷新或关闭页面即清除。调用时，浏览器直接把密钥发给所选服务商鉴权。
+              <strong>密钥不会随世界导出</strong>
+              记住配置后，密钥会加密保存在此浏览器。同一浏览器档案的使用者都能调用，请勿在共享设备上保存。
             </div>
           </div>
           {current ? (
             <>
               <strong className="connection-state">
                 <ShieldCheck size={18} />
-                {activeProvider?.name ?? custom.name} 已启用 · 仅当前页面
+                {activeProvider?.name ?? custom.name} 已启用 ·{" "}
+                {current.remembered ? "已保存在此浏览器" : "仅当前页面"}
               </strong>
               <p>
                 模型　{current.model}
                 <br />
                 接口　{current.endpoint}
               </p>
-              <p>
-                内置指令优先在本地执行。其他英语指令会发给上面的服务。更换接口前请先关闭并清除配置。
-              </p>
+              <p>内置指令优先在本地执行。其他英语指令会发给上面的服务。更换接口前请先关闭并清除配置。</p>
               <button
                 className="sheet-action clear-ai"
-                disabled={busy}
-                onClick={() => {
-                  disconnect();
-                  g.cancelReply();
-                  close();
+                disabled={busy || saving}
+                onClick={async () => {
+                  setSaving(true);
+                  try {
+                    await disconnect();
+                    g.cancelReply();
+                    close();
+                  } catch (err) {
+                    warn(err instanceof Error ? err.message : "清除失败，请重试。");
+                  } finally {
+                    setSaving(false);
+                  }
                 }}
               >
                 关闭 AI 并清除配置
@@ -132,27 +135,32 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
             <>
               <div className="ai-selection">
                 <strong>{provider.name}</strong>
-                <button type="button" onClick={() => choose()}>
+                <button type="button" disabled={saving} onClick={() => choose()}>
                   更换服务商
                 </button>
               </div>
               <form
                 method="post"
                 autoComplete="off"
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
-                  if (busy) return;
-                  const data = new FormData(e.currentTarget);
+                  if (busy || saving) return;
+                  const form = e.currentTarget;
+                  const data = new FormData(form);
+                  setSaving(true);
                   try {
-                    configure(
+                    await configure(
                       provider.endpoint || String(data.get("endpoint")),
                       String(data.get("model")),
                       String(data.get("key")),
+                      data.has("remember"),
                     );
-                    e.currentTarget.reset();
+                    form.reset();
                     close();
                   } catch (err) {
                     warn(err instanceof Error ? err.message : "请检查配置。");
+                  } finally {
+                    setSaving(false);
                   }
                 }}
               >
@@ -197,22 +205,26 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
                     placeholder="填写服务商的模型名称"
                   />
                 </label>
-                <p>建议使用限额密钥，勿在共享设备输入。服务商需允许浏览器跨域访问。</p>
+                <p>浏览器会直接向服务商发送密钥鉴权。请使用限额密钥和支持跨域的接口。</p>
+                <label className="ai-consent">
+                  <input type="checkbox" name="remember" defaultChecked />
+                  记住配置，下次打开自动启用 AI
+                </label>
                 <label className="ai-consent">
                   <input type="checkbox" required />
                   我同意将未匹配的英语指令、所回复的对话、当前岛上的物体、相关造型代码和法则发送给
                   {provider.endpoint ? provider.name : "所填服务"}。服务商可能留存数据并计费。
                 </label>
-                {error && (
-                  <p className="sheet-error" role="alert">
-                    {error}
-                  </p>
-                )}
-                <button className="sheet-action" disabled={busy}>
-                  启用 AI
+                <button className="sheet-action" disabled={busy || saving}>
+                  {saving ? "正在启用…" : "启用 AI"}
                 </button>
               </form>
             </>
+          )}
+          {error && (
+            <p className="sheet-error" role="alert">
+              {error}
+            </p>
           )}
           {busy && <p role="status">请等当前任务结束再修改配置。</p>}
         </Sheet>

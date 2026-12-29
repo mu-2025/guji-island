@@ -70,15 +70,7 @@ function Answers({ g }: { g: Game }) {
       <Btn
         icon={Languages}
         label="显示中文"
-        fire={() => {
-          g.cn = !g.cn;
-          try {
-            localStorage.setItem("genesis-cn", g.cn ? "1" : "0");
-          } catch {
-            g.toast("显示偏好只在本次有效。");
-          }
-          g.notify();
-        }}
+        fire={g.toggleChinese}
         pressed={g.cn}
         size={17}
       />

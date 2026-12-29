@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
 import limits from "../../service/limits.json";
+import { profileId, readSetting, writeSetting } from "../engine/settings";
 import { deepSeek } from "./aiProviders";
 
-type Connection = { endpoint: string; model: string; id: number };
-// Keep credentials outside Game, IndexedDB, preferences, and exported worlds.
+type Connection = { endpoint: string; model: string; id: number; remembered: boolean };
+type Credentials = { endpoint: string; model: string; key: string };
+// Only non-secret metadata is published to React. Never attach credentials to Game.
 let connection: Connection | undefined;
 let secret = "";
 let generation = 0;
@@ -20,7 +22,7 @@ export function useConnection() {
     () => connection,
   );
 }
-export function configure(address: string, model: string, key: string) {
+function validate(address: string, model: string, key: string): Credentials {
   let url: URL;
   try {
     url = new URL(address.trim());
@@ -42,26 +44,98 @@ export function configure(address: string, model: string, key: string) {
     url.pathname += "/chat/completions";
   }
   if (!model.trim() || model.length > 160) throw Error("请填写服务商给出的模型 ID。");
-  if (key.trim() && !/^[!-~]+$/.test(key.trim())) throw Error("密钥中不能含空格、换行或中文。");
-  secret = key.trim();
-  connection = { endpoint: url.href, model: model.trim(), id: ++generation };
+  if (key.length > 4096 || (key.trim() && !/^[!-~]+$/.test(key.trim())))
+    throw Error("密钥中不能含空格、换行或中文。");
+  return { endpoint: url.href, model: model.trim(), key: key.trim() };
+}
+
+function activate(config: Credentials | undefined, remembered = false) {
+  secret = config?.key ?? "";
+  connection = config
+    ? { endpoint: config.endpoint, model: config.model, id: ++generation, remembered }
+    : undefined;
   changes.forEach((fn) => fn());
 }
-export function disconnect() {
-  secret = "";
-  connection = undefined;
-  changes.forEach((fn) => fn());
+
+// Bind the address, model and secret together. The browser can use the stored
+// CryptoKey, so this does not protect against scripts running in the same origin.
+async function save(config: Credentials) {
+  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+    "encrypt",
+    "decrypt",
+  ]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new TextEncoder().encode(JSON.stringify(config));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
+  await writeSetting("ai", { version: 1, key, iv, ciphertext });
+}
+
+let revision = 0;
+function forget() {
+  revision++;
+  activate(undefined);
+}
+const channel =
+  typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel("guji-ai-" + profileId)
+    : undefined;
+if (channel) channel.onmessage = forget;
+if (typeof window !== "undefined") window.addEventListener("pagehide", forget);
+
+export async function restoreConnection() {
+  const token = ++revision;
+  try {
+    const record = await readSetting("ai");
+    if (token !== revision) return;
+    if (!record || record.version !== 1) return activate(undefined);
+    const data = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: record.iv },
+      record.key,
+      record.ciphertext,
+    );
+    const { endpoint, model, key } = JSON.parse(new TextDecoder().decode(data));
+    if (token === revision) activate(validate(endpoint, model, key), true);
+  } catch {
+    // Storage may be unavailable or corrupted. Keep offline play available.
+    if (token === revision) activate(undefined);
+  }
+}
+
+export async function configure(address: string, model: string, key: string, remember: boolean) {
+  const config = validate(address, model, key);
+  const token = ++revision;
+  if (remember) {
+    try {
+      await save(config);
+    } catch {
+      throw Error("无法保存 AI 配置。请检查浏览器存储，或取消勾选「记住配置」再试。");
+    }
+    channel?.postMessage("changed");
+  }
+  if (token === revision) activate(config, remember);
+}
+
+export async function disconnect() {
+  if (connection?.remembered) {
+    try {
+      await writeSetting("ai", undefined);
+    } catch {
+      throw Error("未能清除已保存的 AI 配置，请检查浏览器存储后重试。");
+    }
+    channel?.postMessage("changed");
+  }
+  forget();
 }
 export function permitted(id?: number) {
   return !!connection && connection.id === id;
 }
-if (typeof window !== "undefined") window.addEventListener("pagehide", disconnect);
 
 // Only explicit typed submissions carry a connection id. Never redirect a queued
 // command (or its Authorization header) to a newly configured provider.
 export async function complete(id: number, text: string, scene: object, signal: AbortSignal) {
   const { default: system } = await import("../../service/director.txt?raw");
   const config = connection;
+  const requestKey = secret;
   if (!config || config.id !== id) throw Error("AI 配置已变更，请重新发送。");
   const snapshot = JSON.stringify(scene);
   if (snapshot.length > limits.scene) throw Error("场景过大，请简化小岛后再试。");
@@ -84,7 +158,7 @@ export async function complete(id: number, text: string, scene: object, signal: 
         signal: timeout.signal,
         headers: {
           "Content-Type": "application/json",
-          ...(secret ? { Authorization: "Bearer " + secret } : {}),
+          ...(requestKey ? { Authorization: "Bearer " + requestKey } : {}),
         },
         body: JSON.stringify({
           model: config.model,
@@ -125,7 +199,7 @@ export async function complete(id: number, text: string, scene: object, signal: 
         typeof output !== "string" ||
         !output.trim() ||
         output.length > limits.response ||
-        (secret && secret.length >= 8 && output.includes(secret))
+        (requestKey && requestKey.length >= 8 && output.includes(requestKey))
       )
         throw Error(invalid);
       return output;

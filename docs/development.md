@@ -52,3 +52,9 @@ python3 guji_island.py
 ## 提交前
 
 请只提交可复现的源码和必要素材。个人实验放在忽略的 `private/` 中。检查 `git diff --cached`，移除配置、私人路径、令牌、日志、存档和录音。说明复现步骤时请用一个新世界和虚构的指令。
+
+## 用户配置
+
+[设置模块](../src/engine/settings.ts)按游戏档案打开独立的 `guji-settings-<profile>` 数据库，首页无需启动世界就能读取配置。新增偏好时在 `Settings` 里声明类型，用 `readSetting` 和 `writeSetting` 逐项读写。读取时校验值并提供默认值。传入 `undefined` 删除单项。首次建库时复制旧版中文显示、原声留存、音色和收藏词组，保留原来的 localStorage 数据。待重试的输入仍只在当前标签页暂存。
+
+轻量版的 AI 配置由 [browserAI](../src/bridge/browserAI.ts) 管理。接口、模型和密钥一起用 Web Crypto 加密后作为一个条目写入，明文密钥不进入游戏状态或世界备份。验证时使用隔离端口、合成档案和模拟密钥。分别测试勾选和取消「记住配置」后的刷新、重新打开、切换档案、清除 AI 以及导入导出，确认没有自动调用模型。

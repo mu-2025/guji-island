@@ -1,6 +1,18 @@
 // Run only against a fake provider. Never use browser profiles or real credentials here.
 import assert from "node:assert/strict";
+import { indexedDB } from "fake-indexeddb";
 import { createServer } from "vite";
+
+globalThis.indexedDB = indexedDB;
+const legacy = new Map([
+  ["genesis-cn", "1"],
+  ["genesis-voice-player", "on"],
+  ["genesis-reader-player", "warm"],
+  ["genesis-saved-player", '[{"text":"hello","meaning":"你好","line":"Hello!"}]'],
+]);
+Object.defineProperty(globalThis, "localStorage", {
+  value: { getItem: (key) => legacy.get(key) ?? null },
+});
 const server = await createServer({
   mode: "lite",
   server: { middlewareMode: true, hmr: false, watch: null },
@@ -9,7 +21,15 @@ const server = await createServer({
 });
 const original = globalThis.fetch;
 try {
-  const { configure, disconnect, permitted } = await server.ssrLoadModule("/src/bridge/browserAI.ts");
+  const { configure, disconnect, permitted, restoreConnection } =
+    await server.ssrLoadModule("/src/bridge/browserAI.ts");
+  const { readSetting, writeSetting } = await server.ssrLoadModule("/src/engine/settings.ts");
+  assert.equal(await readSetting("chinese"), true);
+  assert.equal(await readSetting("keepVoice"), true);
+  assert.equal(await readSetting("tone"), "warm");
+  assert.equal((await readSetting("phrases"))[0].text, "hello");
+  await writeSetting("chinese", false);
+  assert.equal(await readSetting("chinese"), false);
   const { browserTurn, parse } = await server.ssrLoadModule("/src/bridge/protocol.ts");
   const { start, native } = await server.ssrLoadModule("/src/engine/library.ts");
   const world = start("private-world", "island", 42);
@@ -37,11 +57,12 @@ try {
     "https://example.invalid/v1?key=invalid",
     "https://example.invalid/v1#fragment",
   ]) {
-    assert.throws(() => configure(endpoint, "sample", ""));
+    await assert.rejects(configure(endpoint, "sample", "", true));
   }
   const turn = () => browserTurn(1, world, library, "Hello", undefined, new AbortController().signal);
   await assert.rejects(turn());
-  configure("https://example.invalid/v1", "sample", "test-only-value");
+  await configure("https://example.invalid/v1", "sample", "test-only-value", false);
+  assert.equal(await readSetting("ai"), undefined);
   assert(permitted(1));
   assert.equal(calls, 0);
   assert.equal(parse(await turn()).en, "Hi");
@@ -54,15 +75,15 @@ try {
     body.options.body,
     /private-(?:world|request|event|answer|asset|recording)|test-only-value/,
   );
-  disconnect();
+  await disconnect();
   assert(!permitted(1));
-  configure("https://second.invalid/v1", "sample", "");
+  await configure("https://second.invalid/v1", "sample", "", false);
   await assert.rejects(turn());
   assert.equal(calls, 1);
   const { providers } = await server.ssrLoadModule("/src/bridge/aiProviders.ts");
   for (const [index, provider] of providers.entries()) {
-    disconnect();
-    configure(provider.endpoint, provider.model, "fake-key-" + index);
+    await disconnect();
+    await configure(provider.endpoint, provider.model, "fake-key-" + index, false);
     assert.equal(calls, 1 + index);
     await browserTurn(index + 3, world, library, "Hello", undefined, new AbortController().signal);
     assert.equal(body.url, provider.endpoint);
@@ -73,9 +94,35 @@ try {
     else assert(!("thinking" in payload));
     assert.doesNotMatch(body.options.body, /fake-key-/);
   }
-  disconnect();
+  await disconnect();
+  // Simulate a new page from the same profile. Restoring must never contact a provider.
+  const before = calls;
+  const id = providers.length + 3;
+  await configure("https://example.invalid/v1", "saved-model", "test-only-value", true);
+  const record = await readSetting("ai");
+  assert.equal(record.key.extractable, false);
+  assert.doesNotMatch(JSON.stringify(record), /test-only-value|saved-model/);
+  await restoreConnection();
+  assert(!permitted(id));
+  assert(permitted(id + 1));
+  assert.equal(calls, before);
+  await browserTurn(id + 1, world, library, "Hello", undefined, new AbortController().signal);
+  assert.equal(body.url, "https://example.invalid/v1/chat/completions");
+  assert.equal(body.options.headers.Authorization, "Bearer test-only-value");
+  assert.equal(JSON.parse(body.options.body).model, "saved-model");
+  await disconnect();
+  await restoreConnection();
+  assert.equal(await readSetting("ai"), undefined);
+  assert(!permitted(id + 1));
+  assert.equal(await readSetting("chinese"), false);
+  assert.equal(await readSetting("tone"), "warm");
+  new Uint8Array(record.ciphertext)[0] ^= 1;
+  await writeSetting("ai", record);
+  await restoreConnection();
+  assert(!permitted(id + 2));
+  assert.equal(calls, before + 1);
   console.log(
-    "Browser AI: consent boundary, endpoint validation, private context and stale queue checks passed.",
+    "Browser AI: settings migration, encrypted restore, clear, consent and stale queue checks passed.",
   );
 } finally {
   globalThis.fetch = original;

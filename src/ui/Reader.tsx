@@ -42,7 +42,13 @@ export function Voices({ g }: { g: Game }) {
   return (
     <div className="tones">
       <span>朗读音色</span>
-      <select value={tone} aria-label="朗读音色" onChange={(evt) => pickVoice(evt.target.value as Tone)}>
+      <select
+        value={tone}
+        aria-label="朗读音色"
+        onChange={(evt) =>
+          void pickVoice(evt.target.value as Tone).catch(() => g.toast("音色只在本次有效。"))
+        }
+      >
         <option value="light">轻快</option>
         <option value="warm">柔和</option>
         <option value="calm">沉稳</option>

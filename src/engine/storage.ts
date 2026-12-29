@@ -1,6 +1,5 @@
 import { type Book, type Meta, type Recipe, type Snapshot, type Species } from "./types";
-const profile = new URLSearchParams(location.search).get("profile");
-export const profileId = profile && /^[a-z0-9-]{1,36}$/.test(profile) ? profile : "player";
+import { profileId } from "./settings";
 const handle = "genesis-v1-" + profileId;
 let db: IDBDatabase;
 export const uuid = () => crypto.randomUUID();

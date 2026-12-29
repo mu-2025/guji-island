@@ -1,8 +1,9 @@
 import { designs } from "../collection";
 import { wav } from "../bridge/pcm";
 import { remember, type Line } from "../cinema/memory";
-import { readSaved, storageKey, type Saved } from "../bridge/english";
-import { silence } from "../bridge/reader";
+import { savedPhrases, type Saved } from "../bridge/english";
+import { readSetting, writeSetting } from "./settings";
+import { restoreTone, silence } from "../bridge/reader";
 import type { Stage } from "../art/stage";
 import { blank } from "../bridge/protocol";
 import { restoreCopy } from "./backup";
@@ -80,11 +81,12 @@ export class Game {
   voiceRevision = 0;
   retainVoice = (on: boolean) => {
     this.keepVoice = on;
-    try {
-      localStorage.setItem("genesis-voice-" + store.profileId, on ? "on" : "off");
-    } catch {
-      this.toast("偏好只在本次有效。");
-    }
+    void writeSetting("keepVoice", on).catch(() => this.toast("原声留存设置未保存，刷新后请重新检查。"));
+    this.notify();
+  };
+  toggleChinese = () => {
+    this.cn = !this.cn;
+    void writeSetting("chinese", this.cn).catch(() => this.toast("显示偏好只在本次有效。"));
     this.notify();
   };
   newRecording = (pcm?: string) => {
@@ -148,24 +150,28 @@ export class Game {
   replyTo?: ReplyTo;
   recording = false;
   translation = "";
-  saved = readSaved();
+  saved: Saved[] = [];
   practice = (line: string) => {
     this.rehearsal = line;
     this.error = "";
     this.panel();
   };
+  private phraseWrites = Promise.resolve();
   toggleSaved = (s: Saved) => {
+    this.phraseWrites = this.phraseWrites.then(() => this.updatePhrases(s));
+  };
+  private async updatePhrases(s: Saved) {
     const k = s.text.toLowerCase();
     const had = this.saved.some((a) => a.text.toLowerCase() === k);
     const next = had ? this.saved.filter((a) => a.text.toLowerCase() !== k) : [s, ...this.saved];
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      await writeSetting("phrases", next);
       this.saved = next;
       this.toast(had ? "已移出收藏" : "词组已收藏，英语助手里可以复习。");
     } catch {
-      this.toast("本机存储空间不足，收藏未保存。");
+      this.toast("无法保存词组，请检查浏览器存储。");
     }
-  };
+  }
   zhDraft = "";
   lessonTab: "translate" | "suggest" | "saved" = "suggest";
   rehearsal = "";
@@ -227,13 +233,17 @@ export class Game {
   private lastPersist = 0;
   private noteTimer = 0;
 
-  constructor() {
-    try {
-      this.cn = localStorage.getItem("genesis-cn") === "1";
-      this.keepVoice = localStorage.getItem("genesis-voice-" + store.profileId) === "on";
-    } catch {
-      /* Browser storage may be disabled. Keep privacy defaults. */
-    }
+  private async loadPreferences() {
+    const [cn, keepVoice, tone, phrases] = await Promise.all([
+      readSetting("chinese"),
+      readSetting("keepVoice"),
+      readSetting("tone"),
+      readSetting("phrases"),
+    ]);
+    this.cn = cn === true;
+    this.keepVoice = keepVoice === true;
+    restoreTone(tone);
+    this.saved = savedPhrases(phrases);
   }
   subscribe = (fn: () => void) => {
     this.signals.add(fn);
@@ -272,6 +282,7 @@ export class Game {
     this.starting = true;
     try {
       const [id, worlds, species, recipes] = await store.open();
+      await this.loadPreferences().catch(() => this.toast("无法读取偏好，本次使用默认设置。"));
       for (const s of species) this.library[s.kind] = s;
       for (const m of worlds) {
         if (!m.from && m.mode === "island" && m.title === oldIsland) m.title = initialIsland;

@@ -2,7 +2,6 @@ import { lite } from "../edition";
 import { coaching, english } from "../engine/english";
 import type { World, Library, Coaching, Chunk, Work } from "../engine/types";
 import { clock, one, sky } from "../engine/types";
-import { profileId } from "../engine/storage";
 export type Example = { en: string; cn: string };
 export type Entry = World["archive"][number];
 export type Saved = Chunk & { line: string };
@@ -30,19 +29,13 @@ export async function translate(text: string, signal: AbortSignal) {
   if (!s) throw Error("没能译成英文，请换一个说法。");
   return s;
 }
-export const storageKey = "genesis-saved-" + profileId;
-export function readSaved(): Saved[] {
-  try {
-    const values = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    return Array.isArray(values)
-      ? values.filter(
-          (s) =>
-            typeof s?.text === "string" && typeof s?.meaning === "string" && typeof s?.line === "string",
-        )
-      : [];
-  } catch {
-    return [];
-  }
+export function savedPhrases(values: unknown): Saved[] {
+  return Array.isArray(values)
+    ? values.filter(
+        (s) =>
+          typeof s?.text === "string" && typeof s?.meaning === "string" && typeof s?.line === "string",
+      )
+    : [];
 }
 export async function revise(entry: Entry, signal: AbortSignal) {
   const res = coaching(await ask("coach", entry.request, entry.answer, signal));
