@@ -610,3 +610,20 @@ pre {
   margin-top: 16px;
   width: 100%;
 }
+
+.relation-editor label {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:10px 0;
+}
+.relation-editor select {
+  flex:1;
+  min-width:0;
+  max-width:100%;
+  font:inherit;
+  color:inherit;
+  border:1px solid #bddacf;
+  border-radius:10px;
+  padding:7px;
+}

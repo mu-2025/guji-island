@@ -27,6 +27,7 @@ export interface Point {
   z: number;
 }
 export interface Entity extends Point {
+  mind?: import("./living/brain").Mind;
   movable?: boolean;
   fixedY?: number;
   visual?: string;
@@ -117,6 +118,9 @@ export interface World {
     via?: string;
     seconds?: number;
   }[];
+  contacts?: import("./living/physics").Contact[];
+  programs?: import("./living/programs").Program[];
+  evidence?: Record<string, number>;
   traits: Record<string, boolean>;
   envCause?: number;
   intro: number;
@@ -142,6 +146,11 @@ export type Snapshot = {
 };
 export type Change = {
   op:
+    | "task"
+    | "relate"
+    | "cancel"
+    | "toggle"
+    | "persist"
     | "place"
     | "mobility"
     | "revise"
@@ -155,6 +164,7 @@ export type Change = {
     | "forget"
     | "move";
   id?: string;
+  control?: import("./living/programs").Control;
   kind?: string;
   name?: string;
   x?: number;

@@ -1,0 +1,42 @@
+// Build a single file that can be opened offline without serving the repository.
+import { build } from "esbuild";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+const dir = "examples/habitat";
+const out = await build({
+  entryPoints: [dir + "/app.jsx"],
+  bundle: true,
+  write: false,
+  outdir: "builds/habitat",
+  platform: "browser",
+  target: "es2022",
+  define: { "process.env.NODE_ENV": '"production"' },
+  minify: true,
+  legalComments: "inline",
+  plugins: [
+    {
+      name: "raw",
+      setup(b) {
+        b.onLoad({ filter: /\.(svg|js)\?raw$/ }, async (args) => ({
+          contents: await readFile(args.path.split("?")[0], "utf8"),
+          loader: "text",
+        }));
+        b.onLoad({ filter: /\.(svg|js)$/ }, async (args) =>
+          args.suffix === "?raw"
+            ? { contents: await readFile(args.path, "utf8"), loader: "text" }
+            : undefined,
+        );
+      },
+    },
+  ],
+});
+const html = await readFile(dir + "/index.html", "utf8");
+const js = out.outputFiles.find((f) => f.path.endsWith(".js")).text;
+const css = out.outputFiles.find((f) => f.path.endsWith(".css")).text;
+await mkdir("builds/habitat", { recursive: true });
+await writeFile(
+  "builds/habitat/index.html",
+  html.replace(
+    '<script type="module" src="./app.jsx"></script>',
+    () => "<style>" + css + "</style><script>" + js.replaceAll("</script", "<\\/script") + "</script>",
+  ),
+);

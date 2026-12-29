@@ -120,7 +120,13 @@ async function saveCopy(g: Game) {
       JSON.stringify(
         {
           app: BACKUP_APP,
-          version: 1,
+          version: [book.world, ...replays.flatMap((r) => (r ? [r.before, r.after] : []))].some(
+            (w) =>
+              w.programs?.length ||
+              w.entities.some((e) => e.mind || e.data.autonomy || e.data.body === "dynamic"),
+          )
+            ? 2
+            : 1,
           book,
           replays,
           library: Object.values(g.library).filter((s) => s.source),

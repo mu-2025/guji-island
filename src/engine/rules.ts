@@ -1,3 +1,5 @@
+import { physics } from "./living/physics";
+import { schedule, settle } from "./living/programs";
 import { applyOp, clean, climate, coord, data, key } from "./changes";
 import { positionFields } from "./position";
 import { movable } from "./types";
@@ -303,9 +305,27 @@ export function attach(w: World, lib: Library) {
     if (attr(parent, "visible") === false) e.fx.visible = false;
   }
 }
-export function advance(w: World, lib: Library, reports: Report[], failed?: (l: Law) => void) {
+export function advance(
+  w: World,
+  lib: Library,
+  reports: Report[],
+  failed?: (l: Law) => void,
+  habitat?: import("./living/brain").Habitat,
+) {
+  const pending = schedule(w);
   const assisted = applyReports(w, lib, reports, false, failed);
-  ecology(w, lib, assisted);
+  settle(w, pending);
+  physics(w, lib, assisted,habitat);
+  ecology(w, lib, assisted, habitat);
+  for (const e of [...w.entities]) {
+    if (
+      e.role === "object" &&
+      e.data.consumable === true &&
+      e.data.servings === 0 &&
+      e.data.visible === false
+    )
+      applyOp(w, lib, { op: "remove", id: e.id });
+  }
   attach(w, lib);
   w.minute++;
 }

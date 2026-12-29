@@ -133,6 +133,9 @@ export const moods: Record<string, string> = {
   bloom: "生长",
   watch: "观察",
   shelter: "避雨",
+  drink: "喝水",
+  flee: "避险",
+  warm: "取暖",
   stay: "停留",
   wave: "挥手",
 };

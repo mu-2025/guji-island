@@ -1,3 +1,4 @@
+import { blueprint } from "../engine/living/blueprint";
 import { complete } from "./browserAI";
 import { lite } from "../edition";
 import { coaching } from "../engine/english";
@@ -89,6 +90,10 @@ export function parse(text: string): Work {
       out.coach = coaching(meta.coach);
       out.en = clean(meta.en, 500);
       out.cn = clean(meta.cn, 330);
+      continue;
+    }
+    if (type === "@@blueprint") {
+      out.species.push(blueprint(meta));
       continue;
     }
     if (type === "@@reuse") {
@@ -219,6 +224,7 @@ export function context(
       balance: "plant vigor and wild offspring lifecycle",
       enabled: w.traits,
     },
+    programs: w.programs?.map(({ id, kind, name, on, spec }) => ({ id, kind, name, on, spec })),
     laws: w.laws.map(({ id, en, on, count, title, last, affected, warning, cues }) => ({
       id,
       en,

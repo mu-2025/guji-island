@@ -1,3 +1,4 @@
+import { Programs } from "./Programs";
 import { Listen } from "./Reader";
 import { useConnection } from "../bridge/browserAI";
 import { ArrowRight, BookOpen, ExternalLink, Shapes } from "lucide-react";
@@ -17,6 +18,7 @@ const commands = [
 export function Commands({ g }: { g: Game }) {
   return (
     <>
+      <Programs g={g} />
       <p>点一句填入输入框，按回车或点箭头执行。也可以把物种换成造物库里的英文名。</p>
       {commands.map(([en, cn]) => (
         <button key={en} className="row" onClick={() => gotoInput(g, en)}>
@@ -112,8 +114,9 @@ export function LiteHelp({ g }: { g: Game }) {
       </button>
       {section("更多玩法")}
       <p>
-        点麦克风说英语，说完点方块结束并发送，点 × 取消。点喇叭听英语。浏览器可能在线处理语音，设备不支持时仍可打字。点星光配置自己的
-        AI 接口，自由创作可能产生费用。想录制回放可安装开源完整版。
+        点麦克风说英语，说完点方块结束并发送，点 ×
+        取消。点喇叭听英语。浏览器可能在线处理语音，设备不支持时仍可打字。点星光配置自己的 AI
+        接口，自由创作可能产生费用。想录制回放可安装开源完整版。
       </p>
       <a
         className="link"
