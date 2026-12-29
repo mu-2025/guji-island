@@ -16,8 +16,8 @@ import {
 import { Drag, type DragBindings } from "./drag";
 import { floorAt, lift, worldY } from "../engine/position";
 import { movable } from "../engine/types";
-import { Actor } from "./figures";
-import { bake, blur, dispose, glow, hoop, oval, part, TAU } from "./forms";
+import { Actor, dropDrafts } from "./figures";
+import { bake, blur, dispose, releaseRenderer, glow, hoop, oval, part, TAU } from "./forms";
 import { sea, terrain } from "./terrain";
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 function mix(out: T.Color, dark: number, warm: number, c1: string, c2: string, c3: string) {
@@ -738,7 +738,8 @@ export class Stage {
     this.actors.clear();
     dispose(this.scene);
     this.sun.shadow.dispose();
-    this.gl.dispose();
+    dropDrafts();
+    releaseRenderer(this.gl);
   }
 }
 function attrLight(e: Entity) {

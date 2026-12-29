@@ -40,12 +40,15 @@ const factories: Record<string, (e: Entity) => Figure> = {
 };
 import { program } from "../bridge/factory";
 export { program };
+let draftGeneration = 0;
 const ready = new Map<string, { id: string; model: Creation }>();
 export function dropDrafts() {
+  draftGeneration++;
   for (const { model } of ready.values()) model.dispose();
   ready.clear();
 }
 export async function preloadArt(lib: Library, w: World, ids: string[], signal: AbortSignal) {
+  const generation = draftGeneration;
   const created = w.entities.filter((e) => !!lib[visual(e)].source && ids.includes(e.id));
   const todo = created.slice();
   try {
@@ -56,9 +59,9 @@ export async function preloadArt(lib: Library, w: World, ids: string[], signal: 
             s = lib[visual(e)],
             code = program(s, e);
           const model = await new Creation().load(code, signal);
-          if (signal.aborted) {
+          if (signal.aborted || generation !== draftGeneration) {
             model.dispose();
-            return;
+            continue;
           }
           ready.get(e.id)?.model.dispose();
           ready.set(e.id, { id: code, model });

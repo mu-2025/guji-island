@@ -6,7 +6,8 @@ import github from "./github.svg";
 import wechatIcon from "./wechat.svg";
 import groupCode from "./guji-group.webp";
 import wechat from "./guji-wechat.webp";
-import { AISettings, Sheet } from "./AISettings";
+import { AISettings } from "./AISettings";
+import { Sheet } from "./Sheet";
 
 function HomeLinks() {
   const [open, setOpen] = useState(false);

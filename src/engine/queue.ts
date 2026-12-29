@@ -380,6 +380,7 @@ export class CreationQueue {
       work.via = modeling ? "AI 创作" : "本机复用";
       work.seconds = (performance.now() - j.start) / 1000;
       this.game.commit(work, title, lib, true, j.keepClip ? j.audio : undefined);
+      if (this.game.atHome) dropDrafts();
       if (modeling) {
         this.game.retain("");
         this.game.repair.resolveMatching(title, j.selected);

@@ -1,3 +1,4 @@
+import { StorageSettings } from "./StorageSettings";
 import { AISettings } from "./AISettings";
 import { lite } from "../edition";
 import {
@@ -205,6 +206,7 @@ export function Worlds({ g }: { g: Game }) {
       ) : (
         <VoicePrivacy g={g} />
       )}
+      <StorageSettings g={g} />
       {section("新世界")}
       <input
         className="field"

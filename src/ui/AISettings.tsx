@@ -1,53 +1,11 @@
-import { useState, useRef, useLayoutEffect } from "react";
-import { ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import { configure, disconnect, useConnection } from "../bridge/browserAI";
 import { providers, custom } from "../bridge/aiProviders";
-import { silence } from "../bridge/reader";
+import { Sheet } from "./Sheet";
+import { StorageSettings } from "./StorageSettings";
 import type { Game } from "../engine/game";
 
-export function Sheet({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const node = dialog.current!;
-    silence();
-    node.showModal();
-    return () => node.close();
-  }, []);
-  return (
-    <dialog
-      className="island-sheet"
-      ref={dialog}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-            close();
-        }
-      }}
-    >
-      <div className="sheet-heading">
-        <h2>{title}</h2>
-        <button type="button" onClick={close} aria-label="关闭" autoFocus>
-          <X size={20} />
-        </button>
-      </div>
-      <div className="sheet-body">{children}</div>
-    </dialog>
-  );
-}
 export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
   const [open, set] = useState(false);
   const [error, warn] = useState("");
@@ -235,6 +193,7 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
               {error}
             </p>
           )}
+          {(!provider || current) && !saving && <StorageSettings g={g} />}
           {busy && <p role="status">请等当前任务结束再修改配置。</p>}
         </Sheet>
       )}

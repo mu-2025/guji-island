@@ -2,6 +2,7 @@ import { designs } from "../collection";
 import { wav } from "../bridge/pcm";
 import { remember, type Line } from "../cinema/memory";
 import { savedPhrases, type Saved } from "../bridge/english";
+import { siteSpace, type Scan } from "./maintenance";
 import { readSetting, writeSetting } from "./settings";
 import { restoreTone, silence } from "../bridge/reader";
 import type { Stage } from "../art/stage";
@@ -308,6 +309,8 @@ export class Game {
         this.next = performance.now();
       });
       this.status = "ready";
+      this.scheduleCleanup(20000);
+      void this.checkSpace();
       requestAnimationFrame(this.loop);
       this.notify();
     } catch (e) {
@@ -454,6 +457,57 @@ export class Game {
     this.persist();
     this.notify();
   }
+  private cleanupTimer?: number;
+  private mediaChanges = 0;
+  private spaceWarning = false;
+  private get maintenanceBlocked() {
+    return (
+      this.switching ||
+      this.recording ||
+      this.active ||
+      this.queue.length ||
+      this.reel ||
+      this.repair.running ||
+      this.repair.issue ||
+      this.repair.notice?.kind === "draft" ||
+      this.tab === "timeline"
+    );
+  }
+  async storageUsage(mode: Scan) {
+    if (mode !== "inspect" && this.maintenanceBlocked) throw Error("请在创作、分支或回放结束后再清理。");
+    const live =
+      this.status === "ready"
+        ? [this.book, ...this.history, ...this.future, ...this.snapshots]
+        : undefined;
+    return store.storageUsage(mode, live);
+  }
+  private async checkSpace() {
+    const info = await siteSpace();
+    if (!info) return;
+    if (info.high && !this.spaceWarning)
+      this.toast("网站存储已使用八成以上。请导出备份，在「我的世界 → 存储管理」检查用量。");
+    this.spaceWarning = info.high;
+  }
+  private scheduleCleanup(delay: number) {
+    if (!navigator.locks) return;
+    if (this.cleanupTimer != null) {
+      if (delay) return;
+      window.clearTimeout(this.cleanupTimer);
+    }
+    this.cleanupTimer = window.setTimeout(() => {
+      this.cleanupTimer = undefined;
+      if (this.status !== "ready") return;
+      if (this.maintenanceBlocked) {
+        this.scheduleCleanup(5000);
+        return;
+      }
+      this.mediaChanges = 0;
+      // Maintenance failures never change the outcome of a game save.
+      void this.storageUsage("auto")
+        .catch(() => {})
+        .then(() => this.checkSpace());
+    }, delay);
+  }
   persist(part: store.Commit = {}) {
     if (!this.book.id || this.book.id === "loading" || this.status === "asleep") return;
     this.book.paused = this.speed === 0;
@@ -465,6 +519,12 @@ export class Game {
     return store
       .write(this.book, part)
       .then(() => {
+        if (part.imported?.length || part.assets?.length) void this.checkSpace();
+        if (
+          (part.take || part.recording || part.imported?.length || part.prune?.length) &&
+          ++this.mediaChanges >= 16
+        )
+          this.scheduleCleanup(0);
         if (id === this.lockId) {
           this.storing = false;
           this.unsaved = false;

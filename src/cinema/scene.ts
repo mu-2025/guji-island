@@ -1,7 +1,7 @@
 import * as T from "three";
 import { Actor } from "../art/figures";
 import { terrain, sea } from "../art/terrain";
-import { dispose, blur } from "../art/forms";
+import { dispose, blur, releaseRenderer } from "../art/forms";
 import {
   type Entity,
   type World,
@@ -462,7 +462,6 @@ export class FilmScene {
     this.sun.shadow.dispose();
     this.sparks.dispose();
     dispose(this.scene);
-    this.gl.dispose();
-    this.gl.forceContextLoss();
+    releaseRenderer(this.gl);
   }
 }

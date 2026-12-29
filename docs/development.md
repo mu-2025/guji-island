@@ -58,3 +58,18 @@ python3 guji_island.py
 [设置模块](../src/engine/settings.ts)按游戏档案打开独立的 `guji-settings-<profile>` 数据库，首页无需启动世界就能读取配置。新增偏好时在 `Settings` 里声明类型，用 `readSetting` 和 `writeSetting` 逐项读写。读取时校验值并提供默认值。传入 `undefined` 删除单项。首次建库时复制旧版中文显示、原声留存、音色和收藏词组，保留原来的 localStorage 数据。待重试的输入仍只在当前标签页暂存。
 
 轻量版的 AI 配置由 [browserAI](../src/bridge/browserAI.ts) 管理。接口、模型和密钥一起用 Web Crypto 加密后作为一个条目写入，明文密钥不进入游戏状态或世界备份。验证时使用隔离端口、合成档案和模拟密钥。分别测试勾选和取消「记住配置」后的刷新、重新打开、切换档案、清除 AI 以及导入导出，确认没有自动调用模型。
+
+## 存储和内存回归检查
+
+「我的世界 → 存储管理」可查看当前游戏档案中世界、快照、造物与法则库、回放和录音的用量。轻量版也可以从「AI 配置」打开。分类按 JSON 的 UTF-8 字节和音频文件大小估算，不含账号设置、索引和压缩开销。浏览器配额与用量覆盖整个网站，包含其他档案，可能和分类合计不同。用量达到配额的 80% 时会提醒备份。有效内容仍占空间，请保留重要世界的导出文件。
+
+进入小岛约 20 秒后以及每累计 16 次媒体写入或快照淘汰后，游戏会尝试回收无引用的媒体。创作、回放、修复或选择时间分支期间会推迟清理。自动和手动清理在同一个读写事务内扫描所有世界和快照，保留分支、书签、未完成创作以及内存中撤销和重做需要的数据。只删除匹配已知格式且失去引用的回放、原声、补录及其字幕。无网页锁时只提供查看功能。清理不会删除世界、书签、造物库或偏好。存档版本无法识别时停止清理。
+
+- `pnpm build:lite` 会运行 [合成存储测试](../scripts/check-storage.mjs)，检查连续 450 次写入、跨世界引用、旧书签、录音、清理前重新核对和异常数据保护。
+- 使用临时 Chrome 档案运行[进出岛压力测试](../scripts/check-lifecycle.js)。先在仓库根目录执行 `python3 -m http.server 42785 --bind 127.0.0.1 --directory dist-lite`。在另一个终端运行以下命令。测试会在独立档案中进出小岛 20 次，强制垃圾回收并统计 WebGL 上下文，再用 450 次内置天气指令验证回放数量和手动清理。无需配置 AI。
+
+```sh
+playwright-cli -s=guji-lifecycle open http://127.0.0.1:42785/ --browser=chrome
+playwright-cli -s=guji-lifecycle run-code --filename=scripts/check-lifecycle.js
+playwright-cli -s=guji-lifecycle close
+```

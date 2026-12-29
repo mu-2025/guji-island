@@ -287,10 +287,25 @@ export function glow(g: T.Object3D, p: V, color: string, w: number, opacity = 0.
   g.add(a);
   return a;
 }
+// Three registers per-renderer dispose listeners on shared resources. Leaving
+// these alive keeps old WebGL contexts (and their detached canvases) reachable.
+// A concurrent renderer can upload the retained CPU data again on its next draw.
+let spriteGeometry: T.BufferGeometry | undefined;
+export function releaseRenderer(gl: T.WebGLRenderer) {
+  for (const geometry of geo.values()) geometry.dispose();
+  geo.clear();
+  spriteGeometry?.dispose();
+  spriteGeometry = undefined;
+  sprite?.dispose();
+  gl.dispose();
+  gl.forceContextLoss();
+}
+
 export function dispose(root: T.Object3D) {
   const materials = new Set<T.Material>();
   root.traverse((o: any) => {
-    if (o.geometry && !o.isSprite && !o.geometry.userData.shared) o.geometry.dispose();
+    if (o.isSprite) spriteGeometry = o.geometry;
+    else if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     if (o.material)
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m);
   });

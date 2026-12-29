@@ -2,7 +2,7 @@ import { Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { silence } from "../bridge/reader";
-import { Sheet } from "./AISettings";
+import { Sheet } from "./Sheet";
 
 type Recognition = {
   lang: string;

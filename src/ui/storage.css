@@ -1,0 +1,104 @@
+.storage-open {
+  width: 100%;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #e4f4ee;
+  color: #146058;
+  font-size: 15px;
+  font-weight: 680;
+}
+.storage-open svg:last-child {
+  margin-left: auto;
+}
+.island-sheet:has(.storage-panel) {
+  --sheet-height: 90dvh;
+}
+.storage-summary,
+.storage-list div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.storage-summary span {
+  font-size: 13px;
+  color: #466b64;
+}
+.storage-summary strong {
+  display: block;
+  font-size: 26px;
+  line-height: 1.3;
+}
+.storage-summary button {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  color: var(--teal);
+  background: #e4f4ee;
+}
+.storage-bar {
+  display: flex;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e2ebe7;
+  height: 12px;
+  margin-top: 12px;
+}
+.storage-list {
+  margin: 14px 0 10px;
+  font-size: 14px;
+  line-height: 1.95;
+}
+.storage-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.storage-list dt::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 9px;
+  border-radius: 50%;
+}
+.storage-bar i:nth-child(1),
+.storage-list div:nth-child(1) dt::before {
+  background: #13857a;
+}
+.storage-bar i:nth-child(2),
+.storage-list div:nth-child(2) dt::before {
+  background: #58b8bc;
+}
+.storage-bar i:nth-child(3),
+.storage-list div:nth-child(3) dt::before {
+  background: #eeb144;
+}
+.storage-bar i:nth-child(4),
+.storage-list div:nth-child(4) dt::before {
+  background: #e78259;
+}
+.storage-bar i:nth-child(5),
+.storage-list div:nth-child(5) dt::before {
+  background: #9983c8;
+}
+.storage-clean {
+  background: #edf7f1;
+  border-radius: 17px;
+  padding: 14px;
+}
+.storage-panel p {
+  font-size: 13px;
+}
+.storage-clean p {
+  margin: 5px 0 12px;
+}
+.storage-clean button {
+  gap: 8px;
+}
+.storage-panel [role="status"]:not(:empty) {
+  margin-top: 10px;
+  text-align: center;
+  color: var(--teal);
+}

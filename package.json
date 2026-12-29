@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs && tsc --noEmit && vite build",
-    "build:lite": "node scripts/build.mjs && tsc --noEmit && vite build --mode lite && node scripts/check-lite.mjs && node scripts/check-browser-ai.mjs",
+    "build:lite": "node scripts/build.mjs && tsc --noEmit && vite build --mode lite && node scripts/check-lite.mjs && node scripts/check-browser-ai.mjs && node scripts/check-storage.mjs",
     "start": "python3 guji_island.py",
     "test": "python3 -m unittest discover -s tests",
     "check:collection": "node scripts/build.mjs && node scripts/check-collection.mjs"

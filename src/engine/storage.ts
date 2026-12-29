@@ -1,4 +1,5 @@
 import { type Book, type Meta, type Recipe, type Snapshot, type Species } from "./types";
+import { scanProfile, type Scan, type Usage } from "./maintenance";
 import { profileId } from "./settings";
 const handle = "genesis-v1-" + profileId;
 let db: IDBDatabase;
@@ -16,7 +17,7 @@ const finish = (tx: IDBTransaction) =>
 function shelf(name: string) {
   return db.transaction(name, "readonly").objectStore(name);
 }
-export async function open() {
+async function connect() {
   const req = indexedDB.open(handle, 2);
   req.onupgradeneeded = () => {
     const d = req.result;
@@ -28,8 +29,22 @@ export async function open() {
     d.createObjectStore("states", { keyPath: "key" }).createIndex("world", "id");
     d.createObjectStore("active");
   };
-  db = await reading(req);
-  db.onversionchange = () => db.close();
+  const connection = await reading(req);
+  connection.onversionchange = connection.onclose = () => {
+    connection.close();
+    opening = undefined;
+  };
+  return connection;
+}
+let opening: Promise<IDBDatabase> | undefined;
+function database() {
+  return (opening ??= connect().catch((error) => {
+    opening = undefined;
+    throw error;
+  }));
+}
+export async function open() {
+  db = await database();
   return await Promise.all([
     reading<string | undefined>(shelf("active").get("book")),
     reading<Meta[]>(shelf("summaries").getAll()),
@@ -133,13 +148,40 @@ export const capture = (book: Book, label: string): Snapshot => ({
   world: structuredClone(book.world),
   saved: Date.now(),
 });
-export function lock(onState: (locked: boolean) => void) {
+let homeCleanup: Promise<Usage> | undefined;
+let ownsLock = false;
+export async function lock(onState: (locked: boolean) => void) {
   if (!navigator.locks) return onState(true);
-  navigator.locks.request(handle, { ifAvailable: true }, async (permission) => {
-    onState(!!permission);
+  // Don't mistake our own in-progress home cleanup for another game tab.
+  if (homeCleanup) await homeCleanup.catch(() => {});
+  await navigator.locks.request(handle, { ifAvailable: true }, async (permission) => {
+    ownsLock = !!permission;
+    onState(ownsLock);
     if (permission)
       await new Promise<void>((resolve) =>
         window.addEventListener("pagehide", () => resolve(), { once: true }),
       );
+    ownsLock = false;
   });
+}
+
+// The home screen can inspect storage before opening the game. Without
+// ownership of the game lock it must not delete another tab's undo media.
+export async function storageUsage(mode: Scan, live?: (Book | Snapshot)[]) {
+  const connection = await database();
+  if (mode === "inspect") return scanProfile(connection, mode, live ?? []);
+  if (!navigator.locks) throw Error("浏览器不支持安全清理，请使用支持网页锁的浏览器。");
+  if (live && ownsLock) return scanProfile(connection, mode, live);
+  if (homeCleanup) return homeCleanup;
+  homeCleanup = Promise.resolve(
+    navigator.locks.request(handle, { ifAvailable: true }, (permission) => {
+      if (!permission) throw Error("请在正在运行小岛的标签页中清理。");
+      return scanProfile(connection, mode, live ?? []);
+    }),
+  );
+  try {
+    return await homeCleanup;
+  } finally {
+    homeCleanup = undefined;
+  }
 }
