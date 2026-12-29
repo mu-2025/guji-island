@@ -21,8 +21,16 @@ const server = await createServer({
 });
 const original = globalThis.fetch;
 try {
-  const { configure, disconnect, permitted, restoreConnection } =
-    await server.ssrLoadModule("/src/bridge/browserAI.ts");
+  const {
+    configure,
+    disconnect,
+    permitted,
+    restoreConnection,
+    pairCodex,
+    switchProfile,
+    removeProfile,
+    getProfiles,
+  } = await server.ssrLoadModule("/src/bridge/browserAI.ts");
   const { readSetting, writeSetting } = await server.ssrLoadModule("/src/engine/settings.ts");
   assert.equal(await readSetting("chinese"), true);
   assert.equal(await readSetting("keepVoice"), true);
@@ -45,9 +53,17 @@ try {
   globalThis.fetch = async (url, options) => {
     calls++;
     body = { url, options };
+    if (url === "https://api.anthropic.com/v1/messages")
+      return Response.json({
+        stop_reason: "end_turn",
+        content: [{ type: "text", text: '@@reply {"en":"Hi","cn":"你好"}' }],
+      });
     return Response.json({
       choices: [
-        { finish_reason: "stop", message: { content: '@@reply {"en":"Hi","cn":"你好"}\n@@world\n[]' } },
+        {
+          finish_reason: "stop",
+          message: { content: '@@reply {"en":"Hi","cn":"你好"}\n@@world\n[]' },
+        },
       ],
     });
   };
@@ -59,7 +75,8 @@ try {
   ]) {
     await assert.rejects(configure(endpoint, "sample", "", true));
   }
-  const turn = () => browserTurn(1, world, library, "Hello", undefined, new AbortController().signal);
+  const turn = () =>
+    browserTurn(1, world, library, "Hello", undefined, new AbortController().signal);
   await assert.rejects(turn());
   await configure("https://example.invalid/v1", "sample", "test-only-value", false);
   assert.equal(await readSetting("ai"), undefined);
@@ -87,7 +104,12 @@ try {
     assert.equal(calls, 1 + index);
     await browserTurn(index + 3, world, library, "Hello", undefined, new AbortController().signal);
     assert.equal(body.url, provider.endpoint);
-    assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
+    if (provider.name === "Claude") {
+      assert.equal(body.options.headers["x-api-key"], "fake-key-" + index);
+      assert.equal(body.options.headers.Authorization, undefined);
+      assert.equal(JSON.parse(body.options.body).messages[0].role, "user");
+      assert(JSON.parse(body.options.body).system);
+    } else assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
     const payload = JSON.parse(body.options.body);
     assert.equal(payload.model, provider.model);
     if (provider.name === "DeepSeek") assert.deepEqual(payload.thinking, { type: "disabled" });
@@ -129,6 +151,65 @@ try {
   await restoreConnection();
   assert(!permitted(id + 3));
   assert.equal(calls, before + 1);
+  await disconnect();
+  const legacyIv = crypto.getRandomValues(new Uint8Array(12));
+  const legacyData = new TextEncoder().encode(
+    JSON.stringify({
+      endpoint: "https://example.invalid/v1",
+      model: "original",
+      key: "legacy-only",
+    }),
+  );
+  await writeSetting("ai", {
+    version: 1,
+    key: record.key,
+    iv: legacyIv,
+    ciphertext: await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: legacyIv },
+      record.key,
+      legacyData,
+    ),
+  });
+  await restoreConnection();
+  assert(permitted(id + 3));
+  await configure("https://second.invalid/v1", "second", "second-only", true);
+  const reuse = getProfiles()[1].uid;
+  await assert.rejects(configure("https://other.invalid/v1", "third", "", true, reuse));
+  await configure("https://second.invalid/v1/chat/completions", "third", "", true, reuse);
+  await restoreConnection();
+  assert.equal((await readSetting("ai")).version, 2);
+  const list = getProfiles();
+  assert.deepEqual(
+    list.map((p) => p.model),
+    ["original", "second", "third"],
+  );
+  assert(!list.some((p) => "key" in p));
+  await switchProfile(list[0].uid);
+  assert(!permitted(id + 6));
+  await browserTurn(id + 7, world, library, "Hello", undefined, new AbortController().signal);
+  assert.equal(body.options.headers.Authorization, "Bearer legacy-only");
+  await removeProfile(list[0].uid);
+  await restoreConnection();
+  assert(!permitted(id + 8));
+  assert.equal(getProfiles().length, 2);
+  await switchProfile(getProfiles()[1].uid);
+  await switchProfile();
+  await restoreConnection();
+  assert(!permitted(id + 9));
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.redirect, "error");
+    if (url.endsWith("/pair")) return Response.json({ session: "x".repeat(43), model: "local" });
+    assert.equal(url, "http://127.0.0.1:4399/create");
+    assert.equal(options.headers.Authorization, "Bearer " + "x".repeat(43));
+    assert.deepEqual(Object.keys(JSON.parse(options.body)), ["text", "scene"]);
+    return Response.json({ output: '@@reply {"en":"Hi","cn":"你好"}' });
+  };
+  await pairCodex("synthetic");
+  await browserTurn(id + 9, world, library, "Hello", undefined, new AbortController().signal);
+  await restoreConnection();
+  assert.equal(getProfiles().length, 2);
+  assert(!permitted(id + 10));
+  await disconnect();
   console.log(
     "Browser AI: settings migration, encrypted restore, clear, consent and stale queue checks passed.",
   );

@@ -1,10 +1,22 @@
-// Browser-direct Chat Completions endpoints. No discovery requests before consent.
+// Browser-direct API endpoints. No discovery requests before consent.
 export const deepSeek = {
   name: "DeepSeek",
   endpoint: "https://api.deepseek.com/chat/completions",
   model: "deepseek-flash",
 };
+export const claude = {
+  name: "Claude",
+  endpoint: "https://api.anthropic.com/v1/messages",
+  model: "claude-sonnet-4-6",
+};
 export const providers = [
+  { name: "OpenAI", endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-5-mini" },
+  claude,
+  {
+    name: "Gemini",
+    endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    model: "gemini-helium",
+  },
   deepSeek,
   {
     name: "千问（北京）",
@@ -16,12 +28,6 @@ export const providers = [
     name: "智谱 GLM",
     endpoint: "https://open.bigmodel.cn/api/paas/v4/chat/completions",
     model: "glm-5.3-flash",
-  },
-  { name: "OpenAI", endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-4.1-mini" },
-  {
-    name: "Gemini",
-    endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-    model: "gemini-helium",
   },
   {
     name: "Mistral",

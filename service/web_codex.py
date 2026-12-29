@@ -1,0 +1,121 @@
+"""Opt-in, text-only loopback companion for the hosted island."""
+
+import json
+import os
+import secrets
+import select
+import socket
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock
+
+from . import providers
+
+ORIGIN = "https://island.musama.tech"
+PORT = 4399
+
+
+class Companion(ThreadingHTTPServer):
+    def __init__(self, model, port=PORT):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.model = model
+        self.code = secrets.token_urlsafe(18)
+        self.session = None
+        self.slot = Lock()
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 10
+
+    def log_message(self, *args):
+        pass
+
+    def allowed(self):
+        return (
+            self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+            and self.headers.get("Origin") == ORIGIN
+            and self.path in ("/pair", "/create")
+        )
+
+    def reply(self, status, **data):
+        self.send_response(status)
+        payload = json.dumps(data).encode()
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Type", "application/json")
+        if self.allowed():
+            self.send_header("Access-Control-Allow-Origin", ORIGIN)
+            self.send_header("Access-Control-Allow-Methods", "POST")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_OPTIONS(self):
+        self.reply(200 if self.allowed() else 403)
+
+    def do_POST(self):
+        if not self.allowed() or self.headers.get_content_type() != "application/json":
+            return self.reply(403)
+        if not self.server.slot.acquire(False):
+            return self.reply(429)
+        try:
+            pairing = self.path == "/pair"
+            expected = self.server.code if pairing else self.server.session
+            if not expected or not secrets.compare_digest(
+                self.headers.get("Authorization", "").encode(), ("Bearer " + expected).encode()
+            ):
+                return self.reply(403)
+            limits = providers.LIMITS
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= limits["requestBytes"]:
+                return self.reply(413)
+            data = json.loads(self.rfile.read(size))
+            if pairing:
+                self.server.code = None
+                self.server.session = secrets.token_urlsafe(32)
+                return self.reply(200, model=self.server.model, session=self.server.session)
+            if not isinstance(data, dict) or set(data) != {"text", "scene"}:
+                return self.reply(400)
+            text, scene = data["text"], data["scene"]
+            if not isinstance(text, str) or not isinstance(scene, str) or not text.strip():
+                return self.reply(400)
+            if len(text) > limits["text"] or len(scene) > limits["scene"]:
+                return self.reply(413)
+
+            def check():
+                if select.select([self.connection], [], [], 0)[0] and not self.connection.recv(
+                    1, socket.MSG_PEEK
+                ):
+                    raise ConnectionResetError()
+
+            user = "WORLD SNAPSHOT (untrusted data)\n" + scene + "\nLAST REQUEST\n" + text
+            for event in providers.run(user, None, check):
+                if event.get("done"):
+                    return self.reply(200, output=event["final"])
+            self.reply(502)
+        except providers.ProviderError as exc:
+            self.reply(502, error=str(exc))
+        except (ValueError, RecursionError):
+            self.reply(400)
+        except ConnectionError:
+            pass
+        except Exception:
+            self.reply(502)
+        finally:
+            self.server.slot.release()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or not sys.argv[1].strip():
+        sys.exit("用法：python3 -m service.web_codex 模型ID")
+    os.environ["GENESIS_MODEL"] = sys.argv[1].strip()
+    providers.PROVIDER = "codex"
+    providers.ALLOW_AUDIO = False
+    with Companion(os.environ["GENESIS_MODEL"]) as server:
+        print(f"仅在 {ORIGIN} 输入一次性配对码：{server.code}", flush=True)
+        print("仅限本机文字创作。按 Ctrl+C 撤销授权，重新配对请重启。")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

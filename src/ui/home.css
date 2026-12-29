@@ -27,7 +27,7 @@
   gap: 12px;
 }
 .home-logo,
-.home-intro small span,
+.home-intro > small span,
 .home-actions,
 .home-links,
 .home-links a,
@@ -252,7 +252,7 @@
 .home-intro {
   align-self: start;
 }
-.home-intro p {
+.home-intro > p {
   font-size: clamp(16px, 1.28vw, 21px);
   line-height: 1.85;
   max-width: 22em;
@@ -278,7 +278,7 @@
   color: white;
   filter: brightness(1.07);
 }
-.home-intro small {
+.home-intro > small {
   display: grid;
   width: fit-content;
   max-width: 100%;
@@ -449,7 +449,7 @@ html[data-layout="portrait"] .home-scene :is(video, img) {
 html[data-layout="portrait"] .home-scene::after {
   display: none;
 }
-html[data-layout="portrait"] .home-intro p {
+html[data-layout="portrait"] .home-intro > p {
   font-size: 16px;
   line-height: 1.7;
   margin: 0 auto 20px;
@@ -459,7 +459,7 @@ html[data-layout="portrait"] .enter-island {
   font-size: 18px;
   padding: 13px 23px 16px;
 }
-html[data-layout="portrait"] .home-intro small {
+html[data-layout="portrait"] .home-intro > small {
   margin: 14px auto 0;
   text-align: left;
 }
@@ -488,7 +488,7 @@ html[data-layout="portrait"] .home-intro small {
     font-size: 14px;
     padding: 9px 12px;
   }
-  .home-intro small {
+  .home-intro > small {
     font-size: 13px;
   }
 }
@@ -527,7 +527,7 @@ html[data-layout="portrait"] .home-intro small {
   html[data-layout="landscape"] .home-message h1 {
     font-size: min(5.2vw, 10vh);
   }
-  html[data-layout="landscape"] .home-intro p {
+  html[data-layout="landscape"] .home-intro > p {
     font-size: 13px;
     line-height: 1.5;
     margin: 10px 0;
@@ -536,7 +536,7 @@ html[data-layout="portrait"] .home-intro small {
     font-size: 13px;
     margin-bottom: 6px;
   }
-  html[data-layout="landscape"] .home-intro small {
+  html[data-layout="landscape"] .home-intro > small {
     font-size: 12px;
     margin-top: 10px;
   }
@@ -552,11 +552,11 @@ html[data-layout="portrait"] .home-intro small {
   html[data-layout="portrait"] .home-hero {
     padding-block: 12px;
   }
-  html[data-layout="portrait"] .home-intro p {
+  html[data-layout="portrait"] .home-intro > p {
     margin-bottom: 12px;
     font-size: 15px;
   }
-  html[data-layout="portrait"] .home-intro small {
+  html[data-layout="portrait"] .home-intro > small {
     margin-top: 9px;
   }
 }
@@ -570,7 +570,7 @@ html[data-layout="portrait"] .home-intro small {
   }
 }
 
-.island-sheet:has(.ai-privacy) {
+.island-sheet:has(.ai-privacy, .ai-tabs) {
   --sheet-height: 90dvh;
 }
 .ai-privacy {
@@ -608,7 +608,6 @@ html[data-layout="portrait"] .home-intro small {
   font-weight: 650;
 }
 .ai-providers button:last-child {
-  grid-column: 1 / -1;
   border-style: dashed;
 }
 .ai-providers button:hover {
@@ -625,4 +624,99 @@ html[data-layout="portrait"] .home-intro small {
   font-size: 14px;
   min-height: 36px;
   background: transparent;
+}
+.ai-tabs {
+  display: flex;
+  background: #e5f3eb;
+  border-radius: 14px;
+  padding: 4px;
+  margin: 12px 0;
+}
+.ai-tabs button {
+  flex: 1;
+  border-radius: 11px;
+  min-height: 40px;
+  color: #36645c;
+  background: transparent;
+}
+.ai-tabs [aria-pressed="true"] {
+  background: white;
+  color: #096658;
+  box-shadow: 0 1px 5px #103c3320;
+  font-weight: 700;
+}
+.ai-providers button,
+.model-row button:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  text-align: left;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.ai-providers svg,
+.model-row b {
+  flex: none;
+}
+.ai-providers small,
+.model-row small {
+  margin: 3px 0 0;
+  display: block;
+  font-weight: 450;
+  color: #577570;
+  font-size: 12px;
+}
+.model-list {
+  display: grid;
+  gap: 6px;
+}
+.model-row {
+  display: flex;
+  border: 1px solid #c9ded6;
+  border-radius: 13px;
+  background: white;
+}
+.model-row[data-active="true"] {
+  background: #dcf6ea;
+  border-color: #77c8af;
+}
+.model-row button {
+  background: transparent;
+  color: #155b50;
+  font-size: 14px;
+}
+.model-row button:first-child {
+  flex: 1;
+}
+.model-row [aria-pressed="true"] {
+  opacity: 1;
+}
+.model-row button:last-child {
+  width: 42px;
+  color: #95412c;
+}
+.ai-tabs + form code {
+  display: block;
+  padding: 10px;
+  background: #e5f3eb;
+  margin-bottom: 10px;
+  border-radius: 10px;
+}
+@media (max-width: 420px) {
+  .ai-providers {
+    grid-template-columns: 1fr;
+  }
+}
+.ai-key-choice {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px;
+  border: 1px solid #c9ded6;
+  border-radius: 12px;
+  background: white;
+  color: var(--ink);
+  font-size: 16px;
 }

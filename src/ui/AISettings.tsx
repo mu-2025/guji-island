@@ -1,6 +1,15 @@
 import { useState } from "react";
-import { ChevronRight, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
-import { configure, disconnect, useConnection } from "../bridge/browserAI";
+import { Trash2, ChevronRight, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
+import {
+  configure,
+  disconnect,
+  useConnection,
+  useProfiles,
+  companion,
+  switchProfile,
+  removeProfile,
+  pairCodex,
+} from "../bridge/browserAI";
 import { providers, custom } from "../bridge/aiProviders";
 import { Sheet } from "./Sheet";
 import { StorageSettings } from "./StorageSettings";
@@ -18,11 +27,19 @@ export function AISettings({
   const [open, set] = useState(false);
   const [error, warn] = useState("");
   const [saving, setSaving] = useState(false);
-  const [clearing, setClearing] = useState(false);
+  const [subscription, setSubscription] = useState(false);
+  const profiles = useProfiles();
+  const tab = (value: boolean) => {
+    setSubscription(value);
+    warn("");
+  };
   const current = useConnection();
   const [provider, select] = useState<typeof custom>();
-  const activeProvider = providers.find((item) => item.endpoint === current?.endpoint);
+
+  const [reuse, setReuse] = useState("");
+  const saved = profiles.filter((p) => p.remembered && p.endpoint === provider?.endpoint);
   const choose = (item?: typeof custom) => {
+    setReuse("");
     select(item);
     warn("");
   };
@@ -32,6 +49,20 @@ export function AISettings({
     choose();
   };
   const busy = !!g.active || g.queue.length > 0 || g.recording;
+  const locked = busy || saving;
+  const run = async (action: () => Promise<void>) => {
+    if (locked) return;
+    setSaving(true);
+    warn("");
+    g.cancelReply();
+    try {
+      await action();
+    } catch (err) {
+      warn(err instanceof Error ? err.message : "操作失败，请重试。");
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <>
       <button
@@ -51,64 +82,145 @@ export function AISettings({
       </button>
       {open && (
         <Sheet key={provider?.name} title="AI 配置" close={close}>
-          <div className="ai-privacy">
-            <ShieldCheck size={20} aria-hidden />
-            <div>
-              <strong>密钥不会随世界导出</strong>
-              记住配置后，密钥会加密保存在此浏览器。同一浏览器档案的使用者都能调用，请勿在共享设备上保存。
-            </div>
-          </div>
-          {current || clearing ? (
+          {!provider ? (
             <>
-              {current && (
+              <div className="ai-selection">
+                <strong>{profiles.length ? "我的模型" : "添加模型"}</strong>
+                {current && (
+                  <button disabled={locked} onClick={() => run(() => switchProfile())}>
+                    暂停 AI
+                  </button>
+                )}
+              </div>
+              {profiles.length > 0 && (
+                <div className="model-list">
+                  {profiles.map((item) => {
+                    const selected = current?.uid === item.uid;
+                    const preset = providers.find((p) => p.endpoint === item.endpoint);
+                    const name =
+                      item.endpoint === companion
+                        ? "Codex"
+                        : (preset?.name ?? new URL(item.endpoint).host);
+                    return (
+                      <div className="model-row" key={item.uid} data-active={selected}>
+                        <button
+                          disabled={locked || selected}
+                          aria-pressed={selected}
+                          onClick={() => run(() => switchProfile(item.uid))}
+                        >
+                          <span>
+                            <strong>{name}</strong> · {item.model}
+                            {!preset && item.endpoint !== companion && (
+                              <small>{item.endpoint}</small>
+                            )}
+                            <small>{item.remembered ? "已保存" : "仅本页"}</small>
+                          </span>
+                          <b>{selected ? "使用中" : "启用"}</b>
+                        </button>
+                        <button
+                          disabled={locked}
+                          aria-label={"删除 " + name + " " + item.model}
+                          onClick={() => {
+                            if (confirm("删除 " + name + " · " + item.model + "？"))
+                              void run(() => removeProfile(item.uid));
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="ai-tabs">
+                <button aria-pressed={!subscription} onClick={() => tab(false)}>
+                  API 密钥
+                </button>
+                <button aria-pressed={subscription} onClick={() => tab(true)}>
+                  订阅授权
+                </button>
+              </div>
+              {subscription ? (
+                <form
+                  method="post"
+                  autoComplete="off"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const code = String(new FormData(e.currentTarget).get("code"));
+                    void run(async () => {
+                      await pairCodex(code);
+                      close();
+                    });
+                  }}
+                >
+                  <strong>ChatGPT 订阅 · 本机 Codex</strong>
+                  <p>
+                    在同一台电脑用 ChatGPT 登录
+                    Codex，在咕叽岛项目目录运行以下命令，把「模型ID」换成账号可用的模型。
+                  </p>
+                  <a
+                    href="https://github.com/mu-2025/guji-island/blob/main/docs/providers.md#官网连接本机-codex"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    查看安装与配对说明
+                  </a>
+                  <code>python3 -m service.web_codex 模型ID</code>
+                  <p>
+                    仅支持官网。保持终端开启，允许浏览器访问本地网络。刷新后需重启连接器并重新配对，按
+                    Ctrl+C 可撤销授权。
+                  </p>
+                  <label>
+                    一次性配对码
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      required
+                      name="code"
+                      placeholder="输入终端显示的配对码，请勿填写登录令牌"
+                    />
+                  </label>
+                  <label className="ai-consent">
+                    <input type="checkbox" required />
+                    我同意通过本机 Codex 向 OpenAI
+                    发送未匹配的英语指令、引用的对话、场景、造型代码和法则，使用账号额度。仅本页有效。
+                  </label>
+                  <button className="sheet-action" disabled={locked}>
+                    {saving ? "配对中…" : "配对并启用"}
+                  </button>
+                </form>
+              ) : (
                 <>
-                  <strong className="connection-state">
-                    <ShieldCheck size={18} />
-                    {activeProvider?.name ?? custom.name} 已启用 ·{" "}
-                    {current.remembered ? "已保存在此浏览器" : "仅当前页面"}
-                  </strong>
-                  <p>
-                    模型　{current.model}
-                    <br />
-                    接口　{current.endpoint}
-                  </p>
-                  <p>
-                    内置指令优先在本地执行。其他英语指令会发给上面的服务。更换接口前请先关闭并清除配置。
-                  </p>
+                  <p>选择服务商添加模型。不配置也能离线玩。</p>
+                  <div className="ai-providers">
+                    {[...providers, custom].map((item) => (
+                      <button
+                        key={item.name}
+                        type="button"
+                        disabled={saving}
+                        onClick={() => choose(item)}
+                      >
+                        <span>
+                          {item.name}
+                          <small>{item.model}</small>
+                        </span>
+                        <ChevronRight size={16} />
+                      </button>
+                    ))}
+                  </div>
                 </>
               )}
-              <button
-                className="sheet-action clear-ai"
-                disabled={busy || saving}
-                onClick={async () => {
-                  setSaving(true);
-                  setClearing(true);
-                  g.cancelReply();
-                  try {
-                    await disconnect();
-                    setClearing(false);
-                    close();
-                  } catch (err) {
-                    warn(err instanceof Error ? err.message : "清除失败，请重试。");
-                  } finally {
-                    setSaving(false);
-                  }
-                }}
-              >
-                {clearing ? (saving ? "正在清除…" : "重试清除配置") : "关闭 AI 并清除配置"}
-              </button>
-            </>
-          ) : !provider ? (
-            <>
-              <strong>选择 AI 服务商</strong>
-              <p>不配置也能玩。接入后可以用英语创造新物种、制定法则。</p>
-              <div className="ai-providers">
-                {[...providers, custom].map((item) => (
-                  <button key={item.name} type="button" onClick={() => choose(item)}>
-                    {item.name}
-                  </button>
-                ))}
-              </div>
+              {profiles.length > 0 && (
+                <button
+                  className="sheet-skip"
+                  disabled={locked}
+                  onClick={() => {
+                    if (confirm("关闭 AI 并清除全部模型配置？")) void run(disconnect);
+                  }}
+                >
+                  清除全部配置
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -118,6 +230,12 @@ export function AISettings({
                   更换服务商
                 </button>
               </div>
+              <div className="ai-privacy">
+                <ShieldCheck size={20} aria-hidden />
+                <div>
+                  密钥加密保存在此浏览器，不随世界导出。同一浏览器档案的使用者都能调用，请勿在共享设备上保存。
+                </div>
+              </div>
               <form
                 method="post"
                 autoComplete="off"
@@ -126,6 +244,7 @@ export function AISettings({
                   if (busy || saving) return;
                   const form = e.currentTarget;
                   const data = new FormData(form);
+                  g.cancelReply();
                   setSaving(true);
                   try {
                     await configure(
@@ -133,6 +252,7 @@ export function AISettings({
                       String(data.get("model")),
                       String(data.get("key")),
                       data.has("remember"),
+                      reuse,
                     );
                     form.reset();
                     close();
@@ -160,34 +280,71 @@ export function AISettings({
                     <small>填写以 /v1 或 /chat/completions 结尾的 HTTPS 地址，勿包含密钥。</small>
                   </label>
                 )}
-                <label>
-                  API Key（密钥{!provider.endpoint && "，可选"}）
-                  <input
-                    type="password"
-                    required={!!provider.endpoint}
-                    pattern=".*\S.*"
-                    name="key"
-                    autoComplete="off"
-                    maxLength={4096}
-                    placeholder={provider.endpoint ? "粘贴服务商提供的密钥" : "无需鉴权可留空"}
-                  />
-                </label>
+                {saved.length > 0 && (
+                  <label>
+                    选择密钥
+                    <select
+                      className="ai-key-choice"
+                      value={reuse}
+                      onChange={(e) => setReuse(e.target.value)}
+                    >
+                      <option value="">使用新密钥</option>
+                      {saved.map((p) => (
+                        <option key={p.uid} value={p.uid}>
+                          沿用 {p.model} 的密钥
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {!reuse && (
+                  <label>
+                    API Key（密钥{!provider.endpoint && "，可选"}）
+                    <input
+                      type="password"
+                      required={!!provider.endpoint}
+                      pattern=".*\S.*"
+                      name="key"
+                      autoComplete="off"
+                      maxLength={4096}
+                      placeholder={provider.endpoint ? "粘贴服务商提供的密钥" : "无需鉴权可留空"}
+                    />
+                  </label>
+                )}
                 <label>
                   模型 ID{provider.model && "（可使用默认值）"}
                   <input
                     required
                     name="model"
+                    list="model-options"
                     maxLength={160}
                     defaultValue={provider.model}
                     autoCapitalize="none"
                     spellCheck={false}
                     placeholder="填写服务商的模型名称"
                   />
+                  <datalist id="model-options">
+                    {[
+                      ...new Set([
+                        provider.model,
+                        ...profiles
+                          .filter((p) => p.endpoint === provider.endpoint)
+                          .map((p) => p.model),
+                      ]),
+                    ]
+                      .filter(Boolean)
+                      .map((model) => (
+                        <option key={model} value={model} />
+                      ))}
+                  </datalist>
                 </label>
+                {saved.length > 0 && (
+                  <p>填写新的模型 ID 可新增一行。保存相同模型 ID 会更新原密钥。</p>
+                )}
                 <p>浏览器会直接向服务商发送密钥鉴权。请使用限额密钥和支持跨域的接口。</p>
                 <label className="ai-consent">
                   <input type="checkbox" name="remember" defaultChecked />
-                  记住配置，下次打开自动启用 AI
+                  记住配置，下次打开恢复选中的模型
                 </label>
                 <label className="ai-consent">
                   <input type="checkbox" required />
@@ -205,7 +362,7 @@ export function AISettings({
               {error}
             </p>
           )}
-          {home && (!provider || current) && !saving && <StorageSettings g={g} />}
+          {home && !provider && !saving && <StorageSettings g={g} />}
           {busy && <p role="status">请等当前任务结束再修改配置。</p>}
         </Sheet>
       )}

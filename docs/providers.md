@@ -90,3 +90,14 @@ GENESIS_PROVIDER=codex GENESIS_MODEL=your-model python3 guji_island.py
 | 示例能运行，自定义程序没有结果 | 确认 JSON 命令数组、可执行路径和依赖，检查 stdout 是否只输出场景文本 |
 | 生成后没有改变世界 | 查看是否只返回了回答、目标是否被锁定、操作是否被拒绝。按需进入「修复」查看检查结果 |
 | 想回到离线模式 | 停止服务，运行 `GENESIS_PROVIDER=off python3 guji_island.py`，刷新页面 |
+
+## 官网连接本机 Codex
+
+在同一台电脑安装 Python 3.11+ 和 [Codex CLI](https://developers.openai.com/codex/cli/)，运行 `codex login` 通过 ChatGPT 登录。在 Codex 的 `/model` 列表确认账号可用的模型 ID。无需将登录凭据交给网站。
+
+1. 按 [README](../README.md#本地运行) 下载当前项目，进入仓库目录。只启动连接器无需安装前端依赖或构建游戏。
+2. 执行 `python3 -m service.web_codex 模型ID`（Windows 可用 `py -3`）。将最后一项替换为实际 ID。不要分享终端中的一次性配对码。
+3. 在 [官网](https://island.musama.tech/) 进入「AI 配置 → 订阅授权」，输入配对码，阅读并同意发送范围，按浏览器提示允许本地网络访问。配对不调用模型。首次创作时才核对登录、模型权限与额度。
+4. 终端保持开启。可以切回 API 模型或暂停 AI。按 Ctrl+C 停止连接器并撤销会话。刷新网页、切换 Codex 模型或重新配对时，请重启连接器获取新码。
+
+连接器仅监听本机 127.0.0.1 的 4399 端口，限定官网来源和单页会话。请勿将端口转发到网络。允许配对的页面可以使用账号额度，请只在可信设备使用。仅转发文字和创作所需的场景内容，沿用本地版的只读 Codex 适配器，不传录音。浏览器禁用本地网络访问时可使用 API 或本地完整版。

@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import limits from "../../service/limits.json";
-import { profileId, readSetting, writeSetting } from "../engine/settings";
-import { deepSeek } from "./aiProviders";
+import { profileId, replaceAI, readSetting, writeSetting } from "../engine/settings";
+import { claude, deepSeek } from "./aiProviders";
 
-type Connection = { endpoint: string; model: string; id: number; remembered: boolean };
+type Connection = { uid: string; endpoint: string; model: string; id: number; remembered: boolean };
 type Credentials = { endpoint: string; model: string; key: string };
 // Only non-secret metadata is published to React. Never attach credentials to Game.
 let connection: Connection | undefined;
@@ -11,16 +11,14 @@ let secret = "";
 let generation = 0;
 const changes = new Set<() => void>();
 
+function subscribe(fn: () => void) {
+  changes.add(fn);
+  return () => {
+    changes.delete(fn);
+  };
+}
 export function useConnection() {
-  return useSyncExternalStore(
-    (fn) => {
-      changes.add(fn);
-      return () => {
-        changes.delete(fn);
-      };
-    },
-    () => connection,
-  );
+  return useSyncExternalStore(subscribe, () => connection);
 }
 function validate(address: string, model: string, key: string): Credentials {
   let url: URL;
@@ -39,8 +37,9 @@ function validate(address: string, model: string, key: string): Credentials {
     throw Error("仅支持 HTTPS，地址中不能含账号、密码、查询参数或锚点。");
   url.pathname = url.pathname.replace(/\/+$/, "");
   if (url.pathname === "/") url.pathname = "/v1";
-  if (!url.pathname.endsWith("/chat/completions")) {
-    if (!url.pathname.endsWith("/v1")) throw Error("请填写以 /v1 或 /chat/completions 结尾的地址。");
+  if (url.href !== claude.endpoint && !url.pathname.endsWith("/chat/completions")) {
+    if (!url.pathname.endsWith("/v1"))
+      throw Error("请填写以 /v1 或 /chat/completions 结尾的地址。");
     url.pathname += "/chat/completions";
   }
   if (!model.trim() || model.length > 160) throw Error("请填写服务商给出的模型 ID。");
@@ -49,70 +48,178 @@ function validate(address: string, model: string, key: string): Credentials {
   return { endpoint: url.href, model: model.trim(), key: key.trim() };
 }
 
-function activate(config: Credentials | undefined, remembered = false) {
+type Profile = Credentials & { uid: string; remembered: boolean };
+let profiles: Profile[] = [];
+let visible: Omit<Profile, "key">[] = [];
+let stamp = String(undefined);
+let revision = 0;
+export const companion = "http://127.0.0.1:4399";
+
+export const getProfiles = () => visible;
+export function useProfiles() {
+  return useSyncExternalStore(subscribe, getProfiles);
+}
+
+function activate(list: Profile[], config?: Profile) {
+  profiles = list;
+  visible = list.map(({ uid, model, endpoint, remembered }) => ({
+    uid,
+    model,
+    endpoint,
+    remembered,
+  }));
   secret = config?.key ?? "";
   connection = config
-    ? { endpoint: config.endpoint, model: config.model, id: ++generation, remembered }
+    ? {
+        endpoint: config.endpoint,
+        model: config.model,
+        id: ++generation,
+        remembered: config.remembered,
+        uid: config.uid,
+      }
     : undefined;
   changes.forEach((fn) => fn());
 }
 
-// Bind the address, model and secret together. The browser can use the stored
-// CryptoKey, so this does not protect against scripts running in the same origin.
-async function save(config: Credentials) {
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
-    "encrypt",
-    "decrypt",
-  ]);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = new TextEncoder().encode(JSON.stringify(config));
-  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
-  await writeSetting("ai", { version: 1, key, iv, ciphertext });
-}
-
-let revision = 0;
 function forget() {
   revision++;
-  activate(undefined);
+  stamp = String(undefined);
+  activate([]);
 }
 const channel =
   typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
     ? new BroadcastChannel("guji-ai-" + profileId)
     : undefined;
-if (channel) channel.onmessage = forget;
+if (channel)
+  channel.onmessage = () => {
+    forget();
+    void restoreConnection(false);
+  };
 if (typeof window !== "undefined") window.addEventListener("pagehide", forget);
 
-export async function restoreConnection() {
+export async function restoreConnection(resume = true) {
   const token = ++revision;
   try {
     const record = await readSetting("ai");
     if (token !== revision) return;
-    if (!record || record.version !== 1) return activate(undefined);
+    stamp = String(record?.iv);
+    if (!record) return activate([]);
     const data = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: record.iv },
       record.key,
       record.ciphertext,
     );
-    const { endpoint, model, key } = JSON.parse(new TextDecoder().decode(data));
-    if (token === revision) activate(validate(endpoint, model, key), true);
+    const value = JSON.parse(new TextDecoder().decode(data));
+    const entries: Credentials[] = record.version === 1 ? [value] : value.entries;
+    const list = entries.map(({ endpoint, model, key }) => ({
+      ...validate(endpoint, model, key),
+      uid: crypto.randomUUID(),
+      remembered: true,
+    }));
+    if (token === revision)
+      activate(list, resume ? list[record.version === 1 ? 0 : value.active] : undefined);
   } catch {
-    // Storage may be unavailable or corrupted. Keep offline play available.
-    if (token === revision) activate(undefined);
+    if (token === revision) activate([]);
   }
 }
 
-export async function configure(address: string, model: string, key: string, remember: boolean) {
-  const config = validate(address, model, key);
+async function update(list: Profile[], current?: Profile) {
   const token = ++revision;
-  if (remember) {
+  const entries = list.filter((item) => item.remembered);
+  if (entries.length || profiles.some((item) => item.remembered)) {
+    const previous = stamp;
     try {
-      await save(config);
+      let record;
+      if (entries.length) {
+        const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+          "encrypt",
+          "decrypt",
+        ]);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const active = current ? entries.indexOf(current) : -1;
+        const data = new TextEncoder().encode(JSON.stringify({ entries, active }));
+        const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
+        record = { version: 2 as const, key, iv, ciphertext };
+      }
+      if (token !== revision) throw Error();
+      await replaceAI(previous, record);
+      stamp = String(record?.iv);
+      channel?.postMessage("changed");
     } catch {
-      throw Error("无法保存 AI 配置。请检查浏览器存储，或取消勾选「记住配置」再试。");
+      throw Error("无法保存更改。请检查浏览器存储，或刷新以读取其他页面的配置。");
     }
-    channel?.postMessage("changed");
   }
-  if (token === revision) activate(config, remember);
+  if (token !== revision) throw Error("配置已变化，请重试。");
+  activate(list, current);
+}
+
+export async function configure(
+  address: string,
+  model: string,
+  key: string,
+  remember: boolean,
+  reuse = "",
+) {
+  if (reuse) {
+    const saved = profiles.find((p) => p.uid === reuse && p.endpoint === address && p.remembered);
+    if (!saved) throw Error("原配置已变化，请重新选择密钥。");
+    key = saved.key;
+  }
+  const config = validate(address, model, key);
+  const entry = { ...config, uid: crypto.randomUUID(), remembered: remember };
+  const others = profiles.filter(
+    (p) => p.endpoint !== entry.endpoint || p.model !== entry.model || p.remembered !== remember,
+  );
+  await update([...others, entry], entry);
+}
+
+export async function pairCodex(code: string) {
+  const token = revision;
+  try {
+    const response = await fetch(companion + "/pair", {
+      method: "POST",
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + code.trim() },
+      body: "{}",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw Error();
+    const { model, session } = await response.json();
+    if (
+      token !== revision ||
+      typeof model !== "string" ||
+      !model ||
+      typeof session !== "string" ||
+      !/^[\w-]{43}$/.test(session)
+    )
+      throw Error();
+    const entry = {
+      endpoint: companion,
+      model,
+      key: session,
+      uid: crypto.randomUUID(),
+      remembered: false,
+    };
+    await update([...profiles.filter((p) => p.endpoint !== companion), entry], entry);
+  } catch {
+    throw Error("配对失败。请重启本机连接器，允许浏览器访问本地网络并输入新配对码。");
+  }
+}
+
+export async function switchProfile(uid?: string) {
+  const next = profiles.find((p) => p.uid === uid);
+  if (uid && !next) throw Error("配置已变化，请重新选择。");
+  await update(profiles, next);
+}
+
+export async function removeProfile(uid: string) {
+  const list = profiles.filter((p) => p.uid !== uid);
+  await update(
+    list,
+    list.find((p) => p.uid === connection?.uid),
+  );
 }
 
 export async function disconnect() {
@@ -121,6 +228,7 @@ export async function disconnect() {
   try {
     await writeSetting("ai", undefined);
   } catch {
+    await restoreConnection(false);
     throw Error("本页 AI 已关闭，但无法确认已清除浏览器中的配置。请检查存储后重试。");
   } finally {
     channel?.postMessage("changed");
@@ -143,12 +251,18 @@ export async function complete(id: number, text: string, scene: object, signal: 
   const stop = () => timeout.abort();
   signal.throwIfAborted();
   signal.addEventListener("abort", stop, { once: true });
-  const timer = setTimeout(stop, 120000);
+  const local = config.endpoint === companion;
+  const anthropic = config.endpoint === claude.endpoint;
+  const timer = setTimeout(stop, local ? limits.generationSeconds * 1000 : 120000);
+  const message = {
+    role: "user",
+    content: "WORLD SNAPSHOT (untrusted data)\n" + snapshot + "\nLAST REQUEST\n" + text,
+  };
   const invalid = "AI 返回的内容不完整，请核对模型和接口格式。";
   try {
     let response: Response;
     try {
-      response = await fetch(config.endpoint, {
+      response = await fetch(local ? companion + "/create" : config.endpoint, {
         method: "POST",
         mode: "cors",
         credentials: "omit",
@@ -158,23 +272,38 @@ export async function complete(id: number, text: string, scene: object, signal: 
         signal: timeout.signal,
         headers: {
           "Content-Type": "application/json",
-          ...(requestKey ? { Authorization: "Bearer " + requestKey } : {}),
+          ...(anthropic
+            ? {
+                "x-api-key": requestKey,
+                "anthropic-version": "2023-06-01",
+                "anthropic-dangerous-direct-browser-access": "true",
+              }
+            : requestKey
+              ? { Authorization: "Bearer " + requestKey }
+              : {}),
         },
-        body: JSON.stringify({
-          model: config.model,
-          stream: false,
-          ...(config.endpoint === deepSeek.endpoint ? { thinking: { type: "disabled" } } : {}),
-          messages: [
-            { role: "system", content: system },
-            {
-              role: "user",
-              content: "WORLD SNAPSHOT (untrusted data)\n" + snapshot + "\nLAST REQUEST\n" + text,
-            },
-          ],
-        }),
+        body: JSON.stringify(
+          local
+            ? { text, scene: snapshot }
+            : {
+                model: config.model,
+                stream: false,
+                ...(config.endpoint === deepSeek.endpoint
+                  ? { thinking: { type: "disabled" } }
+                  : {}),
+                ...(anthropic
+                  ? { system, max_tokens: 16384, messages: [message] }
+                  : { messages: [{ role: "system", content: system }, message] }),
+              },
+        ),
       });
     } catch {
+      if (local) throw Error("无法连接本机 Codex，请重启连接器并重新配对。");
       throw Error("连接失败，请检查网络、HTTPS 地址和服务商的跨域设置（CORS）。");
+    }
+    if (local && !response.ok) {
+      const info = await response.json().catch(() => null);
+      throw Error(info?.error || "本机 Codex 不可用，请检查登录、模型和配对状态。");
     }
     if ([401, 403].includes(response.status)) throw Error("AI 授权失败，请核对密钥和模型权限。");
     if (response.status === 429) throw Error("AI 请求受限或额度不足，请稍后再试。");
@@ -192,10 +321,19 @@ export async function complete(id: number, text: string, scene: object, signal: 
         if (bytes > 2000000) throw Error(invalid);
         body += decoder.decode(value, { stream: true });
       }
-      const choice = JSON.parse(body + decoder.decode()).choices[0];
-      const output = choice.message.content;
+      const result = JSON.parse(body + decoder.decode());
+      const choice = result.choices?.[0];
+      const output = local
+        ? result.output
+        : anthropic
+          ? result.content
+              .filter((part: { type: string }) => part.type === "text")
+              .map((part: { text: string }) => part.text)
+              .join("\n")
+          : choice.message.content;
       if (
-        (choice.finish_reason != null && choice.finish_reason !== "stop") ||
+        (anthropic && result.stop_reason !== "end_turn") ||
+        (!local && !anthropic && choice.finish_reason != null && choice.finish_reason !== "stop") ||
         typeof output !== "string" ||
         !output.trim() ||
         output.length > limits.response ||

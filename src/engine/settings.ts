@@ -11,7 +11,7 @@ type Settings = {
   keepVoice: boolean;
   tone: Tone;
   phrases: Saved[];
-  ai: { version: 1; key: CryptoKey; iv: Uint8Array<ArrayBuffer>; ciphertext: ArrayBuffer };
+  ai: { version: 1 | 2; key: CryptoKey; iv: Uint8Array<ArrayBuffer>; ciphertext: ArrayBuffer };
 };
 
 function migrate(store: IDBObjectStore) {
@@ -72,5 +72,22 @@ export async function writeSetting<K extends keyof Settings>(key: K, value: Sett
     else store.put(value, key);
     // Submit before navigation can interrupt the automatic commit on the next task.
     tx.commit?.();
+  });
+}
+
+// Reject a stale list instead of overwriting another tab's additions or deletions.
+export async function replaceAI(previous: string, next?: Settings["ai"]) {
+  const db = await database();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("settings", "readwrite");
+    const store = tx.objectStore("settings");
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    const request = store.get("ai");
+    request.onsuccess = () => {
+      if (String(request.result?.iv) !== previous) return tx.abort();
+      if (next) store.put(next, "ai");
+      else store.delete("ai");
+    };
   });
 }
