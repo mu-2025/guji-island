@@ -1,3 +1,4 @@
+import { muted } from "../audio/mix";
 import type { Game } from "../engine/game";
 import { recall, type Line, type Take } from "./memory";
 import { tracePath } from "./scan";
@@ -246,7 +247,7 @@ export class Player {
     void this.speaker.resume().catch(() => {});
     const node = (this.node = source(this.speaker, this.mix));
     this.start = this.speaker.currentTime - offset;
-    node.connect(this.speaker.destination);
+    if (!muted()) node.connect(this.speaker.destination);
     node.start(0, offset);
     const animate = async () => {
       if (this.node !== node || this.ctrl.signal.aborted) return;

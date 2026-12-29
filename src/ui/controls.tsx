@@ -1,3 +1,4 @@
+import { SoundButton } from "./Sound";
 import { lite } from "../edition";
 import {
   type LucideIcon,
@@ -285,6 +286,7 @@ export function Top({ g }: { g: Game }) {
         ))}
       </div>
       <div className="actions shell">
+        <SoundButton />
         <Btn
           icon={MessageCircle}
           label="对话记录"

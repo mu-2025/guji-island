@@ -13,7 +13,7 @@
 
 ## 在本机验证
 
-按 [README](../README.md) 准备 Node.js 和 pnpm。静态版不需要 Python、密钥或 AI 服务。
+按 [README](../README.md) 准备 Node.js 和 pnpm。首次构建需 Python 3、curl 及访问 Hugging Face 的网络，静态站点运行时无需 Python 或密钥。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -29,7 +29,9 @@ npx wrangler@4 dev --local --ip 127.0.0.1 --port 8787
 
 点麦克风，阅读提示后同意听写并授权麦克风。一次说一句英语，支持实时识别时可以看到转写预览。点方块结束并发送最终识别文字，点 × 或按 Esc 取消。听写不会覆盖打字草稿。识别文字和打字使用同一套指令与 AI 设置。游戏不保存或转发录音，浏览器可能把音频发给它的识别服务。识别支持情况与设备、语言和网络有关，无法听写时可以打字或点「指令」。参见 [MDN 的语音识别说明](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。
 
-点击咕叽回复、对话或足迹旁的喇叭朗读，再点一次停止。优先使用[设备本地的英语音色](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)。没有检测到本地英语音色时，会先询问是否允许浏览器使用可能联网的朗读服务。
+点击咕叽回复、对话或足迹旁的喇叭朗读，再点一次停止。常用天气语句预先合成，其余英文由 Kokoro Heart 在设备上合成。进岛时后台准备约 104 MB 的模型、音色和运行库，静音、节省流量模式或检测到 2G 时跳过预载。语音包来自游戏站点，缓存可能被浏览器回收。首次下载期间可直接进岛。「游玩指南 → 岛上的声音」显示进度，可以重试下载、单独开关配乐和天气音效。首页和游戏工具栏的喇叭可关闭所有声音。
+
+模型加载或合成失败时，优先使用[设备本地的英语音色](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)。没有检测到本地英语音色时，会先询问是否允许浏览器使用可能联网的朗读服务。
 
 AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光或「我的世界 → 设置」打开配置。
 

@@ -31,6 +31,7 @@ import {
   translate,
   revise,
 } from "../bridge/english";
+import { SoundOptions } from "./Sound";
 import { Listen, Voices } from "./Reader";
 import { Capacity, gotoInput, section } from "./Atlas";
 function busyMessage(e: unknown) {
@@ -386,6 +387,7 @@ export function English({ g }: { g: Game }) {
         </p>
       )}
       <Voices g={g} />
+      <SoundOptions />
       <button className="action wide pale" onClick={() => g.panel("log")}>
         <BookOpen size={16} />
         查看原话和自然说法

@@ -1,3 +1,4 @@
+import { IslandAudio } from "./ui/Sound";
 import { Home } from "./ui/Home";
 import { restoreConnection } from "./bridge/browserAI";
 import { silence } from "./bridge/reader";
@@ -185,6 +186,7 @@ function App() {
       }
     >
       <Scene g={g} />
+      <IslandAudio g={g} />
       <Tooltip />
       <div className="playfield">
         <ViewTools g={g} />

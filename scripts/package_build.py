@@ -13,7 +13,10 @@ def git(*args):
 
 
 ASSET_NAME = re.compile(
-    r"index\.html|(?:guji|icon)\.png|_headers|assets/[\w.-]+-[\w-]{8}\.(?:css|js|wasm|webp)"
+    r"THIRD-PARTY-NOTICES\.txt|index\.html|(?:guji|icon)\.png|_headers|assets/[\w.-]+-[\w-]{8}\.(?:css|js|wasm|webp)"
+    r"|assets/(?:cove|dusk|grove|wind|rain|snow|weather)-[\w-]{8}\.mp3"
+    r"|assets/voice(?:[0-4]-fbae9257|0-d583ccff)\.bin"
+    r"|assets/ort-wasm-simd-threaded-[\w-]{8}\.mjs"
     r"|assets/island-[\w-]{8}\.mp4"
 )
 

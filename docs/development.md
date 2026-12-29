@@ -79,3 +79,9 @@ playwright-cli -s=guji-lifecycle open http://127.0.0.1:42785/ --browser=chrome
 playwright-cli -s=guji-lifecycle run-code --filename=scripts/check-lifecycle.js
 playwright-cli -s=guji-lifecycle close
 ```
+
+## 岛上声音
+
+- 轻量版构建用 `scripts/voice_assets.py` 获取固定版本的 [Kokoro-82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)，检查 SHA-256 后分片。首次构建后可复用 node_modules 下的缓存。权重不进 Git。运行时按同源路径读取，在单线程 Web Worker 内推理，文字不发给模型托管站。只在内存中保留最近 14 段朗读。
+- `src/audio/weather.mp3` 来自游戏公开英文提示。按上文备好本机 Kokoro 和 ffmpeg 后，用 `python3 -m scripts.weather_voice` 重新生成音频和采样位置表。配乐 cove、grove、dusk 和环境声 rain、wind、snow 为本项目用 Sound 生成并剪辑的原创素材。更新音频需试听、确认来源和元数据，再核对公开检查脚本中的摘要。
+- 用独立端口服务 dist-lite，临时 Chrome 档案打开首页后运行 `playwright-cli run-code --filename=scripts/check-island-audio.js`。这项测试调用本机浏览器内的 Kokoro，覆盖预制语句、动态语句、切换天气、静音和重载。仅在获得模型验收授权时执行。

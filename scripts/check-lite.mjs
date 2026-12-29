@@ -7,12 +7,12 @@ const files = await readdir(root, { recursive: true });
 for (const path of files) {
   const name = path.replaceAll("\\", "/");
   assert(
-    /^(?:_headers|index\.html|guji\.png|icon\.png|assets(?:\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|wasm)|\/island-[\w-]{8}\.mp4)?)$/.test(
+    /^(?:THIRD-PARTY-NOTICES\.txt|_headers|index\.html|guji\.png|icon\.png|assets(?:\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|wasm)|\/ort-wasm-simd-threaded-[\w-]{8}\.mjs|\/island-[\w-]{8}\.mp4|\/(?:cove|dusk|grove|wind|rain|snow|weather)-[\w-]{8}\.mp3|\/voice(?:[0-4]-fbae9257|0-d583ccff)\.bin)?)$/.test(
       name,
     ),
     "Unexpected public asset: " + name,
   );
-  if (!/\.(js|html)$/.test(name)) continue;
+  if (!/\.(js|mjs|html)$/.test(name)) continue;
   const code = await readFile(new URL(name, root), "utf8");
   assert(
     !/["'`]\/(?:status|imagine|english|voice|speak)["'`]|X-Genesis|getUserMedia|GENESIS_API_KEY/.test(
@@ -22,5 +22,9 @@ for (const path of files) {
   );
 }
 assert(files.includes("index.html") && files.some((p) => p.endsWith(".wasm")));
+await copyFile(
+  new URL("../THIRD-PARTY-NOTICES.txt", import.meta.url),
+  new URL("THIRD-PARTY-NOTICES.txt", root),
+);
 await copyFile(new URL("../deploy/_headers", import.meta.url), new URL("_headers", root));
 console.log("Lite build verified. Local server endpoints and raw audio capture excluded.");
