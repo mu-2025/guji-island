@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>风车与灯 · 咕叽岛实验</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#153e3e; background:#f5f5eb; font:16px/1.55 system-ui,sans-serif }
+main { max-width:1000px; margin:auto; padding:28px }
+header, nav, .row, .bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+header, .bar { justify-content:space-between }
+h1 { margin:3px 0 0; font-size:clamp(26px,4vw,36px); letter-spacing:-.04em }
+h2 { font-size:16px; margin:0 0 8px }
+p { margin:6px 0 12px }
+small, label, #status, footer { font-size:14px; color:#446664 }
+small { font-weight:700 }
+button, select { font:inherit; color:inherit; border:1px solid #cdded6; background:white; padding:8px 14px; border-radius:12px; cursor:pointer; font-weight:600 }
+button:enabled:hover, select:hover { border-color:#087661 }
+button:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #db8b24; outline-offset:3px }
+button:disabled { opacity:.45; cursor:default }
+.primary { background:#086e5c; border-color:#086e5c; color:white }
+.primary:hover { background:#005b50 }
+.grid { display:grid; grid-template-columns:1.65fr 1fr; gap:16px; margin:18px 0 }
+section,aside { border-radius:22px; background:#fff; border:1px solid #dbe3d9; overflow:hidden }
+aside { padding:18px 20px; display:flex; flex-direction:column; justify-content:center; gap:14px }
+aside > div+div { padding-top:12px; border-top:1px solid #e8ede7 }
+label { display:flex; align-items:center; gap:8px; cursor:pointer; min-height:36px }
+input { width:19px; height:19px; margin:0; accent-color:#00735b }
+select { padding:5px 10px }
+#status { margin:7px 0 0 }
+.stage { display:flex; flex-direction:column; background:#13445a }
+svg { display:block; flex:1; width:100%; background:linear-gradient(#103551,#277681 75%,#164b51) }
+.bar { padding:13px 18px; background:white }
+#minute { font-size:18px; font-weight:750; font-variant-numeric:tabular-nums }
+#rotor { transform-origin:193px 142px; animation:spin 7s linear infinite paused }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:reduce) { #rotor { animation:none } }
+#lit, #gust { opacity:0 }
+.light #lit, .wind #gust { opacity:1 }
+.light #bulb { fill:#fffbd3 }
+.power #line { stroke:#fff09c }
+.trail { padding:20px }
+.chain { display:grid; grid-template-columns:repeat(4,1fr); gap:12px }
+.node { background:#f0f3f0; border-radius:12px; padding:12px; text-align:left; border:2px solid transparent }
+.node span { display:block; font-size:13px; color:#476960 }
+.node.active { background:#fff1bd; color:#5b440a }
+.node[aria-pressed=true] { border-color:#12765f }
+#detail { margin:14px 0 0; min-height:50px; font-size:15px }
+footer { margin:14px 4px }
+@media(max-width:800px) {
+ main { padding:16px } .grid { grid-template-columns:1fr } aside { gap:9px }
+ .bar { padding:12px } .chain { gap:6px } .node { padding:10px 5px; font-size:14px }
+ .trail { padding:14px } .node span { font-size:12px } nav { gap:6px }
+ button { padding:8px 10px } #minute { font-size:15px }
+}
+</style>
+<main>
+<header><div><small>咕叽岛　/　世界法则实验</small><h1>风车转了，灯为什么还没亮？</h1></div>
+<button id="reset">重置实验</button></header>
+<p>点「吹一次」，再点两次「下一分钟」。每一环都需要时间。试试停用法则，再看灯会不会亮。</p>
+<div class="grid">
+<section class="stage">
+<svg id="scene" viewBox="0 0 580 348" role="img" aria-label="海岛上的蓝色风车用电线连着一盏路灯">
+<defs>
+  <radialGradient id="halo"><stop stop-color="#fff6a1" stop-opacity=".9"/><stop offset="1" stop-color="#ffd567" stop-opacity="0"/></radialGradient>
+  <linearGradient id="wall"><stop stop-color="#92d3e1"/><stop offset="1" stop-color="#387695"/></linearGradient>
+  <g id="blade"><path d="M0 0V-85" stroke="#986044" stroke-width="6" stroke-linecap="round"/><path d="M-2-28L-24-43L-20-85H-2Z" fill="#ffe6ad"/><path d="M-2-68H-21M-2-50H-23" stroke="#ebbb75" stroke-width="3"/></g>
+  <g id="tree"><path stroke="#70483e" stroke-width="8" d="M0 0V-42"/><circle cy="-45" r="26" fill="#116155"/><circle cx="-7" cy="-56" r="20" fill="#35986e"/><circle cx="-12" cy="-62" r="11" fill="#6fb375"/></g>
+</defs>
+<g fill="#ffecb4"><circle cx="472" cy="56" r="22"/><circle cx="479" cy="49" r="20" fill="#17425c"/>
+<path d="M359 43l3 7 7 3-7 2-3 8-2-8-7-2 7-3zM60 106l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+<circle cx="281" cy="35" r="2"/><circle cx="84" cy="45" r="2"/><circle cx="534" cy="111" r="2"/><circle cx="405" cy="92" r="2"/></g>
+<path d="M0 200Q52 148 105 182T232 193T400 170T580 180V250H0Z" fill="#105062"/>
+<path d="M0 215H580V348H0Z" fill="#247984"/>
+<g stroke="#87cec0" stroke-width="3" stroke-linecap="round"><path d="M15 234h57m437 4h44m-50 60h48m-451 23h39m-113-52h40m357 62h44"/></g>
+<ellipse cx="293" cy="281" rx="237" ry="49" fill="#144950"/>
+<ellipse cx="293" cy="268" rx="239" ry="54" fill="#c89a67"/>
+<ellipse cx="293" cy="259" rx="239" ry="54" fill="#91bb72"/>
+<ellipse cx="280" cy="253" rx="212" ry="45" fill="#a9c97f"/>
+<use href="#tree" x="100" y="242"/><use href="#tree" x="489" y="258"/>
+<ellipse cx="208" cy="266" rx="83" ry="14" fill="#5d975d"/>
+<path d="M136 260L153 135H233L250 260Q193 274 136 260" fill="url(#wall)"/>
+<path d="M144 134L193 75 242 134Z" fill="#f88356" stroke="#b34f39" stroke-width="5" stroke-linejoin="round"/>
+<path d="M143 138H243M139 241Q193 252 247 241" stroke="#ffdc9a" stroke-width="7"/>
+<path d="M174 264V230A19 19 0 0 1 212 230V264" fill="#534548" stroke="#ffd89e" stroke-width="5"/>
+<circle cx="203" cy="243" r="3" fill="#ffd68c"/>
+<g id="rotor"><use href="#blade" x="193" y="142" transform="rotate(30 193 142)"/></g>
+<circle cx="193" cy="142" r="13" fill="#874d36" stroke="#ffcc7d" stroke-width="5"/>
+<path id="line" d="M238 255Q320 300 419 260" fill="none" stroke="#3a715a" stroke-width="5" stroke-dasharray="8 5"/>
+<path d="M419 261V171M403 262H435" stroke="#344750" stroke-width="11" stroke-linecap="round"/>
+<circle id="lit" cx="419" cy="169" r="91" fill="url(#halo)"/>
+<path id="bulb" d="M395 147H443L437 190H401Z" fill="#6a9294" stroke="#354750" stroke-width="6"/>
+<path d="M388 147L419 121 450 147Z" fill="#d76446" stroke="#703c34" stroke-width="4" stroke-linejoin="round"/>
+<g id="gust" stroke="#c0edee" stroke-width="4" fill="none" stroke-linecap="round"><path d="M20 78H90q24 0 15-16q-6-9-14 0M42 91H79M273 114H352q25 0 11 15M298 101h26"/></g>
+</svg>
+<div class="bar"><span id="minute"></span><nav><button id="step">下一分钟</button><button id="play">自动播放</button></nav></div>
+</section>
+<aside>
+<div><h2>造物 · 蓝色风车</h2><label>叶片数量<select id="blades"><option>3</option><option selected>4</option><option>6</option></select>仅改变造型</label></div>
+<div><h2>指令 · 控制风力</h2>
+<div class="row"><button id="once" class="primary">吹一次</button><button id="hold">一直吹</button><button id="stop">停止</button></div>
+<p id="status"></p><label><input id="manual" type="checkbox">手动点亮，直到取消</label></div>
+<div><h2>法则 · 有电就亮灯</h2><label><input id="rule" type="checkbox" checked>每分钟检查一次供电</label>
+<small>勾选后在下一分钟生效</small></div>
+</aside>
+</div>
+<section class="trail">
+<h2>足迹 · 点一个环节查看依据</h2>
+<div class="chain" id="chain"></div>
+<p id="detail" aria-live="polite"></p>
+</section>
+<footer>离线设计示例 · 使用简化的开关状态，未接入游戏和真实物理求解器。重置后可以在相同起点重试。</footer>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const fields = [
+  ["风力", "无风", "有风"], ["叶片", "停止", "旋转"],
+  ["发电机", "无电", "供电"], ["路灯", "熄灭", "点亮"]
+];
+// The example implements a boolean subset. A component reads the current input
+// or the previous committed snapshot. Each fact keeps its actual input witness.
+const relations = [
+  { from: 0, to: 1, label: "风驱动转轴" },
+  { from: 1, to: 2, label: "转轴驱动发电机" },
+  { from: 2, to: 3, label: "有电就亮灯" }
+];
+function initial() {
+  return { minute: 0, wind: 0, facts: fields.map((_, field) =>
+    ({ field, minute: 0, value: false, label: "初始状态" })) };
+}
+function advance(prev, rule, manual) {
+  const minute = prev.minute + 1;
+  const facts = [{
+    field: 0, minute, value: !!prev.wind,
+    label: prev.wind === Infinity ? "常驻吹风指令" : prev.wind ? "单次吹风指令" : "无吹风指令"
+  }];
+  for (const {from, to, label} of relations) {
+    const parent = from === 0 ? facts[0] : prev.facts[from];
+    if (to === 3 && (manual || !rule)) {
+      facts[to] = { field: to, minute, value: manual,
+        label: manual ? "玩家手动点亮，优先于法则" : "法则已停用，恢复底值" };
+    } else {
+      facts[to] = { field: to, minute, value: parent.value, label, parent };
+    }
+  }
+  return { minute, wind: Math.max(0, prev.wind - 1), facts };
+}
+function explain(fact) {
+  const [name, off, on] = fields[fact.field];
+  const prefix = "第 " + fact.minute + " 分钟" + name + (fact.value ? on : off);
+  return prefix + "（" + fact.label + "）" + (fact.parent ? " ← " + explain(fact.parent) : "。");
+}
+let state = initial(), selected = 3, timer;
+const nodes = fields.map(([name], i) => {
+  const button = document.createElement("button");
+  button.className = "node";
+  const caption = document.createElement("span");
+  caption.textContent = name;
+  button.append(caption, document.createTextNode(""));
+  button.onclick = () => { selected = i; draw(); };
+  byId("chain").append(button);
+  return button;
+});
+const blade = byId("rotor").firstElementChild.cloneNode();
+function drawBlades() {
+  const n = Number(byId("blades").value);
+  byId("rotor").replaceChildren();
+  for (let i = 0; i < n; i++) {
+    const copy = blade.cloneNode();
+    copy.setAttribute("transform", "rotate(" + (30 + i * 360 / n) + " 193 142)");
+    byId("rotor").append(copy);
+  }
+}
+function draw() {
+  const {minute, wind, facts} = state;
+  byId("minute").textContent = "第 " + minute + " 分钟";
+  byId("status").textContent = wind === Infinity ? "持续吹风中，直到手动停止" :
+    wind ? "单次吹风还剩 " + wind + " 分钟" :
+    facts[0].value ? "单次吹风的最后一分钟" : "单次持续 3 分钟 · 发令即走一步";
+  byId("stop").disabled = !wind;
+  byId("hold").disabled = wind === Infinity;
+  byId("play").textContent = timer ? "暂停" : "自动播放";
+  byId("rotor").style.animationPlayState = facts[1].value ? "running" : "paused";
+  for (const [i, cls] of [[0, "wind"], [2, "power"], [3, "light"]])
+    byId("scene").classList.toggle(cls, facts[i].value);
+  nodes.forEach((node, i) => {
+    node.lastChild.nodeValue = fields[i][facts[i].value ? 2 : 1];
+    node.classList.toggle("active", facts[i].value);
+    node.setAttribute("aria-pressed", String(i === selected));
+  });
+  byId("detail").textContent = explain(facts[selected]);
+}
+function tick() {
+  state = advance(state, byId("rule").checked, byId("manual").checked);
+  draw();
+}
+function pause() {
+  clearInterval(timer);
+  timer = undefined;
+}
+function issue(wind) {
+  state.wind = wind;
+  tick();
+}
+byId("once").onclick = () => issue(3);
+byId("hold").onclick = () => issue(Infinity);
+byId("stop").onclick = () => issue(0);
+byId("blades").onchange = drawBlades;
+byId("step").onclick = () => { pause(); tick(); };
+byId("play").onclick = () => {
+  if (timer) pause();
+  else timer = setInterval(tick, 1500);
+  draw();
+};
+byId("reset").onclick = () => {
+  pause();
+  state = initial();
+  selected = 3;
+  byId("manual").checked = false;
+  byId("rule").checked = true;
+  byId("blades").value = "4";
+  drawBlades();
+  draw();
+};
+drawBlades();
+draw();
+</script>
+</html>

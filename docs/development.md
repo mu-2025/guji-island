@@ -11,6 +11,10 @@
 
 本机服务仅供单人使用。不要把它代理到公网。修改脚本执行相关逻辑时保留时间、内存和几何预算，不要用页面的 eval 或外部工具执行生成代码。
 
+## 设计提案
+
+[造物、指令与世界法则](creation-and-causality.md)讨论造型、临时任务和长期因果关系的边界。可在浏览器单独打开[风车实验](../examples/windmill.html)，逐步验证指令到期、停用法则和手动控制的结果。
+
 ## 开发循环
 
 - `pnpm build` 先运行 [scripts/build.mjs](../scripts/build.mjs)，将 Three.js 的子集打包成 QuickJS 需要的脚本文本，再运行 TypeScript 检查和 Vite 构建。修改 [scripts/library.mjs](../scripts/library.mjs) 后重新构建。生成的 `scripts/library.txt` 和 `dist/` 不入库。
