@@ -1,3 +1,4 @@
+import { animal, type Anatomy } from "./anatomy";
 import { clean, key, data, safeRole } from "../properties";
 import {
   type Data,
@@ -12,8 +13,11 @@ import {
 } from "../types";
 import { inland } from "../library";
 import factory from "./parts.js?raw";
-type Triple = [number, number, number];
-type Part = {
+export type Triple = [number, number, number];
+export type Part = {
+  tilt?: number;
+  phase?: number;
+  joint?: "swing" | "stride" | "breathe" | "look" | "blink" | "wag" | "ear";
   id: string;
   parent?: string;
   form: string;
@@ -33,13 +37,13 @@ type Blueprint = {
   template?: "windmill" | "lamp" | "animal" | "food";
   color?: string;
   blades?: number;
+  anatomy?: Anatomy;
   defaults?: Data;
   role?: Species["role"];
   parts?: Part[];
 };
 const wood = "#815137",
-  cream = "#fff2c7",
-  eyes = "#372925";
+  cream = "#fff2c7";
 function pieces(b: Blueprint): Part[] {
   const out: Part[] = [];
   function put(
@@ -77,16 +81,7 @@ function pieces(b: Blueprint): Part[] {
       put("hat", "cone", [0, 1.4, 0], [0.57, 0.32, 0.57], wood);
       break;
     case "animal":
-      put("belly", "ball", [0, 0.37, 0], [0.55, 0.5, 0.55]);
-      put("face", "ball", [0, 0.68, 0.12], [0.68, 0.59, 0.58]);
-      put("snout", "ball", [0, 0.61, 0.39], [0.28, 0.18, 0.12], cream);
-      put("nose", "ball", [0, 0.64, 0.448], [0.07, 0.06, 0.05], eyes);
-      for (const n of [-1, 1]) {
-        const side = n < 0 ? "L" : "R";
-        put("ear" + side, "ball", [n * 0.21, 0.89, 0.105], [0.19, 0.22, 0.15]);
-        put("eye" + side, "ball", [n * 0.13, 0.73, 0.386], [0.062, 0.075, 0.065], eyes);
-        put("foot" + side, "ball", [n * 0.142, 0.112, 0.06], [0.2, 0.224, 0.26], wood);
-      }
+      out.push(...animal(b.anatomy));
       break;
     case "food":
       put("fruit", "ball", [0, 0.21, 0], [0.45, 0.42, 0.44]);
@@ -110,6 +105,7 @@ const bad = (): never => {
 export function blueprint(b: Blueprint): Species {
   if (!b || !key(b.kind) || (b.parts != null && (!Array.isArray(b.parts) || b.parts.length > 80)))
     return bad();
+  if (b.anatomy != null && (typeof b.anatomy !== "object" || Array.isArray(b.anatomy))) return bad();
   const parts = pieces(b),
     points = new Map<string, { r: number; y: number; orbit: number }>();
   let height = 0,
@@ -125,11 +121,11 @@ export function blueprint(b: Blueprint): Species {
     ...(b.template === "lamp"
       ? { lit: false }
       : b.template === "animal"
-        ? { autonomy: true }
+        ? { autonomy: true, size: 0.76 }
         : b.template === "food"
           ? { solid: false, servings: 1, nutrition: 40, food: b.kind, consumable: true }
           : b.template === "windmill"
-            ? { windRotor: true }
+            ? { windRotor: true, size: 0.8 }
             : {}),
     ...b.defaults,
   });
@@ -145,6 +141,9 @@ export function blueprint(b: Blueprint): Species {
       axis = "z",
       rate = 0,
       arm = 0,
+      tilt = 0,
+      joint,
+      phase = 0,
       script,
     } = p;
     if (
@@ -156,6 +155,12 @@ export function blueprint(b: Blueprint): Species {
       !Number.isInteger(repeat) ||
       repeat < 1 ||
       repeat > 16 ||
+      !Number.isFinite(tilt) ||
+      Math.abs(tilt) > Math.PI * 2 ||
+      !Number.isFinite(phase) ||
+      Math.abs(phase) > 10 ||
+      (joint != null &&
+        !["swing", "stride", "breathe", "look", "blink", "wag", "ear"].includes(joint)) ||
       !Number.isFinite(rate) ||
       Math.abs(rate) > 15 ||
       !Number.isFinite(arm) ||
@@ -198,6 +203,9 @@ export function blueprint(b: Blueprint): Species {
       axis,
       rate,
       arm,
+      tilt,
+      joint,
+      phase,
       script: form === "custom" ? script : undefined,
     };
   });
@@ -222,13 +230,23 @@ export function blueprint(b: Blueprint): Species {
     source: "const parts=" + JSON.stringify(compiled) + ";\n" + factory,
   };
 }
-export function checkSite(w: World, lib: Library, p: Point, r: number, auto = false): Point {
+export function findSite(w: World, lib: Library, p: Point, r: number, auto = false): Point | undefined {
   const obstacles = w.entities
-    .filter((e) => e.kind !== "isle" && visible(e))
+    .filter((e) => e.kind !== "isle" && visible(e) && !e.data.anchor && Number(e.data.y || 0) < 1)
     .map((e) => ({ x: e.x, z: e.z, r: lib[visual(e)].radius * size(e) }));
   const free = (q: Point) =>
     inland(w, q.x, q.z, Math.min(0.7, r * 0.65)) && !obstacles.some((e) => distance(q, e) < r + e.r);
   if (free(p)) return p;
+  // Prefer the nearest legal point on the requested side of the island.
+  if (auto)
+    for (let ring = 1; ring <= 18; ring++) {
+      const n = ring * 8;
+      for (let i = 0; i < n; i++) {
+        const a = (2 * Math.PI * i) / n;
+        const q = { x: p.x + 0.14 * ring * Math.cos(a), z: p.z + 0.14 * ring * Math.sin(a) };
+        if (Math.abs(q.x) <= 18 && Math.abs(q.z) <= 18 && free(q)) return q;
+      }
+    }
   // A dense island may still have a small pocket missed by random sampling.
   if (auto)
     for (let i = 1; i <= 1600; i++) {
@@ -237,5 +255,5 @@ export function checkSite(w: World, lib: Library, p: Point, r: number, auto = fa
       const q = { x: Math.cos(a) * rho, z: Math.sin(a) * rho };
       if (free(q)) return q;
     }
-  throw Error("这里放不下新造物，请换一块空地或缩小造型。");
+  return undefined;
 }

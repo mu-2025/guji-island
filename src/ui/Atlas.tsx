@@ -1,3 +1,4 @@
+import { semanticView } from "../engine/living/semantics";
 import { lite } from "../edition";
 import {
   ArrowLeft,
@@ -258,10 +259,25 @@ function display(key: string, v: Scalar) {
         : Math.round(v * 1000) / 1000
       ).toString();
 }
+const offerLabels = new Map(
+  Object.entries({
+    water: "水源",
+    shelter: "庇护",
+    rest: "休息",
+    heat: "热源",
+    social: "陪伴",
+    danger: "危险",
+    power: "电力",
+    food: "食物",
+    food_fruit: "果实",
+    food_plant: "植物",
+  }),
+);
 export function Detail({ g }: { g: Game }) {
   const e = one(g.w, g.selected);
   const [remove, setRemove] = useState(false);
   if (!e) return <Back text="返回万物" fire={() => g.panel("objects")} />;
+  const { offered } = semanticView(e);
   const s = g.library[e.visual ?? e.kind],
     phases = g.w.laws.filter((l) => l.affected.includes(e.id));
   const events = g.w.history
@@ -302,6 +318,11 @@ export function Detail({ g }: { g: Game }) {
         {!visible(e) && <span>已隐身</span>}
         {e.origin && <span>来自 {one(g.w, e.origin)?.name || e.origin}</span>}
       </div>
+      {offered.size > 0 && (
+        <p>
+          可提供 · {[...offered].map((t) => offerLabels.get(t) ?? t.replace(/^food_/, "")).join(" / ")}
+        </p>
+      )}
       {e.role === "walker" && (
         <div className="paper">
           <div className="split">

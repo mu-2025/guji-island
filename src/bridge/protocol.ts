@@ -69,7 +69,8 @@ export function parse(text: string): Work {
     .split("\n");
   const out = blank("", "");
   let world = false;
-  for (let i = 0; i < lines.length; ) {
+  let onlyBlueprints = true;
+  for (let i = 0; i < lines.length;) {
     const line = lines[i++].trim();
     if (/^heard\b/i.test(line)) {
       out.heard = line.replace(/^heard[:\s]*/i, "").trim();
@@ -78,6 +79,7 @@ export function parse(text: string): Work {
     if (!line || line.startsWith("```")) continue;
     const [type] = line.split(/\s+/);
     if (!type.startsWith("@@")) continue;
+    if (type !== "@@blueprint" && type !== "@@world") onlyBlueprints = false;
     const payload = line.slice(type.length).trim();
     if (type === "@@world") {
       const obj = decode([payload, ...lines.slice(i)].join("\n").replace(/\s*```\s*$/, ""));
@@ -112,6 +114,21 @@ export function parse(text: string): Work {
     else if (type === "@@rule") out.laws.push({ ...meta, code });
     else throw Error("不支持的创作格式。");
     i = end;
+  }
+  // Only supply the missing spoken acknowledgement for complete, create-only
+  // blueprints. Never infer a missing operation, repair code or accept an edit here.
+  if (
+    !out.en &&
+    onlyBlueprints &&
+    world &&
+    out.species.length &&
+    Array.isArray(out.ops) &&
+    out.ops.length &&
+    out.ops.every((op) => op?.op === "create" && out.species.some((s) => s.kind === op.kind)) &&
+    out.species.every((s) => out.ops.some((op) => op.kind === s.kind))
+  ) {
+    out.en = "Here is your new creation!";
+    out.cn = "新造物来啦！";
   }
   if (!out.en || (!world && (out.species.length || out.laws.length || out.revisions?.length)))
     throw Error("AI 的回答还不完整，请再试一次。");

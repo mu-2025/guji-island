@@ -13,6 +13,32 @@ for (const part of parts) {
     socket.add(node);
     node.position[axis === "y" ? "x" : "y"] = arm;
     sockets.set(id, node);
+    const { joint, phase = 0, tilt = 0 } = part;
+    node.rotation.z = tilt;
+    if (joint)
+      motions.push((t, night, d) => {
+        const moving = Math.min(1, Math.max(0, Number(d.moving) || 0));
+        const step = d.walking && d.travel != null ? d.travel * 9 : t * 9;
+        const swing = Math.sin(step) * moving * phase;
+        const breath = Math.sin(t * (night ? 1.7 : 2.4));
+        if (joint === "stride" || joint === "swing") {
+          node.rotation.x = swing * (joint === "stride" ? 0.52 : 0.38);
+          node.position.y =
+            arm + (joint === "stride" ? Math.max(0, Math.cos(step) * phase) * moving * 0.036 : 0);
+        }
+        if (joint === "breathe")
+          node.position.y = arm + 0.009 * breath + 0.016 * Math.abs(Math.sin(step)) * moving;
+        if (joint === "look") {
+          node.rotation.y = 0.09 * Math.sin(1.65 * t) * (1 - moving);
+          node.rotation.x = d.drinking || d.action === "eat" ? 0.32 : 0.038 * breath;
+        }
+        if (joint === "wag") node.rotation.y = 0.29 * Math.sin((3 + moving * 3) * t);
+        if (joint === "ear") node.rotation.z = tilt + phase * 0.07 * breath;
+        if (joint === "blink")
+          node.scale.y = d.sleeping
+            ? 0.055
+            : Math.max(0.06, Math.min(1, Math.abs((t % 3.8) - 3.48) * 12));
+      });
     if (rate) {
       let last = 0;
       motions.push((t, night, d) => {
@@ -27,7 +53,7 @@ for (const part of parts) {
     } else if (form !== "group") {
       const g =
         form === "ball"
-          ? new THREE.SphereGeometry(0.5, 16, 12)
+          ? new THREE.SphereGeometry(0.5, 22, 16)
           : form === "box"
             ? new THREE.RoundedBoxGeometry(1, 1, 1, 1, 0.11)
             : new THREE.CylinderGeometry(
@@ -44,10 +70,6 @@ for (const part of parts) {
       if (id === "light")
         motions.push((t, night, d) => {
           m.emissive.set(d.lit ? 0xffc154 : 0);
-        });
-      if (id === "footL" || id === "footR")
-        motions.push((t, night, d) => {
-          mesh.position.z = (id === "footL" ? 1 : -1) * Math.sin(10 * t) * 0.09 * (d.moving || 0);
         });
     }
   }

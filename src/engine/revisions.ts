@@ -34,6 +34,8 @@ function mapReferences(work: Work, aliases: Map<string, string>) {
     if (op.control) {
       const rebind = (path: string) => path.replace(/^[^.]+/, (id) => aliases.get(id) ?? id);
       op.control.to = rebind(op.control.to);
+      if (op.control.to.endsWith(".follow") && typeof op.control.value === "string")
+        op.control.value = aliases.get(op.control.value) ?? op.control.value;
       for (const cond of op.control.when ?? []) cond.read = rebind(cond.read);
     }
   for (const l of work.laws) {
@@ -42,9 +44,12 @@ function mapReferences(work: Work, aliases: Map<string, string>) {
       aliases.has(ref) ? fn + "(" + JSON.stringify(aliases.get(ref)) : token,
     );
   }
-  for (const o of work.ops)
-    if (o.data && typeof o.data.anchor === "string")
-      o.data.anchor = aliases.get(o.data.anchor) ?? o.data.anchor;
+  for (const o of work.ops) {
+    for (const field of ["anchor", "tether"]) {
+      const ref = o.data?.[field];
+      if (o.data && typeof ref === "string") o.data[field] = aliases.get(ref) ?? ref;
+    }
+  }
   for (const entry of work.uses ?? [])
     if (entry.bind)
       for (const slot of Object.keys(entry.bind)) {
@@ -59,7 +64,27 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
     staged = new Set<string>();
   const assigned = new Set(w.entities.map((e) => e.id)),
     aliases = new Map<string, string>();
-  const creating = /\b(another|second|new|duplicate|copy|clone|add|more)\b/i.test(utterance);
+  // A display name is not an instance reference. Only recover a legacy
+  // create-as-edit for an exact id with explicit evidence of an edit.
+  const creating = /\b(create|build|summon|another|second|new|duplicate|copy|clone|add|more)\b/i.test(
+    utterance,
+  );
+  const editing =
+    /\b(edit|change|redesign|modify|replace|revise|transform|turn|update|repaint|reshape)\b/i.test(
+      utterance,
+    );
+  const legacyEdit = (e: Entity) => !creating && (editing || selected === e.id);
+  const newIds = new Set(work.ops.filter((o) => o.op === "create" && o.id).map((o) => o.id));
+  if (
+    creating &&
+    !editing &&
+    updates.some(
+      (u) =>
+        newIds.has(u.id) ||
+        (!work.ops.some((o) => o.op === "create") && /\b(create|build|summon)\b/i.test(utterance)),
+    )
+  )
+    throw Error("新增与修改指向同一对象，请分别操作。");
   const mark = (e: Entity, def: Species) => updates.push({ ...def, id: e.id, source: def.source! });
   for (const original of work.species) {
     const raw = clean(original.kind, 120);
@@ -69,14 +94,13 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
     const existing = key(raw) ? lib[raw] : undefined;
     if (existing?.source && original.source?.trim() === existing.source.trim()) continue;
     const tagged = work.ops
-      .filter((op) => op.op === "change" || op.op === "create")
-      .map((op) => ({ op, e: target(w, op.id || "") }))
+      .filter((op) => (op.op === "change" && !(op.id && newIds.has(op.id))) || op.op === "create")
+      .map((op) => ({ op, e: op.op === "create" ? one(w, op.id) : target(w, op.id || "") }))
       .filter(({ op, e }) => {
         if (!e || e.id === "guji") return false;
         return (
           (op.kind === raw &&
-            (op.op === "change" ||
-              (!creating && ((op.name ?? e.name) === e.name || selected === e.id)))) ||
+            (op.op === "change" || (legacyEdit(e) && (e.kind === raw || visual(e) === raw)))) ||
           (op.op === "change" && !op.kind && (e.kind === raw || visual(e) === raw))
         );
       });
@@ -165,7 +189,7 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
         existing = raw ? one(w, raw) : undefined;
       if (
         existing &&
-        !creating &&
+        legacyEdit(existing) &&
         existing.kind === op.kind &&
         existing.id !== "guji" &&
         op.count == null &&
@@ -185,9 +209,13 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
         assigned.has(raw) &&
         (work.ops.some(
           (o) =>
-            o.control &&
-            (o.control.to.startsWith(raw + ".") ||
-              o.control.when?.some((t) => t.read.startsWith(raw + "."))),
+            (o !== op && o.id === raw) ||
+            o.data?.anchor === raw ||
+            o.data?.tether === raw ||
+            (o.control &&
+              (o.control.to.startsWith(raw + ".") ||
+                (o.control.to.endsWith(".follow") && o.control.value === raw) ||
+                o.control.when?.some((t) => t.read.startsWith(raw + ".")))),
         ) ||
           work.laws.some(
             (l) => l.code.includes(JSON.stringify(raw)) || l.code.includes("'" + raw + "'"),
@@ -206,7 +234,7 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
       op.op !== "enable" &&
       op.op !== "signal"
     ) {
-      op.id = aliases.get(op.id) ?? target(w, op.id)?.id ?? op.id;
+      op.id = aliases.get(op.id) ?? (newIds.has(op.id) ? op.id : (target(w, op.id)?.id ?? op.id));
     }
   }
   mapReferences(work, aliases);

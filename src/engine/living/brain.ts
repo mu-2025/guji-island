@@ -1,3 +1,4 @@
+import { appetite, semanticView } from "./semantics";
 import {
   attr,
   cap,
@@ -43,6 +44,7 @@ type Clue = Point & {
   id: string;
   name: string;
   kind: string;
+  labels?: string[];
   need: Need;
   at: number;
   gain: number;
@@ -65,17 +67,16 @@ export type Plan = {
 export function radius(e: Entity, lib: Library) {
   return size(e) * (lib[visual(e)]?.radius ?? 0.25);
 }
-function resource(e: Entity) {
-  return num(e, "servings") >= 1 || num(e, "fruit") >= 1;
-}
 function facts(q: Entity, w: World, lib: Library): Clue[] {
   const out: Clue[] = [];
+  const { stock, offered, labels } = semanticView(q);
   function add(need: Need, gain: number, scent = 0) {
     const edible = need === "eat";
     out.push({
       id: q.id,
       name: q.name,
-      kind: String(attr(q, "food") || q.kind),
+      kind: labels[0] ?? q.kind,
+      labels: edible ? labels : undefined,
       x: q.x,
       z: q.z,
       at: w.minute,
@@ -88,15 +89,14 @@ function facts(q: Entity, w: World, lib: Library): Clue[] {
       via: "",
     });
   }
-  if (resource(q)) add("eat", cap(num(q, "nutrition", 49), 0, 100), cap(num(q, "scent", 1.5), 0, 18));
-  if (q.kind === "pool" || attr(q, "water")) add("drink", 70);
-  if (q.role === "shelter") {
-    add("shelter", 55);
-    add("rest", 60);
-  }
-  if (attr(q, "heat")) add("warm", 60);
-  if (q.role === "walker" || q.role === "companion") add("greet", 32);
-  if (num(q, "danger") > 0) add("flee", num(q, "danger"));
+  if (stock && attr(q, "edible") !== false)
+    add("eat", cap(num(q, "nutrition", 49), 0, 100), cap(num(q, "scent", 1.5), 0, 18));
+  if (offered.has("water")) add("drink", 70);
+  if (offered.has("shelter")) add("shelter", 55);
+  if (offered.has("rest")) add("rest", 60);
+  if (offered.has("heat")) add("warm", 60);
+  if (offered.has("social")) add("greet", 32);
+  if (offered.has("danger")) add("flee", num(q, "danger", 100));
   return out;
 }
 function solid(e: Entity) {
@@ -111,7 +111,7 @@ function solid(e: Entity) {
 function terrain(w: World, lib: Library, h: Habitat) {
   const nodes = Array.from({ length: h.width * h.height }, (_, i) => point(h, i));
   const walls = new Uint8Array(nodes.length),
-    opaque = new Uint8Array(nodes.length);
+    opaque = new Array<string | undefined>(nodes.length);
   if (!h.bounded)
     nodes.forEach((p, i) => {
       if (!inland(w, p.x, p.z, 0.08)) walls[i] = 1;
@@ -125,7 +125,9 @@ function terrain(w: World, lib: Library, h: Habitat) {
     for (let i = low; i < high; i++)
       if (i === c || distance(e, nodes[i]) < r) {
         walls[i] = 1;
-        if (e.kind !== "pool" && !attr(e, "water")) opaque[i] = 1;
+        // A large resource must not occlude its own centre. A shared cell
+        // remains opaque if another obstacle also covers it.
+        if (e.kind !== "pool" && !attr(e, "water")) opaque[i] = opaque[i] ? "*" : e.id;
       }
   }
   for (const e of w.entities)
@@ -139,7 +141,7 @@ function terrain(w: World, lib: Library, h: Habitat) {
   };
 }
 type MapView = ReturnType<typeof terrain>;
-function sees(v: MapView, a: Point, b: Point, range: number) {
+function sees(v: MapView, a: Point, b: Point, range: number, subject?: string) {
   const d = distance(a, b);
   if (d > range) return false;
   const n = Math.ceil((d * 2) / v.h.unit),
@@ -147,7 +149,7 @@ function sees(v: MapView, a: Point, b: Point, range: number) {
     start = index(v.h, a);
   for (let i = 1; i < n; i++) {
     const at = index(v.h, { x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n });
-    if (at !== start && at !== end && v.opaque[at]) return false;
+    if (at !== start && at !== end && v.opaque[at] && v.opaque[at] !== subject) return false;
   }
   return true;
 }
@@ -207,7 +209,7 @@ function plan(w: World, e: Entity, v: MapView): Plan {
     return { intent, why, path, goal, choices, mind };
   };
   if (start < 0) return finish("idle", "已离开可导航地面");
-  const canSee = (q: Clue) => sees(v, e, q, sight),
+  const canSee = (q: Clue) => sees(v, e, q, sight, q.id),
     canSmell = (q: Clue) => distance(e, q) <= q.scent * smell;
   for (const q of v.offers) {
     if (q.id === e.id) continue;
@@ -241,9 +243,7 @@ function plan(w: World, e: Entity, v: MapView): Plan {
     greet: num(e, "loneliness") >= 50 ? num(e, "loneliness") : 0,
     flee: num(e, "fear", 50),
   };
-  const food = String(attr(e, "diet") || "*")
-    .split(",")
-    .map((t) => t.trim());
+  const evaluate = appetite(e);
   const routes = reach(v, start);
   const threats = known.filter((q) => q.need === "flee" && q.via !== "记忆");
   const danger = (p: Point) =>
@@ -265,8 +265,9 @@ function plan(w: World, e: Entity, v: MapView): Plan {
       path = routes.path(end);
     const eta = Math.max(1, Math.ceil((steps * h.unit) / pace));
     const fresh = q.fresh - (w.minute - q.at + eta) * q.loss;
+    const { allowed, preference } = evaluate(q.labels ?? [q.kind]);
     const reject =
-      q.need === "eat" && !food.includes("*") && !food.includes(q.kind)
+      q.need === "eat" && !allowed
         ? "不合食谱"
         : q.fresh <= 0
           ? "已变质"
@@ -277,11 +278,11 @@ function plan(w: World, e: Entity, v: MapView): Plan {
               : need === 0
                 ? "还不饿"
                 : "";
-    const preference = q.need === "eat" ? cap(num(e, "likes_" + q.kind, 60), 0, 100) : 60;
+
     const risk = path.reduce((r, j) => Math.max(r, danger(nodes[j])), 0);
     const score = Math.round(
       need +
-        0.42 * preference +
+        0.42 * (q.need === "eat" ? preference : 60) +
         0.46 * Math.min(q.gain, need) +
         0.24 * fresh -
         steps * (2 + need / 40) -
@@ -409,8 +410,8 @@ export function live(w: World, lib: Library, assisted: Set<string>, h = island) 
     )
       continue;
     if (g.need === "eat") {
-      if (!resource(q) || num(q, "fresh", 100) <= 0) continue;
-      const key = num(q, "servings") >= 1 ? "servings" : "fruit";
+      const { edible, stock: key, labels } = semanticView(q);
+      if (!edible || !key || !appetite(e)(labels).allowed) continue;
       if (+q.data[key] < 1 || !Number.isFinite(+q.data[key])) continue;
       q.data[key] = +q.data[key] - 1;
       d.hunger = cap(+d.hunger - g.gain, 0, 100);
@@ -460,6 +461,8 @@ export function validateMind(m: Mind) {
         q &&
         [q.x, q.z, q.at, q.gain, q.fresh, q.loss, q.scent, q.reach].every(number) &&
         [q.id, q.name, q.kind, q.via].every(short) &&
+        (q.labels === undefined ||
+          (Array.isArray(q.labels) && q.labels.length <= 32 && q.labels.every(short))) &&
         ["eat", "drink", "rest", "warm", "greet", "shelter", "flee"].includes(q.need),
     )
   )

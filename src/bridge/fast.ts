@@ -92,7 +92,7 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
   ] as const;
   const pick = simple.find((a) => a.phrase === s);
   if (pick) {
-    const kind = "blueprint_" + pick.template + "_v1";
+    const kind = "blueprint_" + pick.template + "_v2";
     const spec = blueprint({
       kind,
       template: pick.template,

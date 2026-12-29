@@ -1,4 +1,4 @@
-import { checkSite } from "./living/blueprint";
+import { findSite } from "./living/blueprint";
 import { checkLimit, install, detach, replayOverlays } from "./living/programs";
 import { checkChange, setMobility, clearPath, place, PositionLocked } from "./position";
 import { movable } from "./types";
@@ -78,7 +78,8 @@ function changeWorld(w: World, d: Data) {
     for (const e of w.entities) e.until += diff;
   }
 }
-export function applyOp(w: World, lib: Library, op: Change) {
+type Placement = { miniature: boolean; suggested: boolean; corrections: string[] };
+export function applyOp(w: World, lib: Library, op: Change, placement?: Placement) {
   if (["task", "relate", "cancel", "toggle", "persist"].includes(op.op)) {
     install(w, op);
     return [];
@@ -98,8 +99,52 @@ export function applyOp(w: World, lib: Library, op: Change) {
       if (!key(id) || one(w, id)) throw Error("无法区分同名对象，已保留原来的世界。请换个名字再试。");
       const pos = op.x != null && op.z != null ? { x: op.x, z: op.z } : undefined;
       const footprint = s.radius * cap(Number(d.size ?? s.defaults.size ?? 1), 0.08, 5);
+      let fit: number | undefined;
       let p = pos && i === 0 ? pos : spot(w, lib, footprint, pos, s.kind === "isle");
-      if (s.desc?.startsWith("Blueprint v1")) p = checkSite(w, lib, p, footprint, !pos || i > 0);
+      // Only authored ground models use the new siting pass. Rule spawns,
+      // manual placements, attachments and curated scenes keep their own coordinates.
+      const body = { ...s.defaults, ...d };
+      const ground =
+        !body.anchor &&
+        body.altitude == null &&
+        !body.y &&
+        body.habitat !== "water" &&
+        (op.role ?? s.role) !== "wing";
+      const suggested = placement?.suggested && op.placement !== "fixed";
+      if (
+        ground &&
+        (s.desc?.startsWith("Blueprint v1") || (placement && s.source && !s.kind.startsWith("island_")))
+      ) {
+        const preferred = p;
+        let site = findSite(w, lib, p, footprint, !pos || i > 0 || !!suggested);
+        // Scale only a requested miniature with no specific dimensions or anchor.
+        if (!site && placement?.miniature && !pos && body.size == null && op.placement !== "fixed") {
+          for (const ratio of [0.9, 0.8, 0.7, 0.6, 0.5]) {
+            site = findSite(w, lib, p, footprint * ratio, true);
+            if (site) {
+              fit = ratio;
+              placement.corrections.push("自动适配尺寸 · " + id + " → " + Math.round(ratio * 100) + "%");
+              break;
+            }
+          }
+        }
+        if (!site) throw Error("这里放不下新造物，请换一块空地或缩小造型。");
+        p = site;
+        if (pos && i === 0 && p !== preferred)
+          placement?.corrections.push(
+            "自动避让 · " +
+              id +
+              " (" +
+              preferred.x +
+              ", " +
+              preferred.z +
+              ") → (" +
+              p.x.toFixed(2) +
+              ", " +
+              p.z.toFixed(2) +
+              ")",
+          );
+      }
       const item = make(w, s, p.x, p.z, {
         id,
         name: clean(op.name, 42) ? clean(op.name, 42) + (i ? " " + (i + 1) : "") : undefined,
@@ -107,6 +152,7 @@ export function applyOp(w: World, lib: Library, op: Change) {
         data: {
           ...((op.role ?? s.role) === "walker" && s.defaults.autonomy == null ? { autonomy: true } : {}),
           ...d,
+          ...(fit == null ? {} : { size: fit }),
         },
       });
       if (op.movable === false || item.data.movable === false) setMobility(w, item, false);
@@ -278,7 +324,20 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
   if (work.origin !== "control" && work.ops.some((o) => o.op === "mobility" || o.op === "place"))
     throw Error("请在造物详情里调整位置锁。");
   const moved = carryOccupants(w, work.ops);
-  const ids = [...new Set([...work.ops.flatMap((op) => applyOp(w, lib, op)), ...moved])];
+  const placement: Placement | undefined =
+    work.origin === "typed" || work.origin === "voice"
+      ? {
+          miniature:
+            /\b(miniature|tiny|small|mini|little)\b/i.test(request) &&
+            !/(\d|percent|scale|meters?|metres?|units?|exactly)/i.test(request),
+          suggested:
+            !/(?:\b(?:at|exactly|coordinates?|beside|near|next to|behind|between|under|above|on top of|in front of|left of|right of|centre|center|row|line|circle|around)\b|\b[xz]\s*=|\(\s*[-\d.]+\s*,)/i.test(
+              request,
+            ),
+          corrections: [],
+        }
+      : undefined;
+  const ids = [...new Set([...work.ops.flatMap((op) => applyOp(w, lib, op, placement)), ...moved])];
   if (customObjects(w).length > MAX_CUSTOM)
     throw Error(
       "内置和自创造物合计最多 " +
@@ -335,6 +394,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       why: clean(request, 790),
       source: "player",
       operation: operation(work),
+      facts: placement?.corrections.length ? placement.corrections : undefined,
       rule: work.laws[0]?.id,
     });
     if (note.operation) {

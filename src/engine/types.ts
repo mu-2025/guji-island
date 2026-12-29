@@ -164,6 +164,7 @@ export type Change = {
     | "forget"
     | "move";
   id?: string;
+  placement?: "fixed";
   control?: import("./living/programs").Control;
   kind?: string;
   name?: string;

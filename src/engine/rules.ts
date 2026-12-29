@@ -1,3 +1,4 @@
+import { semanticView } from "./living/semantics";
 import { physics } from "./living/physics";
 import { schedule, settle } from "./living/programs";
 import { applyOp, clean, climate, coord, data, key } from "./changes";
@@ -27,6 +28,7 @@ export function describe(e: Entity) {
     id: e.id,
     kind: e.kind,
     role: e.role,
+    offers: [...semanticView(e).offered],
     ...(movable(e) ? {} : { movable: false }),
     name: e.name,
     // Law decisions and movement must see exactly the same position.
@@ -315,7 +317,7 @@ export function advance(
   const pending = schedule(w);
   const assisted = applyReports(w, lib, reports, false, failed);
   settle(w, pending);
-  physics(w, lib, assisted,habitat);
+  physics(w, lib, assisted, habitat);
   ecology(w, lib, assisted, habitat);
   for (const e of [...w.entities]) {
     if (

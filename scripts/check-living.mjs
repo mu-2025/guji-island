@@ -218,7 +218,7 @@ try {
         }
         if (template === "animal") {
           assert(e.data.autonomy);
-          assert.equal(changed.length, 2);
+          assert(changed.length >= 8, "articulated limbs and head should move");
         }
       } finally {
         scene.close();

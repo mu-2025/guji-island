@@ -1,3 +1,4 @@
+import { offers } from "./living/semantics";
 import { live, type Habitat } from "./living/brain";
 import { inland, make, spot } from "./library";
 import { waypoint } from "./navigation";
@@ -306,7 +307,11 @@ function resident(w: World, e: Entity, lib: Library, assisted: boolean) {
     const list = w.entities;
     e.dest = undefined;
     e.focus = undefined;
-    const home = closest(e, list, (q) => q.role === "shelter");
+    const home = closest(
+      e,
+      list,
+      (q) => q.role === "shelter" || (!!q.data.provides && offers(q, "shelter")),
+    );
     const hungry = num(e, "hunger") >= 52;
     const fruit = hungry ? closest(e, list, (q) => num(q, "fruit") >= 1) : undefined;
     const flower = wing

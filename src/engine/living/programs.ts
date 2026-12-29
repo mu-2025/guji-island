@@ -1,3 +1,4 @@
+import { offers } from "./semantics";
 import { contact } from "./physics";
 import {
   type Change,
@@ -98,6 +99,7 @@ function read(w: World, path: string): Scalar | undefined {
         : (sky(w) as unknown as Data)[k];
   const e = one(w, id);
   if (!e) return;
+  if (k.startsWith("offers_")) return offers(e, k.slice(7));
   if (k === "contact") return !!contact(w, id);
   if (k === "hit")
     return !!w.contacts?.some((c) => (c.a === id || c.b === id) && c.start === w.minute - 1);

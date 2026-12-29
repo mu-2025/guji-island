@@ -1,3 +1,4 @@
+import { semanticView } from "../engine/living/semantics";
 import { useState } from "react";
 import { visible, type World, type Change, type Scalar } from "../engine/types";
 import type { Control } from "../engine/living/programs";
@@ -26,7 +27,17 @@ export function RelationEditor({
       conditions.push([id + "hunger", name + "饥饿超过 60", 60]);
       outputs.push([id + "still", name + "停止走动", true], [id + "action", name + "跳舞", "dance"]);
     }
-    if (e.data.food) outputs.push([id + "chilled", name + "保持新鲜", true]);
+    const { offered, stock } = semanticView(e);
+    if (stock || e.role === "plant" || e.data.food)
+      conditions.push([id + "offers_food", name + "有可食用的食物", true]);
+    for (const tag of ["water", "heat", "shelter"])
+      if (offered.has(tag))
+        conditions.push([
+          id + "offers_" + tag,
+          name + { water: "提供水源", heat: "提供热量", shelter: "提供庇护" }[tag],
+          true,
+        ]);
+    if (e.data.food || stock) outputs.push([id + "chilled", name + "保持新鲜", true]);
     if (e.data.lit != null) outputs.push([id + "lit", name + "点灯", true]);
     outputs.push([id + "glow", name + "发光", 1], [id + "spin", name + "旋转", 1.2]);
   }
