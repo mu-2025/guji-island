@@ -37,17 +37,15 @@ function HomeLinks() {
           <div className="home-follow">
             <section>
               <img src={wechat} width="258" height="258" alt="咕叽口语公众号二维码" />
-              <h3>咕叽口语公众号</h3>
-              <p>扫码关注，了解新玩法</p>
+              <h3>公众号</h3>
             </section>
             <section>
               <img src={groupCode} width="258" height="258" alt="咕叽岛共建群入群二维码" />
-              <h3>开源社群</h3>
-              <p>扫码加入咕叽岛共建群</p>
+              <h3>加入社群，一起共建</h3>
             </section>
           </div>
           <p className="home-contact">
-            如果群码已过期，请关注「咕叽口语」公众号，发送<strong>「开源社群」</strong>获取最新群码。也可以直接在公众号留言。
+            群码过期？关注公众号，发送<strong>「开源社群」</strong>获取新群码，也可直接留言。
           </p>
         </Sheet>
       )}
