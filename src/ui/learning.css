@@ -253,9 +253,6 @@
 .shelf-body > .study:first-of-type {
   margin-top: 6px;
 }
-html[data-layout="portrait"] .inspecting .shelf:is(.tab-english, .tab-log) {
-  height: min(69%, 720px);
-}
 @container game (max-width:680px) {
   .compose .open-helper {
     width: 34px;

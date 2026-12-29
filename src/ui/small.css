@@ -1,16 +1,26 @@
 html[data-layout="portrait"] main {
   display: block;
 }
+html[data-layout="portrait"] .inspecting {
+  --shelf-height: min(57%, 650px);
+}
+html[data-layout="portrait"] .inspecting:has(.shelf:is(.tab-english, .tab-log)) {
+  --shelf-height: min(69%, 720px);
+}
 html[data-layout="portrait"] .inspecting .shelf {
   position: absolute;
   width: calc(100% - var(--left) - var(--right) - 16px);
-  height: min(57%, 650px);
+  height: var(--shelf-height);
   left: calc(8px + var(--left));
   bottom: calc(8px + var(--bottom));
   margin: 0;
   z-index: 5;
 }
-html[data-layout="portrait"] .inspecting:not(.clean) :is(.composer, .views, .immerse, .rail) {
+html[data-layout="portrait"] .inspecting .composer {
+  bottom: calc(var(--shelf-height) + 8px + var(--bottom));
+}
+html[data-layout="portrait"] .inspecting .composer > :not(.feedback),
+html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail) {
   display: none;
 }
 @container game (max-width: 1150px) {
