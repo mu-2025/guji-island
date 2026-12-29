@@ -1,8 +1,58 @@
-import { ArrowRight, CloudRain, Github, LockKeyhole, Sparkles } from "lucide-react";
+import { ArrowRight, CloudRain, CircleCheck, LockKeyhole, MessagesSquare, QrCode, Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { Game } from "../engine/game";
 import island from "./island.webp";
-import { AISettings } from "./AISettings";
+import github from "./github.svg";
+import wechat from "./guji-wechat.webp";
+import { AISettings, Sheet } from "./AISettings";
+
+const repository = "https://github.com/mu-2025/guji-island";
+
+function HomeLinks() {
+  const [panel, setPanel] = useState<"公众号" | "开源共建社群" | null>(null);
+  const community = panel === "开源共建社群";
+  return (
+    <>
+      <nav className="home-links" aria-label="关注与共建">
+        <button aria-haspopup="dialog" onClick={() => setPanel("公众号")}>
+          <QrCode size={19} />
+          咕叽口语公众号
+        </button>
+        <button aria-haspopup="dialog" onClick={() => setPanel("开源共建社群")}>
+          <MessagesSquare size={19} />
+          开源共建社群
+        </button>
+        <a
+          href={repository}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="在 GitHub 查看开源完整版"
+          title="GitHub · 开源完整版"
+        >
+          <img src={github} width="24" height="24" alt="" />
+        </a>
+      </nav>
+      {panel && (
+        <Sheet title={community ? panel : "咕叽口语公众号"} close={() => setPanel(null)}>
+          <div className="home-follow">
+            <p>微信扫码，或搜索公众号「咕叽口语」</p>
+            <img src={wechat} width="258" height="258" alt="咕叽口语公众号二维码" />
+            {community ? (
+              <>
+                <p>关注后发送「共建」，说说你想参与的方向，比如设计造物、测试玩法或开发功能。</p>
+                <a href={repository + "/issues"} target="_blank" rel="noopener noreferrer">
+                  在 GitHub 上参与讨论
+                </a>
+              </>
+            ) : (
+              <p>关注咕叽口语，了解小岛的新玩法。</p>
+            )}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
 
 export function Home({ g }: { g: Game }) {
   const [problem, report] = useState("");
@@ -33,16 +83,7 @@ export function Home({ g }: { g: Game }) {
           </span>
           <span className="home-edition">轻量版</span>
         </div>
-        <a
-          className="home-github"
-          href="https://github.com/mu-2025/guji-island"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="在 GitHub 查看开源完整版"
-          title="GitHub · 开源完整版"
-        >
-          <Github size={24} />
-        </a>
+        <HomeLinks />
       </div>
       <section className="home-hero">
         <div className="home-message">
@@ -78,7 +119,10 @@ export function Home({ g }: { g: Game }) {
             <AISettings g={g} home />
           </div>
           <small>
-            无需登录，未配置 AI 也能玩
+            <span>
+              <CircleCheck size={14} />
+              无需登录，未配置 AI 也能玩
+            </span>
             <span>
               <LockKeyhole size={14} />
               存档保存在此浏览器，请定期导出
