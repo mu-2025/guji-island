@@ -1,0 +1,112 @@
+.performance-monitor {
+  position: absolute;
+  left: calc(var(--left) + var(--gap));
+  top: calc(var(--top) + var(--gap) + 74px);
+  width: 154px;
+  padding: 9px 12px;
+  pointer-events: none;
+  user-select: none;
+  color: #d4e9e5;
+  background: rgb(12 53 54 / 84%);
+  border-radius: 14px;
+  font-size: 12px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.performance-monitor > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.performance-monitor b {
+  color: #fffef3;
+}
+.performance-monitor .perf-fps {
+  justify-content: flex-start;
+  gap: 5px;
+  color: #a3f8d3;
+  margin-bottom: 3px;
+}
+.performance-monitor .perf-fps b {
+  font-size: 17px;
+  color: inherit;
+}
+.performance-monitor .perf-models {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid #ffffff38;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.perf-models span:nth-child(even) {
+  text-align: right;
+}
+.performance-monitor .perf-alert,
+.performance-monitor .perf-fps[data-low="true"] {
+  color: #ffda91;
+}
+.dragging .performance-monitor,
+.placing .performance-monitor {
+  visibility: hidden;
+}
+@container game (max-width: 1150px) {
+  .performance-monitor {
+    top: calc(var(--top) + var(--gap) + 65px);
+  }
+}
+@container game (max-width: 650px) {
+  .performance-monitor {
+    top: calc(var(--top) + var(--gap) + 123px);
+    font-size: 11px;
+    line-height: 1.4;
+    width: 138px;
+    padding: 6px 9px;
+  }
+}
+@media (max-height: 600px) {
+  html[data-layout="landscape"] .performance-monitor {
+    top: calc(var(--top) + 60px);
+    font-size: 11px;
+    line-height: 1.35;
+    padding: 5px 9px;
+    width: 138px;
+  }
+}
+@media (max-height: 740px) and (max-width: 650px) {
+  html[data-layout="portrait"] .performance-monitor {
+    display: grid;
+    width: min(258px, calc(100% - var(--left) - var(--right) - 2 * var(--gap)));
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+    line-height: 1.35;
+  }
+  .performance-monitor .perf-fps {
+    margin: 0;
+  }
+  .performance-monitor .perf-fps b {
+    font-size: 14px;
+  }
+  .performance-monitor .perf-models {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, auto);
+    margin-top: 2px;
+    padding-top: 2px;
+  }
+  .performance-monitor .perf-load {
+    grid-area: 3 / 2;
+  }
+  .performance-monitor .perf-alert {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-height: 740px) {
+  html[data-layout="portrait"] .inspecting:has(.tab-english, .tab-log) .performance-monitor {
+    visibility: hidden;
+  }
+}
+@media (max-height: 560px) {
+  html[data-layout="portrait"] .inspecting .performance-monitor {
+    visibility: hidden;
+  }
+}

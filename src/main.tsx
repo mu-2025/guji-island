@@ -1,3 +1,4 @@
+import { PerformanceMonitor } from "./ui/PerformanceMonitor";
 import { IslandAudio } from "./ui/Sound";
 import { Home } from "./ui/Home";
 import { restoreConnection } from "./bridge/browserAI";
@@ -189,6 +190,9 @@ function App() {
       <IslandAudio g={g} />
       <Tooltip />
       <div className="playfield">
+        {g.performanceMonitor && !g.hidden && !g.arriving && !g.reel && g.tab !== "map" && (
+          <PerformanceMonitor key={g.book.id} g={g} />
+        )}
         <ViewTools g={g} />
         {!g.hidden && (
           <>

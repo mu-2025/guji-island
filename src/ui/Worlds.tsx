@@ -353,6 +353,23 @@ export function Worlds({ g }: { g: Game }) {
         <NewWorld g={g} />
       ) : (
         <>
+          {section("画面")}
+          <div className="split world-translation">
+            <b>性能监测</b>
+            <button
+              className="switch"
+              role="switch"
+              aria-label="性能监测"
+              aria-describedby="performance-hint"
+              aria-checked={g.performanceMonitor}
+              onClick={g.togglePerformance}
+            >
+              <i />
+            </button>
+          </div>
+          <p id="performance-hint">
+            在左上角显示帧率和造物负载。内存仅为浏览器估算的 JS 堆用量，部分浏览器不提供。
+          </p>
           {section("对话与创作")}
           <div className="split world-translation">
             <b>显示中文翻译</b>

@@ -85,6 +85,14 @@ export class Game {
     void writeSetting("keepVoice", on).catch(() => this.toast("原声留存设置未保存，刷新后请重新检查。"));
     this.notify();
   };
+  performanceMonitor = false;
+  togglePerformance = () => {
+    this.performanceMonitor = !this.performanceMonitor;
+    void writeSetting("performanceMonitor", this.performanceMonitor).catch(() =>
+      this.toast("性能监测设置只在本次有效。"),
+    );
+    this.notify();
+  };
   toggleChinese = () => {
     this.cn = !this.cn;
     void writeSetting("chinese", this.cn).catch(() => this.toast("显示偏好只在本次有效。"));
@@ -236,12 +244,14 @@ export class Game {
   private lastPersist = 0;
 
   private async loadPreferences() {
-    const [cn, keepVoice, tone, phrases] = await Promise.all([
+    const [cn, keepVoice, tone, phrases, performanceMonitor] = await Promise.all([
       readSetting("chinese"),
       readSetting("keepVoice"),
       readSetting("tone"),
       readSetting("phrases"),
+      readSetting("performanceMonitor"),
     ]);
+    this.performanceMonitor = performanceMonitor === true;
     this.cn = cn === true;
     this.keepVoice = keepVoice === true;
     restoreTone(tone);

@@ -8,6 +8,7 @@ export const profileId = profile && /^[a-z0-9-]{1,36}$/.test(profile) ? profile 
 // Each setting has its own key. Adding a preference doesn't require a DB upgrade.
 type Settings = {
   chinese: boolean;
+  performanceMonitor: boolean;
   keepVoice: boolean;
   tone: Tone;
   phrases: Saved[];

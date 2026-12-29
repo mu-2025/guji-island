@@ -9,6 +9,12 @@ const lanes = new Set<Lane>();
 let nextId = 0;
 let suspended = false;
 
+export function modelWorkerCount() {
+  let count = 0;
+  for (const lane of lanes) if (lane.running) count++;
+  return count;
+}
+
 function visibility() {
   suspended = document.hidden;
   for (const lane of lanes) lane.visibility();
@@ -60,6 +66,10 @@ class Lane {
   private sent = new Map<number, Job>();
   private timer?: number;
   private loading = false;
+
+  get running() {
+    return !!this.worker;
+  }
 
   private start() {
     const worker = new Worker(new URL("./vm.worker.ts", import.meta.url), { type: "module" });

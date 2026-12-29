@@ -14,6 +14,18 @@ function slow(s: ModelStatus) {
   return (s.state === "loading" && s.waitingMs > 8000) || (s.state === "animated" && s.waitingMs > 1000);
 }
 
+export function summarizeModels(g: Game) {
+  const counts = { animated: 0, fixed: 0, sleeping: 0, loading: 0, failed: 0 };
+  const alerts = [];
+  for (const { id, name } of g.w.entities) {
+    const s = g.stage?.actors.get(id)?.figure.status?.();
+    if (!s) continue;
+    counts[s.state]++;
+    if (s.state === "failed" || slow(s)) alerts.push({ id, name, failed: s.state === "failed" });
+  }
+  return { counts, alerts };
+}
+
 // Only poll while the player is inspecting the atlas. No per-frame React updates,
 // persistence or network reporting. Idle time alone never indicates a failure.
 export function ModelHealth({ g, id }: { g: Game; id?: string }) {
@@ -22,9 +34,8 @@ export function ModelHealth({ g, id }: { g: Game; id?: string }) {
     const timer = window.setInterval(() => refresh((i) => i + 1), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const status = (key: string) => g.stage?.actors.get(key)?.figure.status?.();
   if (id) {
-    const s = status(id);
+    const s = g.stage?.actors.get(id)?.figure.status?.();
     if (!s) return null;
     const age = s.lastReply == null ? undefined : Math.floor((performance.now() - s.lastReply) / 1000);
     return (
@@ -39,20 +50,7 @@ export function ModelHealth({ g, id }: { g: Game; id?: string }) {
       </div>
     );
   }
-  const counts = { animated: 0, fixed: 0, sleeping: 0, loading: 0, failed: 0 };
-  const alerts = [];
-  for (const e of g.w.entities) {
-    const s = status(e.id);
-    if (!s) continue;
-    counts[s.state]++;
-    if (s.state === "failed" || slow(s)) {
-      alerts.push(
-        <button key={e.id} className="link" onClick={() => g.select(e.id)}>
-          {e.name} · {s.state === "failed" ? "查看异常" : "响应较慢"}
-        </button>,
-      );
-    }
-  }
+  const { counts, alerts } = summarizeModels(g);
   const summary = (Object.keys(counts) as ModelStatus["state"][])
     .filter((k) => counts[k])
     .map((k) => labels[k] + " " + counts[k])
@@ -62,7 +60,11 @@ export function ModelHealth({ g, id }: { g: Game; id?: string }) {
     <details className="model-health">
       <summary>造物运行状态{alerts.length > 0 && <strong> · {alerts.length} 件需关注</strong>}</summary>
       {summary}
-      {alerts}
+      {alerts.map(({ id, name, failed }) => (
+        <button key={id} className="link" onClick={() => g.select(id)}>
+          {name} · {failed ? "查看异常" : "响应较慢"}
+        </button>
+      ))}
     </details>
   );
 }
