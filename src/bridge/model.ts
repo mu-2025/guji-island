@@ -1,9 +1,8 @@
+import { ModelChannel } from "./model-pool";
 import type { Material } from "three";
 import { Shape, type Packet } from "./shape";
 export class Creation extends Shape {
-  private worker?: Worker = new Worker(new URL("./vm.worker.ts", import.meta.url), {
-    type: "module",
-  });
+  private channel?: ModelChannel;
   frame: Record<string, unknown> = {};
   time = 0;
   pending = false;
@@ -38,8 +37,6 @@ export class Creation extends Shape {
     this.effect = mark;
     return true;
   }
-  private timer = 0;
-  private fail?: (message: string) => void;
 
   onFailure: (m: string) => void = () => {};
   private paintDone?: () => void;
@@ -54,13 +51,11 @@ export class Creation extends Shape {
     this.paintDone = undefined;
   }
   private releaseWorker() {
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.fail = undefined;
+    this.channel?.close();
+    this.channel = undefined;
   }
   async load(source: string, signal: AbortSignal) {
-    const worker = this.worker;
-    if (!worker) throw Error("造物已关闭。");
+    if (this.channel || this.closed || this.fixed) throw Error("造物已加载或已关闭。");
     const start = performance.now();
     return new Promise<this>((resolve, reject) => {
       const abort = () => {
@@ -72,7 +67,6 @@ export class Creation extends Shape {
       const fail = (m: string) => {
         if (this.closed || this.fixed) return;
         this.pending = false;
-        clearTimeout(this.timer);
         this.releaseWorker();
         this.closed = true;
         this.settled();
@@ -82,16 +76,9 @@ export class Creation extends Shape {
           reject(Error(m));
         } else this.onFailure(m);
       };
-      this.fail = fail;
-      worker.onerror = (e) => {
-        e.preventDefault();
-        fail(e.message || "代码运行环境加载失败");
-      };
-      worker.onmessageerror = () => fail("造物响应无法读取。");
-      worker.onmessage = ({ data }: MessageEvent<Packet>) => {
+      const receive = (data: Packet) => {
         if (this.closed || this.fixed) return;
         this.pending = false;
-        clearTimeout(this.timer);
         try {
           if (data.error) throw Error(data.error);
           this.unpack(data);
@@ -115,36 +102,22 @@ export class Creation extends Shape {
           fail(String(e).slice(0, 240));
         }
       };
-      this.timer = window.setTimeout(() => fail("场景构建超时，已终止代码。"), 15000);
-      try {
-        worker.postMessage({ source });
-      } catch {
-        fail("无法发送造物脚本。");
-      }
+      this.channel = new ModelChannel(source, receive, fail);
+      this.channel.send();
     });
   }
   tick(dt: number) {
-    if (!this.worker || this.closed || this.pending) return;
+    if (!this.channel || !this.ticking || this.closed || this.pending) return;
     this.sentAt = performance.now();
     this.time += dt;
     this.pending = true;
-    try {
-      this.worker.postMessage({ t: this.time, dt: this.frame });
-    } catch {
-      this.fail?.("无法发送动画状态，已暂停。");
-      return;
-    }
-    this.timer = window.setTimeout(
-      () => this.fail?.("动画计算超时，已暂停。"),
-      this.ticking ? 3500 : 6000,
-    );
+    this.channel.send({ t: this.time, dt: this.frame });
   }
   dispose() {
     this.settled();
     this.closed = true;
     this.pending = false;
     this.base = undefined;
-    clearTimeout(this.timer);
     this.releaseWorker();
     super.dispose();
   }

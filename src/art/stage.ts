@@ -225,8 +225,8 @@ export class Stage {
     }
     canvas.addEventListener("webglcontextlost", this.lost);
     canvas.addEventListener("webglcontextrestored", this.restored);
-    document.addEventListener("visibilitychange", this.rate.reset);
-    this.frame = requestAnimationFrame(this.tick);
+    document.addEventListener("visibilitychange", this.visibility);
+    this.visibility();
   }
   private dust(a: Float32Array, size: number, color: string, opacity: number) {
     const g = new T.BufferGeometry();
@@ -629,13 +629,20 @@ export class Stage {
         });
     }
   }
+  private visibility = () => {
+    cancelAnimationFrame(this.frame);
+    this.rate.reset();
+    this.prev = performance.now();
+    if (!document.hidden) this.frame = requestAnimationFrame(this.tick);
+  };
   private tick = (now: number) => {
+    if (document.hidden) return;
     this.frame = requestAnimationFrame(this.tick);
     if (this.arrival === "done" && this.ui.waitingForSound?.()) {
       this.prev = now;
       return;
     }
-    if (this.hidden || document.hidden || now - this.prev < 20) return;
+    if (this.hidden || now - this.prev < 20) return;
     const dt = Math.max(0, Math.min(0.1, (now - this.prev) * 0.001));
     this.prev = now;
     this.boot += dt;
@@ -772,7 +779,7 @@ export class Stage {
     this.jump++;
   }
   dispose() {
-    document.removeEventListener("visibilitychange", this.rate.reset);
+    document.removeEventListener("visibilitychange", this.visibility);
     cancelAnimationFrame(this.frame);
     this.ro.disconnect();
     this.drag.dispose();

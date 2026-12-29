@@ -16,7 +16,7 @@ async (page) => {
         probe.starts++;
         const post = this.postMessage.bind(this);
         this.postMessage = (data, ...rest) => {
-          if (!data.source) {
+          if (data.t !== undefined) {
             probe.ticks++;
             if (probe.drop) return;
           }
