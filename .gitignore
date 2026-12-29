@@ -57,3 +57,12 @@ dist-lite/
 
 # Versioned CI packages
 /builds/
+
+# Reviewed island score, ambience and public Kokoro phrases only
+!/src/audio/cove.mp3
+!/src/audio/dusk.mp3
+!/src/audio/grove.mp3
+!/src/audio/rain.mp3
+!/src/audio/snow.mp3
+!/src/audio/weather.mp3
+!/src/audio/wind.mp3

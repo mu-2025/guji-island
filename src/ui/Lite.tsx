@@ -1,3 +1,4 @@
+import { SoundOptions } from "./Sound";
 import { Programs } from "./Programs";
 import { Listen } from "./Reader";
 import { useConnection } from "../bridge/browserAI";
@@ -97,6 +98,8 @@ export function LiteHelp({ g }: { g: Game }) {
         看看英语指令 <ArrowRight size={16} />
       </button>
       <p>鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。</p>
+      {section("岛上的声音")}
+      <SoundOptions />
       {section("让岛上热闹起来")}
       <p>
         打开「万物 →
@@ -115,7 +118,7 @@ export function LiteHelp({ g }: { g: Game }) {
       {section("更多玩法")}
       <p>
         点麦克风说英语，说完点方块结束并发送，点 ×
-        取消。点喇叭听英语。浏览器可能在线处理语音，设备不支持时仍可打字。点星光配置自己的 AI
+        取消。点喇叭听英语。听写可能联网，朗读优先在设备上合成，设备不支持时仍可打字。点星光配置自己的 AI
         接口，自由创作可能产生费用。想录制回放可安装开源完整版。
       </p>
       <a

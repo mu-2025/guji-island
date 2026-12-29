@@ -31,6 +31,18 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
+# Exact reviewed exports only. Raw recordings and other audio stay private.
+AUDIO = {
+    "src/audio/cove.mp3": "a21e495f8e43f0438921aac9b6799feb840189d5f0f6617a635b08abf08edcec",
+    "src/audio/dusk.mp3": "61ecde24ae6447cdd4b54fc09c18a627e20cbba154c1a70fada5233fd6310616",
+    "src/audio/grove.mp3": "d52ff9a881b3b089fdbf716005dde064c1039b7fb24332f7f2124e228602f264",
+    "src/audio/rain.mp3": "66c971cce3c958c64beb265548ca53214112190ce01ca526895e1f22c1ce346f",
+    "src/audio/snow.mp3": "3f5896a2fa5a4bfbc8e74d167d2c36b1a28f512bfddfb439875754b4ea79648e",
+    "src/audio/weather.mp3": "d9ff92f64f0a53b38a9c66250438740b584050cdc1e1d85f36ed991e6d6d2993",
+    "src/audio/wind.mp3": "fee40a2fde3216661aa0f08789dbf0f526376882bf3521444822fe72cdd16875",
+}
+
+
 def check():
     entries = git("ls-files", "--stage", "-z").split(b"\0")
     flagged = 0
@@ -40,8 +52,9 @@ def check():
         info, name = entry.split(b"\t", 1)
         mode, oid, _ = info.split()
         path = PurePosixPath(name.decode("utf-8", "replace"))
-        if path.as_posix() == "src/ui/island.mp4" and mode == b"100644":
-            if hashlib.sha256(git("cat-file", "blob", oid.decode())).hexdigest() == cover_hash:
+        digest = cover_hash if path.as_posix() == "src/ui/island.mp4" else AUDIO.get(path.as_posix())
+        if digest and mode == b"100644":
+            if hashlib.sha256(git("cat-file", "blob", oid.decode())).hexdigest() == digest:
                 continue
         if (mode not in (b"100644", b"100755")
                 or PRIVATE_DIRS.intersection(part.lower() for part in path.parts[:-1])

@@ -9,6 +9,8 @@ import wechatIcon from "./wechat.svg";
 import groupCode from "./guji-group.webp";
 import wechat from "./guji-wechat.webp";
 import { AISettings } from "./AISettings";
+import { SoundButton } from "./Sound";
+import { unlockSound } from "../audio/mix";
 import { Sheet } from "./Sheet";
 
 function IslandLoop() {
@@ -81,6 +83,7 @@ function HomeLinks() {
   return (
     <>
       <nav className="home-links" aria-label="关注与共建">
+        <SoundButton />
         <button
           aria-label="微信公众号与开源社群"
           title="微信公众号与开源社群"
@@ -135,6 +138,7 @@ export function Home({ g }: { g: Game }) {
       return;
     }
     context.getExtension("WEBGL_lose_context")?.loseContext();
+    unlockSound();
     location.hash = "play";
   }
   return (
