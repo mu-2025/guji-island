@@ -35,12 +35,16 @@ def check():
     entries = git("ls-files", "--stage", "-z").split(b"\0")
     flagged = 0
     # Only the reviewed, silent render of the synthetic starter island is public.
-    cover_hash = "41d7f668b9d5836483fb121ad505feeee8f0d47eba1e3418d03aced439abaade"
+    cover_hashes = {
+        "src/ui/island.mp4": "c12bef672628064d8109c40b2ba4379ebd747b71875efe0fcdcf00884bc01808",
+        "src/ui/island-small.mp4": "b37bf969195a098931bbf81aa1e22115617f412dc29099e6308ecde6474c2297",
+    }
     for entry in filter(None, entries):
         info, name = entry.split(b"\t", 1)
         mode, oid, _ = info.split()
         path = PurePosixPath(name.decode("utf-8", "replace"))
-        if path.as_posix() == "src/ui/island.mp4" and mode == b"100644":
+        cover_hash = cover_hashes.get(path.as_posix())
+        if cover_hash and mode == b"100644":
             if hashlib.sha256(git("cat-file", "blob", oid.decode())).hexdigest() == cover_hash:
                 continue
         if (mode not in (b"100644", b"100755")

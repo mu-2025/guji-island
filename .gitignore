@@ -41,6 +41,7 @@ __pycache__/
 *.webm
 *.mp4
 !/src/ui/island.mp4
+!/src/ui/island-small.mp4
 *.mov
 *.zip
 *.onnx

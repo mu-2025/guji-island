@@ -1,7 +1,9 @@
 import { ArrowRight, CircleCheck, LockKeyhole, Pause, Play, Sparkles } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import loop from "./island.mp4";
+import smallLoop from "./island-small.mp4";
+import animatedIsland from "./island-loop.webp";
 import island from "./island.webp";
 import github from "./github.svg";
 import wechatIcon from "./wechat.svg";
@@ -14,33 +16,61 @@ function IslandLoop() {
   const video = useRef<HTMLVideoElement>(null);
   const [autoplay] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [playing, setPlaying] = useState(false);
+  const [source] = useState(() =>
+    matchMedia("(max-width: 1024px)").matches ? smallLoop : loop,
+  );
+  const [fallback, setFallback] = useState(false);
   const [failed, setFailed] = useState(false);
   const description = "咕叽在屋前挥手，小象在池边喝水，小猴穿过彩虹桥，星空鲸游过树梢";
+
+  function animateImage() {
+    setFallback(true);
+    setPlaying(true);
+  }
+
+  useEffect(() => {
+    const player = video.current;
+    if (!autoplay || !player) return;
+    // Some mobile browsers reject even silent inline playback. Only fetch WebP on failure.
+    player.defaultMuted = player.muted = true;
+    void player.play().catch((error) => {
+      if (player === video.current && error.name !== "AbortError") animateImage();
+    });
+  }, [autoplay]);
+
   if (failed) return <img src={island} width="1600" height="900" alt={description} />;
   return (
     <>
-      <video
-        ref={video}
-        src={loop}
-        poster={island}
-        width="1600"
-        height="900"
-        aria-label={description}
-        autoPlay={autoplay}
-        preload="none"
-        muted
-        playsInline
-        loop
-        onPlaying={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onError={() => setFailed(true)}
-      />
+      {fallback ? (
+        <img
+          src={playing ? animatedIsland : island}
+          alt={description}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <video
+          ref={video}
+          src={source}
+          poster={island}
+          width="1600"
+          height="900"
+          aria-label={description}
+          preload="none"
+          muted
+          playsInline
+          loop
+          onPlaying={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onError={() => (autoplay ? animateImage() : setFailed(true))}
+        />
+      )}
       <button
         className="home-playback"
         aria-label={playing ? "暂停小岛动画" : "播放小岛动画"}
         onClick={() => {
           const player = video.current;
-          if (player?.paused) void player.play().catch(() => setPlaying(false));
+          if (fallback) setPlaying(!playing);
+          else if (player?.paused) void player.play().catch(animateImage);
           else player?.pause();
         }}
       >
