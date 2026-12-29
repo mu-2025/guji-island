@@ -1,4 +1,5 @@
 // Exercise the actual creation, revision, QuickJS and simulation paths without a model or user save.
+import { checkSleep } from "./check-model-sleep.mjs";
 import { checkBatches } from "./check-batches.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -45,6 +46,7 @@ try {
   const { advance, jobs } = await use("engine/rules");
   const { Shape } = await use("bridge/shape");
   const mod = await newQuickJSWASMModuleFromVariant(variant);
+  await checkSleep(use, mod);
   // Synthetic factories exercise the same guest wrapper as model-generated assets.
   function renderFactory(source) {
     const scene = openScene(mod, program({ source, defaults: {} }, { data: {} }));

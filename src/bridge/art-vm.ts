@@ -42,7 +42,7 @@ export function openScene(mod: QuickJSWASMModule, source: string) {
     const str = vm.getString(handle);
     handle.dispose();
     if (str.length > (first ? 950000 : 190000)) throw Error("Scene metadata too large");
-    const { entries, specs } = JSON.parse(str);
+    const { entries, specs, fixed } = JSON.parse(str);
     if (!Array.isArray(entries) || entries.length > 1700) throw Error("Invalid geometry");
     const arrays: ArrayBuffer[] = [];
     let bytes = 0;
@@ -60,7 +60,7 @@ export function openScene(mod: QuickJSWASMModule, source: string) {
         h.dispose();
       }
     }
-    return { entries, specs, arrays };
+    return { entries, specs, arrays, fixed: first && fixed === true };
   };
   return { render, close: () => vm.dispose() };
 }

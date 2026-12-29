@@ -6,6 +6,7 @@ export function program(s: Species, e: Entity) {
     JSON.stringify(d) +
     ";const f=(function(){\n" +
     s.source +
-    '\n})();return {update(t,D){const a=D||{};const d=a.d||p; if(typeof f==="function") f(t,!!a.night,d);else f?.update?.(t,!!a.night,d)}}'
+    '\n})();if(typeof f!=="function" && !("update" in Object(f))) return {};' +
+    'return {update(t,D){const a=D||{};const d=a.d||p; if(typeof f==="function") f(t,!!a.night,d);else f?.update?.(t,!!a.night,d)}}'
   );
 }

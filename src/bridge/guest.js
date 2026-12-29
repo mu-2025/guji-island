@@ -134,6 +134,8 @@ function build(source) {
     return JSON.stringify({
       entries,
       specs: first ? specs : undefined,
+      // Only a model without an animation entry point is safe to freeze indefinitely.
+      fixed: first && typeof api !== "function" && !("update" in Object(api)),
     });
   }
   return { pack, data: (i) => buffer[i] };

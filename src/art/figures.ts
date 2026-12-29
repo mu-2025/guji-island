@@ -15,7 +15,7 @@ import {
   visible,
   movable,
 } from "../engine/types";
-import { type Figure, dispose, glow, groundShade, mat, stone } from "./forms";
+import { type ModelStatus, type Figure, dispose, glow, groundShade, mat, stone } from "./forms";
 import { companion, pet, wing } from "./friends";
 import { cloud, cottage, flowers, gem, pond, tree } from "./garden";
 import { islet } from "./terrain";
@@ -91,8 +91,7 @@ function dynamic(
   isolated = false,
 ): Figure {
   const root = new T.Group(),
-    ctrl = new AbortController(),
-    code = program(s, e);
+    ctrl = new AbortController();
   let alive = true,
     instance: Creation | undefined,
     last = -1,
@@ -102,35 +101,75 @@ function dynamic(
   if (!isolated) ready.delete(e.id);
   let loaded: Promise<void> | undefined;
   let walkingUntil = 0;
+  let sleeping = !isolated && !visible(e);
+  let failure: string | undefined;
+  let started = 0;
   function accept(model: Creation) {
     if (!alive) {
       model.dispose();
       return;
     }
-    model.onFailure = (msg) =>
+    model.onFailure = (msg) => {
+      failure = msg;
       onError("「" + e.name + "」动画暂停了 · " + msg, { t: model.time, dt: model.frame });
+    };
     instance = model;
     root.add(model.root);
   }
-  if (pending?.id === code) accept(pending.model);
+  async function load(subject: Entity) {
+    started = performance.now();
+    try {
+      const model = await new Creation().load(program(s, subject), ctrl.signal);
+      accept(model);
+    } catch (error) {
+      if (!alive) return;
+      failure = String(error).slice(0, 94);
+      onError("「" + e.name + "」未能显示 · " + failure);
+    }
+  }
+  if (pending && pending.id === program(s, e)) accept(pending.model);
   else {
     pending?.model.dispose();
-    loaded = new Creation()
-      .load(code, ctrl.signal)
-      .then(accept)
-      .catch((error) => {
-        if (alive) onError("「" + e.name + "」未能显示 · " + String(error).slice(0, 94));
-      });
+    if (!sleeping) loaded = load(e);
   }
   return {
     root,
-    loaded,
+    get loaded() {
+      return loaded;
+    },
+    status() {
+      let state: ModelStatus["state"] = "loading";
+      if (failure) state = "failed";
+      else if (sleeping) state = "sleeping";
+      else if (instance) state = instance.fixed ? "fixed" : "animated";
+      const since = instance?.pending ? instance.sentAt : !instance && loaded ? started : undefined;
+      return {
+        state,
+        error: failure,
+        loadMs: instance?.loadMs,
+        lastReply: instance?.lastReply,
+        waitingMs: !failure && since !== undefined ? performance.now() - since : 0,
+      };
+    },
+    repaint: (mark) => !!instance?.repaint(mark),
     modelRoot: () => instance?.root,
     painted: () => instance?.painted(),
     step(t, subject, night, walk, _wind, traveled) {
+      // Replay owns its own timeline. In the live world keep the VM's private state
+      // but send no hidden ticks. On wake sample present inputs even while paused.
+      if (!isolated && !visible(subject)) {
+        sleeping = true;
+        return;
+      }
+      if (sleeping) {
+        sleeping = false;
+        last = -1;
+        if (!instance && !loaded) loaded = load(subject);
+      }
       if (walk > 0.25) walkingUntil = t + 0.17;
       if (
         !instance ||
+        instance.fixed ||
         instance.pending ||
         instance.closed ||
         (Math.abs(last - t) < 0.033 && night === darkness && subject === lastSubject)
@@ -312,7 +351,7 @@ export class Actor {
         }
       }
     }
-    if (this.custom && (g || tint || op !== 1)) {
+    if (this.custom && this.group.visible && this.figure.repaint?.(mark) && (g || tint || op !== 1)) {
       this.figure.root.traverse((o: any) => {
         const m = o.material;
         if (!m?.isMeshStandardMaterial || m.userData.tuned === shadowTime) return;
