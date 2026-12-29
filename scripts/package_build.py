@@ -14,7 +14,7 @@ def git(*args):
 
 ASSET_NAME = re.compile(
     r"index\.html|(?:guji|icon)\.png|_headers|assets/[\w.-]+-[\w-]{8}\.(?:css|js|wasm|webp)"
-    r"|assets/island(?:-small)?-[\w-]{8}\.mp4"
+    r"|assets/island-[\w-]{8}\.mp4"
 )
 
 

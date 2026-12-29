@@ -2,7 +2,6 @@ import { ArrowRight, CircleCheck, LockKeyhole, Pause, Play, Sparkles } from "luc
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import loop from "./island.mp4";
-import smallLoop from "./island-small.mp4";
 import animatedIsland from "./island-loop.webp";
 import island from "./island.webp";
 import github from "./github.svg";
@@ -16,9 +15,6 @@ function IslandLoop() {
   const video = useRef<HTMLVideoElement>(null);
   const [autoplay] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [playing, setPlaying] = useState(false);
-  const [source] = useState(() =>
-    matchMedia("(max-width: 1024px)").matches ? smallLoop : loop,
-  );
   const [fallback, setFallback] = useState(false);
   const [failed, setFailed] = useState(false);
   const description = "咕叽在屋前挥手，小象在池边喝水，小猴穿过彩虹桥，星空鲸游过树梢";
@@ -50,7 +46,7 @@ function IslandLoop() {
       ) : (
         <video
           ref={video}
-          src={source}
+          src={loop}
           poster={island}
           width="1600"
           height="900"
