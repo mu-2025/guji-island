@@ -108,6 +108,13 @@ export function Scene({ g }: { g: Game }) {
     try {
       stage = new Stage(canvas.current!, {
         world: () => g.w,
+        waitingForSound: () => g.arriving,
+        onFirstScene: lite
+          ? (complete) => {
+              g.initialScene = complete ? "ready" : "missing";
+              g.notify();
+            }
+          : undefined,
         onSlow: () => {
           if (g.note || g.error || g.hidden || g.switching || g.repair.notice) return false;
           g.toast("画面持续卡顿。你可以继续创造，或在「万物」里移除不需要的造物。");
@@ -153,6 +160,7 @@ export function Scene({ g }: { g: Game }) {
       });
       g.stage = stage;
     } catch (e) {
+      g.initialScene = "failed";
       g.warn("无法打开 3D 画面，请在开启硬件加速的浏览器中刷新。" + String(e));
     }
     return () => {

@@ -5,6 +5,7 @@ import { weatherLines } from "./weather";
 let worker: Worker | undefined;
 let serial = 0;
 let progress = 0;
+export const startingVoice = -2;
 const listeners = new Set<() => void>();
 export function voiceProgress() {
   return progress;
@@ -33,10 +34,20 @@ export function prepareVoice() {
   if (!lite || worker) return;
   try {
     worker = new Worker(new URL("./voice.worker.ts", import.meta.url), { type: "module" });
-    update(1);
+    update(startingVoice);
     timer = window.setTimeout(failed, 120000);
-    worker.onerror = failed;
+    const active = worker;
+    worker.onerror = () => {
+      if (worker === active) failed();
+    };
     worker.onmessage = ({ data }) => {
+      if (worker !== active) return;
+      if (data.download) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(failed, 120000);
+        update(Math.min(99, data.download));
+        return;
+      }
       if (data.failed) return failed();
       if (data.progress) {
         update(data.progress);
@@ -49,20 +60,29 @@ export function prepareVoice() {
 }
 
 let sheet: Promise<AudioBuffer> | undefined;
+export function warmWeather(ctx: AudioContext) {
+  return (sheet ??= fetch(weather, { signal: AbortSignal.timeout(25000) })
+    .then((r) => {
+      if (!r.ok) throw Error("weather clips");
+      return r.arrayBuffer();
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .catch((e) => {
+      sheet = undefined;
+      throw e;
+    }));
+}
 export async function islandVoice(line: string, slow: boolean, ctx: AudioContext, signal: AbortSignal) {
   if (!slow && Object.hasOwn(weatherLines, line)) {
     try {
-      sheet ??= fetch(weather)
-        .then((r) => r.arrayBuffer())
-        .then((bytes) => ctx.decodeAudioData(bytes));
-      const sound = await sheet;
+      const sound = await warmWeather(ctx);
       const [start, length] = weatherLines[line];
       const ratio = sound.sampleRate / 24000;
       const buffer = ctx.createBuffer(1, Math.round(length * ratio), sound.sampleRate);
       sound.copyFromChannel(buffer.getChannelData(0), 0, Math.round(start * ratio));
       return buffer;
     } catch {
-      sheet = undefined;
+      /* Use the model if a clip is unavailable. */
     }
   }
   signal.throwIfAborted();

@@ -59,6 +59,25 @@ try {
   await novelty;
   assert.match(errors[0], /特效/);
   assert.equal(spoken.length, 3);
+  const { levels,volume,toggleSound,setVolume,resetVolumes } = await server.ssrLoadModule("/src/audio/mix.ts");
+  assert.deepEqual(levels("clear", 0.9, false, "cove"), {cove:0.15});
+  assert.equal(levels("storm",2,true,"cove").wind,0.03);
+  assert.equal(levels("storm",2,true,"cove").rain,0.06);
+  toggleSound("wind");
+  assert.equal(levels("storm",2,true,"cove").wind,undefined);
+  setVolume("rain",17);
+  assert.equal(levels("storm",2,true,"cove").rain,0.17);
+  assert.equal(levels("snow",2,true,"cove").snow,0.05);
+  toggleSound("muted");
+  assert.deepEqual(levels("storm",2,true,"cove"),{});
+  assert.equal(volume("voice"),0);
+  toggleSound("muted");
+  assert.equal(volume("rain"),0.17);
+  toggleSound("voice");
+  await read();
+  assert.match(errors.at(-1),/声音管理/);
+  resetVolumes();
+  assert.equal(volume("voice"),1);
   console.log("Reader voice selection, cancellation and consent passed.");
 } finally {
   await server.close();

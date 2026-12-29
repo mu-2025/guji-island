@@ -131,6 +131,8 @@ export class Game {
     this.apply(op.height == null ? "移动 " + name : name + " · 离地 " + op.height.toFixed(2), [op]);
   };
   atHome = false;
+  arriving = false;
+  initialScene: "loading" | "ready" | "missing" | "failed" = "loading";
   hidden = false;
 
   repair = new RepairDesk(this);
@@ -630,6 +632,7 @@ export class Game {
       this.status !== "ready" ||
       document.hidden ||
       this.atHome ||
+      this.arriving ||
       this.tab === "map" ||
       !this.speed ||
       this.switching ||

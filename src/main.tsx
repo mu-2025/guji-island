@@ -232,6 +232,8 @@ function renderRoute() {
     root.render(<Home g={g} />);
     return;
   }
+  g.arriving = lite;
+  g.initialScene = "loading";
   root.render(<App />);
   if (started) return;
   started = true;

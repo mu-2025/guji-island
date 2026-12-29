@@ -17,6 +17,12 @@ async (page) => {
       }
     };
   });
+  // The layout and input checks do not need a voice model or audible playback.
+  await page.addInitScript(() => {
+    const profile = new URLSearchParams(location.search).get("profile");
+    if (/^(ui|speech|lifecycle)-\d+$/.test(profile))
+      localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+  });
   await page.goto(base + "?profile=speech-" + Date.now() + "#play");
   const button = (name) => page.getByRole("button", { name, exact: true });
   const start = () => button("用英语听写").click();

@@ -9,32 +9,42 @@ import rain from "./rain.mp3";
 import snow from "./snow.mp3";
 
 const key = "guji-audio-" + profileId;
-let settings = { muted: false, music: true, effects: true };
+export const defaults = { voice: 100, music: 15, rain: 6, wind: 3, snow: 5 };
+export type Channel = keyof typeof defaults;
+export const channels = Object.keys(defaults) as Channel[];
+let settings = { muted: false, volume: { ...defaults }, off: [] as Channel[] };
 try {
   const saved = JSON.parse(localStorage.getItem(key) || "{}");
-  settings = {
-    muted: saved.muted === true,
-    music: saved.music !== false,
-    effects: saved.effects !== false,
-  };
+  settings.muted = saved.muted === true;
+  for (const name of channels) {
+    const value = saved.volume?.[name];
+    if (Number.isInteger(value) && value >= 0 && value <= 100) settings.volume[name] = value;
+    if (
+      saved.off?.includes?.(name) ||
+      (name === "music" && saved.music === false) ||
+      (name !== "voice" && name !== "music" && saved.effects === false)
+    )
+      settings.off.push(name);
+  }
 } catch {
   /* Storage can be disabled. */
 }
 const listeners = new Set<() => void>();
+export function subscribeSound(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
 export function useSound() {
-  return useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => {
-        listeners.delete(fn);
-      };
-    },
-    () => settings,
-  );
+  return useSyncExternalStore(subscribeSound, () => settings);
 }
 export const muted = () => settings.muted;
-export function toggleSound(field: keyof typeof settings) {
-  settings = { ...settings, [field]: !settings[field] };
+export function volume(channel: Channel) {
+  return settings.muted || settings.off.includes(channel) ? 0 : settings.volume[channel] / 100;
+}
+function save(next: typeof settings) {
+  settings = next;
   try {
     localStorage.setItem(key, JSON.stringify(settings));
   } catch {
@@ -43,6 +53,23 @@ export function toggleSound(field: keyof typeof settings) {
   listeners.forEach((fn) => fn());
   if (!settings.muted) unlockSound();
   sync();
+}
+export function toggleSound(channel: Channel | "muted") {
+  if (channel === "muted") return save({ ...settings, muted: !settings.muted });
+  const off = settings.off.includes(channel)
+    ? settings.off.filter((c) => c !== channel)
+    : [...settings.off, channel];
+  save({ ...settings, off });
+}
+export function setVolume(channel: Channel, value: number) {
+  save({
+    ...settings,
+    volume: { ...settings.volume, [channel]: value },
+    off: settings.off.filter((c) => c !== channel),
+  });
+}
+export function resetVolumes() {
+  save({ ...settings, volume: { ...defaults }, off: [] });
 }
 
 const files = { cove, grove, dusk, wind, rain, snow };
@@ -76,6 +103,7 @@ export function landscape(weather: Sky, wind: number, night: boolean, quiet: boo
   sync();
 }
 export function leaveIsland() {
+  staged.clear();
   scene = undefined;
   sync();
 }
@@ -87,13 +115,15 @@ export function duck(on: boolean) {
 export function levels(weather: Sky, strength: number, night: boolean, dayTrack: Track) {
   const music = night ? "dusk" : dayTrack;
   const targets: Partial<Record<Track, number>> = {};
-  if (settings.music) targets[music] = weather === "storm" ? 0.09 : 0.19;
-  if (settings.effects) {
-    if (weather === "rain" || weather === "storm") targets.rain = weather === "storm" ? 0.38 : 0.24;
-    if (weather === "snow") targets.snow = 0.15;
-    if (strength >= 0.8 || weather === "storm")
-      targets.wind = weather === "storm" ? 0.19 : Math.min(0.24, strength * 0.12);
-  }
+  const put = (track: Track, level: number) => {
+    if (level > 0) targets[track] = level;
+  };
+  put(music, volume("music") * (weather === "storm" ? 0.65 : 1));
+  if (weather === "rain" || weather === "storm")
+    put("rain", volume("rain") * (weather === "storm" ? 1 : 0.8));
+  if (weather === "snow") put("snow", volume("snow"));
+  if (strength >= 1 || weather === "storm")
+    put("wind", volume("wind") * (weather === "storm" ? 1 : Math.min(1, strength / 2)));
   return targets;
 }
 
@@ -102,11 +132,40 @@ function mix() {
   return levels(scene.weather, scene.wind, scene.night, nextDayTrack);
 }
 
+// Keep only the current soundscape decoded while the arrival screen is open.
+const staged = new Map<Track, Promise<AudioBuffer>>();
+function decode(ctx: AudioContext, track: Track) {
+  const cached = staged.get(track);
+  if (cached) return cached;
+  const request = fetch(files[track], { signal: AbortSignal.timeout(25000) })
+    .then((r) => {
+      if (!r.ok) throw Error(track);
+      return r.arrayBuffer();
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .catch((error) => {
+      staged.delete(track);
+      throw error;
+    });
+  staged.set(track, request);
+  return request;
+}
+export async function readyTracks(weather: Sky, wind: number, night: boolean) {
+  const tracks = Object.keys(levels(weather, wind, night, nextDayTrack)) as Track[];
+  if (!tracks.length) return;
+  unlockSound();
+  const ctx = context;
+  if (!ctx) throw Error("audio");
+  await Promise.all(tracks.map((track) => decode(ctx, track)));
+}
+export function needsGesture() {
+  return !!context && context.state !== "running" && !muted();
+}
 async function start(ctx: AudioContext, track: Track) {
   loading.add(track);
   try {
-    const bytes = await (await fetch(files[track])).arrayBuffer();
-    const buffer = await ctx.decodeAudioData(bytes);
+    const buffer = await decode(ctx, track);
+    staged.delete(track);
     const target = mix()[track];
     if (!target || !master) return;
     const node = ctx.createBufferSource();
@@ -143,10 +202,13 @@ function sync() {
   else master.gain.setTargetAtTime(speaking ? 0.12 : 1, now, speaking ? 0.03 : 0.25);
   for (const [track, { node, level }] of live) {
     const amount = wanted[track];
-    level.gain.setTargetAtTime(amount || 0, now, 0.2);
+    const disabled = !volume(
+      track === "cove" || track === "dusk" || track === "grove" ? "music" : track,
+    );
+    level.gain.setTargetAtTime(amount || 0, now, disabled ? 0.01 : 0.2);
     if (!amount) {
       live.delete(track);
-      node.stop(now + (silent ? 0 : 1.2));
+      node.stop(now + (silent ? 0 : disabled ? 0.05 : 1.2));
     }
   }
   for (const track of Object.keys(wanted) as Track[])

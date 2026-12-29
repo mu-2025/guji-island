@@ -10,31 +10,53 @@ env.wasm.wasmPaths = {
   wasm: new URL(wasm, self.location.href).href,
 };
 
-async function part(name: string, size: number) {
+const modelSize = 92361116,
+  heartSize = 522240;
+let received = 0,
+  reported = 0;
+async function part(cache: Cache | undefined, name: string, target: Uint8Array) {
   const url = "/assets/" + name + ".bin";
+  const hit = await cache?.match(url).catch(() => undefined);
+  const response = hit || (await fetch(url));
+  if (!response.ok || !response.body) throw Error("voice asset");
+  const stream = response.body.getReader();
+  let offset = 0;
+  for (;;) {
+    const { value, done } = await stream.read();
+    if (done) break;
+    target.set(value, offset);
+    offset += value.length;
+    received += value.length;
+    const percent = Math.floor((received * 100) / (modelSize + heartSize));
+    if (percent > reported) {
+      reported = percent;
+      self.postMessage({ download: percent });
+    }
+  }
+  if (offset !== target.length) throw Error("truncated voice asset");
+  if (!hit) await cache?.put(url, new Response(target.slice())).catch(() => {});
+}
+
+async function load() {
   let cache: Cache | undefined;
   try {
     cache = await self.caches.open("guji-heart-v1");
   } catch {
     /* Private browsing. */
   }
-  const hit = await cache?.match(url).catch(() => undefined);
-  const response = hit || (await fetch(url));
-  const data = await response.arrayBuffer();
-  if (!response.ok || data.byteLength !== size) throw Error("voice asset");
-  if (!hit) await cache?.put(url, new Response(data)).catch(() => {});
-  return new Uint8Array(data);
-}
-
-async function load() {
-  const data = new Uint8Array(92361116);
-  // Keep at most one extra chunk in memory on phones.
-  for (let i = 0; i < 5; i++) {
-    const offset = i * 20000000;
-    data.set(await part("voice" + i + "-fbae9257", Math.min(20000000, data.length - offset)), offset);
-    self.postMessage({ progress: (i + 1) * 16 });
+  const data = new Uint8Array(modelSize),
+    voice = new Float32Array(heartSize / 4);
+  // Two streams overlap network latency without buffering all five responses.
+  const parts = Array.from(
+    { length: 5 },
+    (_, i) => () =>
+      part(cache, "voice" + i + "-fbae9257", data.subarray(i * 20000000, (i + 1) * 20000000)),
+  );
+  parts.push(() => part(cache, "voice0-d583ccff", new Uint8Array(voice.buffer)));
+  async function consume() {
+    while (parts.length) await parts.shift()!();
   }
-  const voice = new Float32Array((await part("voice0-d583ccff", 522240)).buffer);
+  await Promise.all([consume(), consume()]);
   const session = await InferenceSession.create(data, {
     executionProviders: ["wasm"],
     enableCpuMemArena: false,
@@ -84,6 +106,8 @@ self.onmessage = ({ data: { id, line, slow, cancel } }) => {
   pending.add(id);
   queue = queue.then(async () => {
     try {
+      if (!pending.has(id)) return;
+      await ready;
       if (!pending.has(id)) return;
       const samples = await speak(line, slow);
       self.postMessage({ id, samples }, { transfer: [samples.buffer] });

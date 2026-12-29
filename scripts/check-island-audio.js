@@ -37,7 +37,7 @@ async (page) => {
         super(url, options);
         if (String(url).includes("voice.worker"))
           this.addEventListener("message", ({ data }) => {
-            window.voiceEvents.push(data.progress || data.samples?.length || "failed");
+            if(!data.download)window.voiceEvents.push(data.progress || data.samples?.length || "failed");
           });
       }
     };
@@ -46,7 +46,7 @@ async (page) => {
   await page.goto(profile);
   await button("进入小岛").click();
   await page.locator(".island-arrival").waitFor();
-  await button("直接进入 →").click();
+  await page.locator(".island-arrival").waitFor({ state: "hidden", timeout: 180000 });
   await page.waitForFunction(
     () => window.voiceEvents.includes(100) || window.voiceEvents.includes("failed"),
     null,
@@ -71,14 +71,16 @@ async (page) => {
     .waitFor({ timeout: 5000 });
   await button("听咕叽说").click();
   await page.waitForFunction(() => window.starts.some((s) => s.rate === 24000));
+  await button("声音管理").click();
   await button("关闭所有声音").click();
   await button("打开声音").waitFor();
   const downloads = requests.filter((name) => name.endsWith(".bin")).length;
   await page.reload();
-  await button("打开声音").waitFor();
   await page.locator(".island-arrival").waitFor({ state: "hidden" });
   if ((await status()).flat().length) throw Error("Muted reload started audio");
+  await button("声音管理").click();
   await button("打开声音").click();
+  await button("关闭").click();
   await page.waitForFunction(() => window.voiceEvents.includes(100));
   await button("时间与天气").click();
   await page.locator(".choices button").filter({ hasText: /雪/ }).click();
@@ -93,6 +95,7 @@ async (page) => {
     if (!requests.some((name) => name.includes("/" + track + "-"))) throw Error("Missing " + track);
   if (requests.filter((name) => name.endsWith(".bin")).length !== downloads)
     throw Error("Model cache miss");
+  await button("声音管理").click();
   await button("关闭所有声音").click();
   return [await status(), requests.filter((s) => /mp3|bin/.test(s))];
 }

@@ -35,6 +35,8 @@ export type Pin = {
   scale: number;
 };
 type Bindings = DragBindings & {
+  waitingForSound?: () => boolean;
+  onFirstScene?: (complete: boolean) => void;
   onSlow: () => boolean;
   selected: () => string | undefined;
   speed: () => number;
@@ -65,6 +67,7 @@ export class Stage {
   private width = 1;
   private height = 1;
   private frame = 0;
+  private arrival: "initial" | "loading" | "draw" | "done" = "initial";
   private batches = new IslandBatches();
   private rate = new FrameRate();
   private prev = 0;
@@ -628,6 +631,10 @@ export class Stage {
   }
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick);
+    if (this.arrival === "done" && this.ui.waitingForSound?.()) {
+      this.prev = now;
+      return;
+    }
     if (this.hidden || document.hidden || now - this.prev < 20) return;
     const dt = Math.max(0, Math.min(0.1, (now - this.prev) * 0.001));
     this.prev = now;
@@ -724,6 +731,18 @@ export class Stage {
     this.batches.render(this.gl, this.scene, this.camera, this.actors);
     if (init || !speed) this.rate.reset();
     else this.rate.sample(performance.now(), this.ui.onSlow);
+    if (this.ui.onFirstScene && this.arrival === "initial") {
+      this.arrival = "loading";
+      const loads = Array.from(this.actors.values(), (actor) => actor.figure.loaded);
+      void Promise.all(loads).then(() => {
+        this.arrival = "draw";
+      });
+    } else if (this.arrival === "draw") {
+      this.arrival = "done";
+      this.ui.onFirstScene?.(
+        Array.from(this.actors.values()).every((a) => !a.custom || !!a.figure.modelRoot?.()),
+      );
+    }
     if (!this.canvas.dataset.painted) this.canvas.dataset.painted = "yes";
     const mark = this.ui.highlight?.();
     const pin = a || (mark && this.actors.get(mark)) || this.actors.get("guji");

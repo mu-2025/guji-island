@@ -1,5 +1,5 @@
-import { duck, muted } from "../audio/mix";
-import { islandVoice } from "../audio/voice";
+import { duck, volume, subscribeSound } from "../audio/mix";
+import { islandVoice, warmWeather, voiceProgress } from "../audio/voice";
 import { lite } from "../edition";
 import { useSyncExternalStore } from "react";
 import { getVoice } from "../engine/storage";
@@ -15,6 +15,25 @@ let status = {
 };
 let controller: AbortController | undefined;
 let audio: AudioContext | undefined, source: AudioBufferSourceNode | undefined;
+let readerGain: GainNode | undefined;
+subscribeSound(() => {
+  if (!volume("voice")) {
+    stopDraft();
+    silence();
+  } else if (readerGain) readerGain.gain.value = volume("voice");
+});
+function context() {
+  if (!audio || audio.state === "closed") {
+    audio = new AudioContext();
+    readerGain = audio.createGain();
+    readerGain.gain.value = volume("voice");
+    readerGain.connect(audio.destination);
+  }
+  return audio;
+}
+export function prepareWeather() {
+  return warmWeather(context());
+}
 const history = new Map<string, AudioBuffer>();
 function publish(patch: Partial<typeof status>) {
   status = { ...status, ...patch };
@@ -60,6 +79,13 @@ function lines(input: string) {
   const chunks: string[] = [];
   for (const line of input.split(/(?<=[!?。])\s+|(?<=\.)\s+(?=[A-Z])/)) {
     let str = line.trim();
+    if (lite && str.length > 85) {
+      const pause = str.slice(26, 84).search(/[,;:]\s/);
+      if (pause >= 0) {
+        chunks.push(str.slice(0, 27 + pause));
+        str = str.slice(27 + pause).trim();
+      }
+    }
     while (str.length > 225) {
       const split = str.lastIndexOf(" ", 222);
       const i = split < 80 ? 220 : split;
@@ -70,17 +96,78 @@ function lines(input: string) {
   }
   return chunks;
 }
-async function synth(line: string, slow: boolean, ctx: AudioContext, signal: AbortSignal) {
-  const { tone } = status;
-  const id = JSON.stringify([line, tone, slow]);
-  const cached = history.get(id);
-  if (cached) return cached;
-  const buffer = lite
-    ? await islandVoice(line, slow, ctx, signal)
-    : await localVoice(line, tone, slow, ctx, signal);
+// Speculation is local-only, bounded to the current caption's first phrase.
+// A click takes ownership of a matching job, even if the caption then changes.
+let draft: { id: string; controller: AbortController; promise: Promise<AudioBuffer> } | undefined;
+function stopDraft() {
+  draft?.controller.abort();
+  draft = undefined;
+}
+function cacheKey(line: string, slow: boolean) {
+  return JSON.stringify([line, status.tone, slow]);
+}
+function remember(id: string, buffer: AudioBuffer) {
   if (history.size >= 14) history.delete(history.keys().next().value!);
   history.set(id, buffer);
   return buffer;
+}
+export function prepareCaption(text: string) {
+  if (!lite || !volume("voice") || voiceProgress() !== 100 || !window.AudioContext) return;
+  const line = lines(text)[0];
+  if (!line) return;
+  const id = cacheKey(line, false);
+  if (history.has(id)) return;
+  if (draft?.id === id) return draft.promise;
+  stopDraft();
+  const ac = new AbortController();
+  const promise = islandVoice(line, false, context(), ac.signal)
+    .then((buffer) => {
+      ac.signal.throwIfAborted();
+      return remember(id, buffer);
+    })
+    .finally(() => {
+      if (draft?.controller === ac) draft = undefined;
+    });
+  draft = { id, controller: ac, promise };
+  return promise;
+}
+export function cueCaption(text: string) {
+  if (!lite) return;
+  function begin() {
+    if (status.phase !== "idle") {
+      channel.add(begin);
+      return;
+    }
+    channel.delete(begin);
+    if (!document.hidden) void prepareCaption(text)?.catch(() => {});
+  }
+  const timer = window.setTimeout(begin, 120);
+  return () => {
+    channel.delete(begin);
+    window.clearTimeout(timer);
+    if (draft?.id === cacheKey(lines(text)[0], false)) stopDraft();
+  };
+}
+async function synth(line: string, slow: boolean, ctx: AudioContext, signal: AbortSignal) {
+  const id = cacheKey(line, slow);
+  const cached = history.get(id);
+  if (cached) return cached;
+  if (draft?.id === id) {
+    const job = draft;
+    draft = undefined;
+    const cancel = () => job.controller.abort();
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      return await job.promise;
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
+  }
+  stopDraft();
+  const buffer = lite
+    ? await islandVoice(line, slow, ctx, signal)
+    : await localVoice(line, status.tone, slow, ctx, signal);
+  return remember(id, buffer);
 }
 async function localVoice(
   line: string,
@@ -107,7 +194,7 @@ function play(ctx: AudioContext, buffer: AudioBuffer, signal: AbortSignal) {
     const node = ctx.createBufferSource();
     source = node;
     node.buffer = buffer;
-    node.connect(ctx.destination);
+    node.connect(readerGain!);
     const end = () => {
       signal.removeEventListener("abort", end);
       node.disconnect();
@@ -129,10 +216,10 @@ export async function playOriginal(id: string, problem: (s: string) => void) {
   const stop = status.focus === id && status.phase !== "idle";
   silence();
   if (stop) return;
-  if (muted()) return problem("已静音，请先打开声音。");
+  if (!volume("voice")) return problem("请在声音管理中打开朗读。");
   const ac = (controller = new AbortController());
   try {
-    audio ??= new AudioContext();
+    audio = context();
     await audio.resume();
     publish({ phase: "loading", focus: id, text: "", slow: false });
     const blob = await getVoice(id);
@@ -218,6 +305,7 @@ async function browserRead(text: string, slow: boolean, problem: (s: string) => 
     const voice = local || voices[0];
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || "en-US";
+    utterance.volume = volume("voice");
     utterance.rate = slow ? 0.75 : 0.96;
     const finish = (error = false) => {
       if (controller !== job) return;
@@ -239,15 +327,14 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
   const isActive = status.phase !== "idle" && status.text === text && status.slow === slow;
   silence();
   if (isActive || !text.trim()) return;
-  if (muted()) return problem("已静音，请先打开声音。");
+  if (!volume("voice")) return problem("请在声音管理中打开朗读。");
   if (lite && !window.AudioContext) return browserRead(text, slow, problem, focus);
   const job = (controller = new AbortController());
   const signal = job.signal;
   publish({ phase: "loading", text, slow, focus });
   try {
     // Resume synchronously in the button handler, before awaiting the first HTTP response.
-    if (!audio || audio.state === "closed") audio = new AudioContext();
-    const ctx = audio;
+    const ctx = context();
     await ctx.resume();
     const chunks = lines(text);
     let pending: Promise<void> | undefined;
@@ -270,6 +357,9 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
   }
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) silence();
+  if (document.hidden) {
+    stopDraft();
+    silence();
+  }
 });
 window.addEventListener("pagehide", silence);

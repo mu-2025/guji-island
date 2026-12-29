@@ -6,15 +6,17 @@ export function Sheet({
   title,
   close,
   children,
+  keepReading = false,
 }: {
   title: string;
   close: () => void;
   children: React.ReactNode;
+  keepReading?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current!;
-    silence();
+    if (!keepReading) silence();
     node.showModal();
     return () => node.close();
   }, []);

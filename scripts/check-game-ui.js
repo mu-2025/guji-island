@@ -4,6 +4,12 @@ async (page) => {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(base) || base.endsWith(":4397/"))
     throw Error("Open the lite home page on a separate test port.");
   const button = (name) => page.getByRole("button", { name, exact: true });
+  // The layout and input checks do not need a voice model or audible playback.
+  await page.addInitScript(() => {
+    const profile = new URLSearchParams(location.search).get("profile");
+    if (/^(ui|speech|lifecycle)-\d+$/.test(profile))
+      localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+  });
   await page.goto(base + "?profile=ui-" + Date.now() + "#play");
   await page.locator("canvas[data-painted=yes]").waitFor();
   await button("暂停").click();

@@ -28,6 +28,12 @@ async (page) => {
       await session.send("Runtime.releaseObjectGroup", { objectGroup });
     }
   };
+  // The layout and input checks do not need a voice model or audible playback.
+  await page.addInitScript(() => {
+    const profile = new URLSearchParams(location.search).get("profile");
+    if (/^(ui|speech|lifecycle)-\d+$/.test(profile))
+      localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+  });
   await page.goto(page.url() + "?profile=" + profile);
   await page.setViewportSize({ width: 850, height: 500 });
   const samples = [];
