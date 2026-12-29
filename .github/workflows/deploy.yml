@@ -1,0 +1,70 @@
+name: Deploy Cloudflare
+run-name: ${{ inputs.publish_sha && '发布' || '预检' }} · CI run ${{ inputs.run_id }} · ${{ inputs.publish_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: '成功的 main 构建运行 ID（Actions 链接末尾的数字）'
+        type: string
+        required: true
+      publish_sha:
+        description: '留空仅预检。确认发布时填写目标构建的完整 40 位提交号'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: guji-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: cloudflare-production
+      # The dispatched ref may differ from the selected build. Record the real SHA in the summary.
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify CI artifact and stage static files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.run_id }}
+          EXPECTED_SHA: ${{ inputs.publish_sha }}
+        run: |
+          python3 -m scripts.deploy_lite "$BUILD_ID" --stage "$RUNNER_TEMP/island" --expect "$EXPECTED_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Wrangler and preflight without credentials
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund wrangler@4.176.2
+          cd "$RUNNER_TEMP/island"
+          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --dry-run
+          echo "预检通过，目标 Worker 为 guji-island。" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish confirmed build
+        if: inputs.publish_sha != ''
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
+          cd "$RUNNER_TEMP/island"
+          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc | tee "$RUNNER_TEMP/deploy.log"
+          echo "已发布到 https://island.musama.tech/" >> "$GITHUB_STEP_SUMMARY"
+          grep -F 'Current Version ID:' "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY" || true

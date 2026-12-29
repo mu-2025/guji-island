@@ -79,6 +79,14 @@ def stage(root, sha, lite):
         raise ValueError("轻量版响应头与目标提交不一致。")
 
 
+def prepare(run_id, directory, expected_sha):
+    """Prepare a fresh Actions directory without invoking Wrangler or loading credentials."""
+    sha, lite = download(run_id, expected_sha or None)
+    subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=True)
+    directory.mkdir()
+    stage(directory, sha, lite)
+
+
 def deploy(run_id, publish=None):
     sha, lite = download(run_id, publish)
     with tempfile.TemporaryDirectory(prefix="guji-release-") as directory:
@@ -94,9 +102,17 @@ def deploy(run_id, publish=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("run_id", type=int, help="GitHub Actions 运行链接末尾的数字")
-    parser.add_argument("--publish", metavar="FULL_SHA", help="仅在取得该版本发布确认后填写完整提交号")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stage", type=Path, help="仅准备工作流的临时发布目录")
+    parser.add_argument("--expect", help="工作流确认的完整提交号，留空表示预检")
+    mode.add_argument("--publish", metavar="FULL_SHA", help="仅在取得该版本发布确认后填写完整提交号")
     args = parser.parse_args()
     try:
-        deploy(args.run_id, args.publish)
+        if args.stage is not None:
+            prepare(args.run_id, args.stage, args.expect)
+        elif args.expect is not None:
+            parser.error("--expect 只能与 --stage 一起使用")
+        else:
+            deploy(args.run_id, args.publish)
     except (BadZipFile, KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"发布流程中止：{error}\n")

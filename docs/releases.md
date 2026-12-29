@@ -22,8 +22,8 @@
 
 ## 单独发布 Cloudflare
 
-1. 从成功的主线构建链接取得运行 ID，按[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)执行只读预检。核对完整提交号、上一个线上版本与预期变更，取得该版本的单独发布确认。未确认时到此为止。
-2. 用同一运行 ID 和确认的完整提交号执行发布命令。脚本从 GitHub 下载并校验原始轻量版产物，在临时目录预检并发布。无需本机重新构建，不要把 Cloudflare 凭据放入 CI 或仓库。
+1. 从成功的主线构建链接取得运行 ID，在 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml) 选择 main，填写运行 ID，留空提交号执行预检。核对预检摘要里的完整提交号、上一个线上版本与预期变更，取得该版本的单独发布确认。未确认时到此为止。
+2. 重新点击 Run workflow，填写同一运行 ID 和确认的完整提交号。GitHub 托管的运行器会校验原始轻量版产物、预检并发布。无需本机下载或重新构建。凭据仅配置在受限的 GitHub 环境中，详见[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)。
 3. 在[官方站点](https://island.musama.tech/)验证首页、进入小岛、造物、刷新及旧档兼容性，记录提交号和 Cloudflare 版本。失败时先保留现场，回滚或重新发布也需单独确认。
 
 ## 维护规则

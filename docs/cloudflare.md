@@ -42,30 +42,25 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ## 发布到 Cloudflare
 
-官方站点使用 [GitHub Actions 主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) 的轻量版 ZIP。推送只触发构建。发布者在本机使用 GitHub CLI、Python 3.11+ 和 Node.js 24，无需安装项目依赖或重新构建。Cloudflare 凭据留在本机。
+官方站点通过 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml) 手动发布。推送到 main 只触发构建。部署工作流在 GitHub 托管的运行器上直接使用已保存的轻量版 ZIP，无需在本机下载、编译或登录 Cloudflare。
 
-### 预检
+### 首次配置
 
-在官方仓库根目录运行。确保 `gh` 已登录且能下载产物。将 `RUN_ID` 替换为成功运行链接 `/actions/runs/RUN_ID` 末尾的数字，注意与页面显示的构建序号区分。
+在 GitHub 仓库 Settings → Environments 创建 `cloudflare-production`，将 Deployment branches and tags 设为 Selected branches and tags，只添加分支 `main`。在该环境的 Environment secrets 中配置两项。
 
-```sh
-git fetch origin main
-python3 -m scripts.deploy_lite RUN_ID
-```
+- `CLOUDFLARE_ACCOUNT_ID` 为现有 Worker `guji-island` 所属的账户 ID。
+- `CLOUDFLARE_API_TOKEN` 为该账户的专用令牌。按 [Cloudflare CI 指南](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 限定目标账户，为现有静态 Worker 授予 Workers Scripts 编辑权限。域名绑定由控制台维护。
 
-[发布脚本](../scripts/deploy_lite.py)只接受官方仓库由 main 推送触发、已成功的 CI 构建。脚本校验 GitHub 产物摘要、版本记录和轻量版 ZIP 的 SHA256，只解出允许的静态资源，检查响应头，并从本机 Git 对象库读取目标提交的 Wrangler 配置。临时目录与本机已有的 `dist-lite/` 隔离。默认仅执行 Wrangler 预检，不会发布。
+不要将令牌放在工作流输入、源码、日志或聊天中。仅正式发布步骤引用这两个环境密钥。常规构建和 PR 无需 Cloudflare 凭据。
 
-产物保留 30 天。产物过期、校验失败或本机缺少对应提交时，脚本中止。可补全 Git 历史或选择另一份通过检查的主线构建，重新核对版本。不要用本机编译结果替代缺失的发布包。
+### 选择已有构建
 
-### 确认并发布
+1. 从 [Guji Island 主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) 选择成功的运行，复制链接 `/actions/runs/RUN_ID` 末尾的数字。它与构建序号不同。
+2. 打开 Deploy Cloudflare → Run workflow，分支选择 `main`，填入 `run_id`，将 `publish_sha` 留空。运行后在 Summary 查看完整提交号、产物 ID 和校验值。此操作只预检。
+3. 确认该版本可以上线后，再次点击 Run workflow，输入同一个 `run_id` 和已确认的 40 位 `publish_sha`。发布步骤在预检成功后执行。需要重试或回滚时，重新确认目标并发起新的运行。Re-run 不会再次部署。
+4. 在 Actions 查看运行摘要与 Wrangler 输出，按[发布清单](releases.md#单独发布-cloudflare)核对线上版本和存档。
 
-核对预检输出的完整提交号、变更范围和目标 Worker `guji-island`。用 `npx wrangler@4 whoami` 核对 Cloudflare 账户，登录失效时由发布者本人执行 `npx wrangler@4 login`。**取得该版本的单独发布确认后**，使用相同的运行 ID，将 `FULL_SHA` 替换为已确认的 40 位提交号。
-
-```sh
-python3 -m scripts.deploy_lite RUN_ID --publish FULL_SHA
-```
-
-脚本再次核验版本和产物，预检通过后在同一临时目录用 Wrangler 发布。仅上传轻量版静态资源。发布后按[发布清单](releases.md#单独发布-cloudflare)验收 [island.musama.tech](https://island.musama.tech/) 并记录版本。
+[工作流](../.github/workflows/deploy.yml)只在官方仓库 main 上接受手动触发。[发布脚本](../scripts/deploy_lite.py)要求构建来自成功的主线推送且提交属于当前主线历史，校验 GitHub 摘要、版本记录、轻量版 ZIP 的 SHA256、静态资源和响应头。只在临时目录解出轻量版，使用对应提交的 Wrangler 配置。产物保留 30 天，过期或校验失败会中止发布。要发布历史版本，请根据运行摘要中的实际构建提交核对版本。
 
 ### 自行托管
 

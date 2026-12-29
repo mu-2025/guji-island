@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -65,6 +66,20 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(command[:4], ["npx", "--yes", "wrangler@4", "deploy"])
         self.assertEqual(release.assets(Path(cwd) / "dist-lite"), self.files)
         self.assertEqual({p.name for p in Path(cwd).iterdir()}, {"wrangler.jsonc", "dist-lite"})
+
+    def test_actions_staging_never_publishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "island"
+            with self.assertRaises(ValueError):
+                release.prepare(123, folder, "b" * 40)
+            self.assertFalse(folder.exists())
+            self.wrangler.side_effect = None
+            release.prepare(123, folder, self.sha)
+            self.wrangler.assert_called_once_with(
+                ["git", "merge-base", "--is-ancestor", self.sha, "HEAD"], check=True)
+            self.assertEqual(release.assets(folder / "dist-lite"), self.files)
+            with self.assertRaises(FileExistsError):
+                release.prepare(123, folder, "")
 
     def test_default_only_preflights(self):
         release.deploy(123)
