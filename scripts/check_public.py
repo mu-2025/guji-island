@@ -35,7 +35,7 @@ def check():
     entries = git("ls-files", "--stage", "-z").split(b"\0")
     flagged = 0
     # Only the reviewed, silent render of the synthetic starter island is public.
-    cover_hash = "34f5a1a2f844b4358a86f7049deb697e1519513ef8417c958fd76fbbfd2b4b18"
+    cover_hash = "41d7f668b9d5836483fb121ad505feeee8f0d47eba1e3418d03aced439abaade"
     for entry in filter(None, entries):
         info, name = entry.split(b"\t", 1)
         mode, oid, _ = info.split()

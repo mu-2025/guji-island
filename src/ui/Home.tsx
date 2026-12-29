@@ -1,4 +1,4 @@
-import { ArrowRight, CloudRain, CircleCheck, LockKeyhole, Pause, Play, Sparkles } from "lucide-react";
+import { ArrowRight, CircleCheck, LockKeyhole, Pause, Play, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import loop from "./island.mp4";
@@ -15,16 +15,16 @@ function IslandLoop() {
   const [autoplay] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
-  const description = "咕叽和两只绒团在橡果屋前，四周环绕果树、花丛和海浪";
-  if (failed) return <img src={island} width="1200" height="900" alt={description} />;
+  const description = "咕叽在屋前挥手，小象在池边喝水，小猴穿过彩虹桥，星空鲸游过树梢";
+  if (failed) return <img src={island} width="1600" height="900" alt={description} />;
   return (
     <>
       <video
         ref={video}
         src={loop}
         poster={island}
-        width="1024"
-        height="768"
+        width="1600"
+        height="900"
         aria-label={description}
         autoPlay={autoplay}
         preload="none"
@@ -139,10 +139,6 @@ export function Home({ g }: { g: Game }) {
         </div>
         <div className="home-scene">
           <IslandLoop />
-          <div className="home-quote">
-            <CloudRain size={23} color="#218a9d" fill="#abebfb" />
-            Make it rain!
-          </div>
         </div>
         <div className="home-intro">
           <p>说一句英语，让小岛下雨，或请一只星空鲸游过树梢。和咕叽一起，看看明早岛上会发生什么。</p>

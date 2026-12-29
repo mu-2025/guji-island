@@ -9,28 +9,8 @@
   flex-direction: column;
   padding: calc(25px + var(--top)) calc(var(--edge) + var(--right)) calc(24px + var(--bottom))
     calc(var(--edge) + var(--left));
-  background:
-    radial-gradient(ellipse at 8% 30%, #f4ffebbb, transparent 55%),
-    radial-gradient(ellipse at 68% 56%, #8af4d6, transparent 43%),
-    linear-gradient(171deg, #bdf1ea 8%, #88e1dc 59%, #63d0d9);
+  background: linear-gradient(#cff6ee, #83e5e2 58%, #bff4ea);
   color: #114d4d;
-}
-.island-home:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background-image:
-    radial-gradient(ellipse 14px 1.6px, #fff7 70%, transparent 75%),
-    radial-gradient(ellipse 7px 1.3px, #fff8 70%, transparent 75%);
-  background-size:
-    157px 117px,
-    117px 75px;
-  background-position:
-    14px 40px,
-    38px 12px;
-  mask-image: linear-gradient(to bottom, transparent 4%, black 70%);
 }
 .home-bar,
 .home-hero {
@@ -170,6 +150,7 @@
   flex: 1;
   grid-template-columns: 42% 58%;
   grid-template-rows: auto auto;
+  grid-auto-flow: column;
   align-content: center;
   align-items: center;
   padding-block: clamp(20px, 4vh, 60px);
@@ -178,7 +159,7 @@
 .home-intro {
   position: relative;
   z-index: 1;
-  padding-left: 6%;
+  padding-left: 3%;
   align-self: end;
 }
 .home-tag {
@@ -192,7 +173,7 @@
   color: #df9126;
 }
 .home-message h1 {
-  font-size: clamp(42px, 5.78vw, 98px);
+  font-size: clamp(42px, 5.12vw, 98px);
   font-weight: 900;
   letter-spacing: -0.045em;
   line-height: 1.18;
@@ -202,23 +183,45 @@
   text-shadow: 0 0.055em 0 #fbfff1;
 }
 .home-scene {
-  position: relative;
-  grid-area: 1/2/3;
-  width: min(115%, 94dvh);
-  justify-self: center;
+  position: fixed;
+  inset: 0;
   pointer-events: none;
 }
 .home-scene video,
 .home-scene img {
   display: block;
   width: 100%;
-  height: auto;
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, black 80%, transparent 100%);
+  height: 100%;
+  object-fit: cover;
+  object-position: 79% center;
+}
+.home-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #efffefd9, #eafff0ba 28%, #ecfff000 54%);
+}
+@media (max-aspect-ratio: 5/3) {
+  html[data-layout="landscape"] .home-scene :is(video, img) {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 60vw;
+    mask-image: linear-gradient(transparent, black 6% 94%, transparent);
+  }
+}
+@media (min-aspect-ratio: 19/10) {
+  html[data-layout="landscape"] .home-scene :is(video, img) {
+    margin-left: auto;
+    width: 190dvh;
+    mask-image: linear-gradient(90deg, transparent, black 32%);
+  }
 }
 .home-playback {
   position: absolute;
-  right: 10%;
-  bottom: 7%;
+  z-index: 2;
+  right: calc(3vw + var(--right));
+  bottom: calc(4% + var(--bottom));
   pointer-events: auto;
   display: grid;
   place-items: center;
@@ -232,30 +235,6 @@
 }
 .home-playback:hover {
   background: #fffef5;
-}
-.home-quote {
-  position: absolute;
-  top: 11%;
-  right: 14%;
-  padding: 12px 19px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: clamp(16px, 1.45vw, 24px);
-  font-weight: 740;
-  transform: rotate(5deg);
-  border-radius: 24px;
-  color: #154942;
-  background: #fffef5;
-  box-shadow: var(--shade);
-}
-.home-quote:after {
-  content: "";
-  position: absolute;
-  left: 25%;
-  bottom: -10px;
-  border-right: 18px solid transparent;
-  border-top: 13px solid #fffef5;
 }
 .home-intro {
   align-self: start;
@@ -453,16 +432,18 @@ html[data-layout="portrait"] .home-message h1 {
   line-height: 1.13;
 }
 html[data-layout="portrait"] .home-scene {
-  width: min(100vw, 670px, 67dvh);
-  margin: 0;
+  position: relative;
+  width: 100vw;
+  height: min(86vw, 50dvh);
   flex: none;
+  align-self: center;
 }
-html[data-layout="portrait"] .home-quote {
-  font-size: 14px;
-  padding: 7px 12px;
-  gap: 5px;
-  right: 8%;
-  top: 8%;
+html[data-layout="portrait"] .home-scene :is(video, img) {
+  object-position: 95% center;
+  mask-image: linear-gradient(transparent, black 10% 91%, transparent);
+}
+html[data-layout="portrait"] .home-scene::after {
+  display: none;
 }
 html[data-layout="portrait"] .home-intro p {
   font-size: 16px;
@@ -537,13 +518,13 @@ html[data-layout="portrait"] .home-intro small {
     padding-block: calc(10px + var(--top)) calc(10px + var(--bottom));
   }
   html[data-layout="landscape"] .home-hero {
-    padding: 10px 0;
+    padding: 6px 0;
   }
   html[data-layout="landscape"] .home-message h1 {
     font-size: min(5.2vw, 10vh);
   }
   html[data-layout="landscape"] .home-intro p {
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.5;
     margin: 10px 0;
   }
@@ -554,17 +535,6 @@ html[data-layout="portrait"] .home-intro small {
   html[data-layout="landscape"] .home-intro small {
     font-size: 12px;
     margin-top: 10px;
-  }
-  html[data-layout="landscape"] .home-scene {
-    width: min(110%, 90dvh);
-    justify-self: center;
-    margin: 0;
-  }
-  html[data-layout="landscape"] .home-quote {
-    padding: 6px 10px;
-    font-size: 14px;
-    right: 7%;
-    top: 3%;
   }
   html[data-layout="landscape"] .enter-island {
     font-size: 16px;
@@ -577,9 +547,6 @@ html[data-layout="portrait"] .home-intro small {
 @media (max-height: 690px) {
   html[data-layout="portrait"] .home-hero {
     padding-block: 12px;
-  }
-  html[data-layout="portrait"] .home-scene {
-    width: min(100vw, 48dvh);
   }
   html[data-layout="portrait"] .home-intro p {
     margin-bottom: 12px;
