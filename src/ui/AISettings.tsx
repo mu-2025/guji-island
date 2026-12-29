@@ -1,12 +1,20 @@
 import { useState } from "react";
-import { ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ChevronRight, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import { configure, disconnect, useConnection } from "../bridge/browserAI";
 import { providers, custom } from "../bridge/aiProviders";
 import { Sheet } from "./Sheet";
 import { StorageSettings } from "./StorageSettings";
 import type { Game } from "../engine/game";
 
-export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
+export function AISettings({
+  g,
+  home = false,
+  panel = false,
+}: {
+  g: Game;
+  home?: boolean;
+  panel?: boolean;
+}) {
   const [open, set] = useState(false);
   const [error, warn] = useState("");
   const [saving, setSaving] = useState(false);
@@ -28,14 +36,18 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
     <>
       <button
         type="button"
-        className={(home ? "home-config" : "tool ai-config") + (current ? " connected" : "")}
-        title={current ? "AI 已启用 · 查看配置" : "AI 配置"}
+        className={
+          (panel ? "world-config" : home ? "home-config" : "tool ai-config") +
+          (current ? " connected" : "")
+        }
+        data-tip={current ? "AI 设置" : "配置 AI，自由创作"}
         aria-label="AI 配置"
         disabled={g.recording}
         onClick={() => set(true)}
       >
-        {home ? <SlidersHorizontal size={18} /> : <Sparkles size={19} />}
-        {home && (current ? "AI 已启用" : "AI 配置")}
+        {home || panel ? <SlidersHorizontal size={18} /> : <Sparkles size={19} />}
+        {(home || panel) && (current ? "AI 已启用" : "AI 配置")}
+        {panel && <ChevronRight size={16} />}
       </button>
       {open && (
         <Sheet key={provider?.name} title="AI 配置" close={close}>
@@ -193,7 +205,7 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
               {error}
             </p>
           )}
-          {(!provider || current) && !saving && <StorageSettings g={g} />}
+          {home && (!provider || current) && !saving && <StorageSettings g={g} />}
           {busy && <p role="status">请等当前任务结束再修改配置。</p>}
         </Sheet>
       )}

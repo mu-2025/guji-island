@@ -52,7 +52,7 @@ export function SavedVoice({ g, id }: { g: Game; id: string }) {
       <a
         href={url}
         aria-label="保存原声 WAV"
-        title="保存原声 WAV"
+        data-tip="保存原声 WAV"
         download={"Guji-Island-" + id.slice(0, 8) + ".wav"}
       >
         <Download size={16} />

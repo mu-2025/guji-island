@@ -386,12 +386,6 @@
   color: var(--teal);
   margin-bottom: 14px;
 }
-.world-links {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 16px 0 8px;
-}
 .ai-config {
   color: var(--teal);
   width: 34px;

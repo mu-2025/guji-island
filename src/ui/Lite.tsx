@@ -94,6 +94,7 @@ export function LiteHelp({ g }: { g: Game }) {
       <button className="action wide" onClick={() => g.panel("english")}>
         看看英语指令 <ArrowRight size={16} />
       </button>
+      <p>鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。</p>
       {section("让岛上热闹起来")}
       <p>
         打开「万物 →
@@ -104,7 +105,7 @@ export function LiteHelp({ g }: { g: Game }) {
       </p>
       {section("世界保存在这里")}
       <p>
-        点左上角创建、切换或导出世界。存档只在这个网址的当前浏览器中，隐私模式退出、清除网站数据或浏览器回收空间都可能导致丢失。请定期导出备份。
+        点左上角切换世界，选择「新建」创建世界，或在「世界备份」里导入和导出。存档只在这个网址的当前浏览器中，隐私模式退出、清除网站数据或浏览器回收空间都可能导致丢失。请定期导出备份。
       </p>
       <button className="action wide" onClick={() => g.panel("worlds")}>
         我的世界 <ArrowRight size={16} />

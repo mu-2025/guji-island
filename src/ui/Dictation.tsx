@@ -131,7 +131,7 @@ export function Dictation({ g }: { g: Game }) {
       <button
         className="mic"
         aria-label={g.recording ? "结束听写" : "用英语听写"}
-        title={g.recording ? "结束听写" : "用英语听写，确认后发送"}
+        data-tip={g.recording ? "结束听写" : "英语听写，确认后发送"}
         aria-pressed={g.recording}
         onClick={() => (session.current ? session.current.stop() : start())}
       >

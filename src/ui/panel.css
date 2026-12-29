@@ -543,3 +543,70 @@ pre {
 .answer-log p {
   font-size: 13px;
 }
+
+.world-tabs {
+  margin: 0 0 16px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.current-world {
+  background: #e5f5ea;
+  border-radius: 18px;
+  padding: 14px;
+}
+.current-world .split > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.current-world b {
+  font-size: 17px;
+}
+.current-world .ghost {
+  background: #ffffffb0;
+}
+.current-world .inline {
+  margin-bottom: 0;
+}
+.shelf .world-backup {
+  margin-top: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 14px;
+}
+.world-backup summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.world-backup summary::-webkit-details-marker {
+  display: none;
+}
+.world-backup .chevron {
+  margin-left: auto;
+}
+.world-backup[open] .chevron {
+  transform: rotate(90deg);
+}
+.world-backup .action {
+  flex: 1;
+  padding-inline: 4px;
+}
+.shelf .world-backup p {
+  font-size: 13px;
+}
+.world-translation {
+  padding: 8px 12px;
+}
+.shelf .world-home {
+  justify-content: center;
+  margin-top: 16px;
+  width: 100%;
+}

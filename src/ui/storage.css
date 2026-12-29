@@ -1,3 +1,4 @@
+.world-config,
 .storage-open {
   width: 100%;
   gap: 9px;
@@ -9,6 +10,7 @@
   font-size: 15px;
   font-weight: 680;
 }
+.world-config svg:last-child,
 .storage-open svg:last-child {
   margin-left: auto;
 }

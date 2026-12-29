@@ -1,13 +1,16 @@
 import { StorageSettings } from "./StorageSettings";
+import { VoicePrivacy } from "./VoiceTracks";
 import { AISettings } from "./AISettings";
 import { lite } from "../edition";
 import {
   BookMarked,
-  Check,
+  Archive,
+  Pencil,
+  House,
+  Upload,
   CloudSun,
   Download,
   GitBranch,
-  HelpCircle,
   History,
   Leaf,
   MapPinned,
@@ -17,7 +20,7 @@ import {
 import { useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { BACKUP_APP } from "../engine/backup";
-import { capture } from "../engine/storage";
+import { capture, getTake } from "../engine/storage";
 import { type Snapshot, stamp } from "../engine/types";
 import { Back, Chevron, section } from "./Atlas";
 export function Time({ g }: { g: Game }) {
@@ -96,8 +99,7 @@ export function Time({ g }: { g: Game }) {
     </>
   );
 }
-import { VoicePrivacy } from "./VoiceTracks";
-import { getTake } from "../engine/storage";
+
 async function saveCopy(g: Game) {
   const book = structuredClone({ ...g.book, unfinished: undefined });
   const replays = (
@@ -135,15 +137,19 @@ async function saveCopy(g: Game) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-export function Worlds({ g }: { g: Game }) {
+function Backup({ g }: { g: Game }) {
   const file = useRef<HTMLInputElement>(null);
-  const [newTitle, name] = useState("");
-  const [title, setTitle] = useState(g.w.name);
   return (
-    <>
+    <details className="world-backup">
+      <summary data-tip="导入或导出">
+        <Archive size={17} />
+        世界备份
+        <Chevron />
+      </summary>
+      <p>存档仅保存在此浏览器。换设备或清除数据前，请逐个导出世界。</p>
       <div className="split">
-        <small>{g.unsaved ? "尚未保存" : g.storing ? "保存中" : "已保存在本机浏览器"}</small>
-        <button className="link" onClick={() => file.current?.click()}>
+        <button className="action pale" onClick={() => file.current?.click()}>
+          <Upload size={16} />
           导入副本
         </button>
         <input
@@ -158,59 +164,126 @@ export function Worlds({ g }: { g: Game }) {
           }}
         />
         <button
-          className="link"
+          className="action"
           onClick={() => void saveCopy(g).catch(() => g.toast("无法导出，请检查本机存储。"))}
         >
-          <Download size={14} />
+          <Download size={16} />
           导出
         </button>
       </div>
-      {section("当前世界")}
-      <div className="inline">
-        <input
-          className="field"
-          aria-label="当前世界名称"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={30}
-        />
-        <button
-          className="action"
-          disabled={!title.trim() || title === g.w.name}
-          onClick={() => {
-            g.rename(title);
-            g.toast("已修改世界名称。");
-          }}
-        >
-          改名
-        </button>
-      </div>
-      {lite ? (
-        <>
-          <div className="world-links">
+      <p>
+        备份包含当前世界、最近对话、回放画面和本机自创物种，不含录音和其他世界的时间线。请只导入自己的备份。
+      </p>
+    </details>
+  );
+}
+
+function WorldList({ g }: { g: Game }) {
+  const [editing, edit] = useState(false);
+  const [title, setTitle] = useState(g.w.name);
+  const others = g.metas.filter((m) => m.id !== g.book.id);
+  return (
+    <>
+      <div className="current-world">
+        <div className="split">
+          <i className="emblem grove">
+            <Leaf size={20} />
+          </i>
+          <div>
+            <b>{g.w.name}</b>
+            <small>{g.unsaved ? "尚未保存" : g.storing ? "保存中" : "已保存在本机浏览器"}</small>
+          </div>
+          <button
+            className="ghost"
+            aria-label="修改世界名称"
+            aria-expanded={editing}
+            onClick={() => {
+              setTitle(g.w.name);
+              edit(!editing);
+            }}
+          >
+            <Pencil size={16} />
+          </button>
+        </div>
+        {editing && (
+          <div className="inline">
+            <input
+              className="field"
+              autoFocus
+              aria-label="当前世界名称"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={30}
+            />
             <button
-              className="link"
+              className="action"
+              disabled={!title.trim() || title === g.w.name}
               onClick={() => {
-                location.hash = "";
+                g.rename(title);
+                edit(false);
+                g.toast("已修改世界名称。");
               }}
             >
-              返回首页
+              改名
             </button>
-            <AISettings g={g} home />
           </div>
+        )}
+      </div>
+      <Backup g={g} />
+      {others.length > 0 && (
+        <>
+          {section("切换世界与分支")}
+          <p>切换世界会取消未完成的创作。</p>
+          {others.map((m) => (
+            <button
+              className="row"
+              key={m.id}
+              data-tip="切换世界"
+              disabled={g.switching}
+              onClick={() => void g.switchWorld(m.id)}
+            >
+              <i className="emblem">{m.from ? <GitBranch size={19} /> : <CloudSun size={19} />}</i>
+              <div>
+                <b>{m.title}</b>
+                <small>
+                  {stamp(m.time)} · {m.count} 个实体
+                </small>
+                {m.from && <small>来自 {m.from}</small>}
+              </div>
+              <Chevron />
+            </button>
+          ))}
+        </>
+      )}
+      {lite && (
+        <>
           <button className="map-link wide" onClick={() => g.panel("map")}>
             <MapPinned size={20} /> 世界地图 <small>即将开放</small> <Chevron />
           </button>
-          <p>世界只保存在当前浏览器。换设备、换网址或清除网站数据前，请逐个导出想保留的世界。</p>
+          <button
+            className="link world-home"
+            onClick={() => {
+              location.hash = "";
+            }}
+          >
+            <House size={16} />
+            返回首页
+          </button>
         </>
-      ) : (
-        <VoicePrivacy g={g} />
       )}
-      <StorageSettings g={g} />
-      {section("新世界")}
+    </>
+  );
+}
+
+function NewWorld({ g }: { g: Game }) {
+  const [newTitle, name] = useState("");
+  return (
+    <>
+      {section("从头开始")}
       <input
         className="field"
-        placeholder="给它起个名字（可选）"
+        aria-label="新世界名称"
+        placeholder="给新世界起个名字（可选）"
         value={newTitle}
         onChange={(e) => name(e.target.value)}
         maxLength={30}
@@ -235,32 +308,63 @@ export function Worlds({ g }: { g: Game }) {
         </div>
         <Plus />
       </button>
-      {section("世界与分支")}
-      {g.metas.map((m) => (
-        <button
-          className="row"
-          key={m.id}
-          disabled={g.book.id === m.id}
-          onClick={() => void g.switchWorld(m.id)}
-        >
-          <i className="emblem">{m.from ? <GitBranch size={19} /> : <CloudSun size={19} />}</i>
-          <div>
-            <b>{m.title}</b>
-            <small>
-              {stamp(m.time)} · {m.count} 个实体
-            </small>
-            {m.from && <small>来自 {m.from}</small>}
-          </div>
-          {m.id === g.book.id ? <Check size={18} /> : <Chevron />}
-        </button>
-      ))}
-      <p>
-        切换世界会取消未完成的创作。导出包含本世界、最近的对话、回放画面数据和本机自创物种，不含其他世界的时间线。请只导入自己的备份。
-      </p>
-      <button className="link" onClick={() => g.panel("help")}>
-        <HelpCircle size={15} />
-        游玩指南
+      {section("从已有世界继续")}
+      <button className="start-world" onClick={() => g.panel("timeline")}>
+        <i className="emblem">
+          <GitBranch />
+        </i>
+        <div>
+          <b>时光分支</b>
+          <small>选择一个时刻，保留原世界</small>
+        </div>
+        <Chevron />
       </button>
+    </>
+  );
+}
+
+export function Worlds({ g }: { g: Game }) {
+  const [page, setPage] = useState("世界");
+  return (
+    <>
+      <div className="options world-tabs" role="group" aria-label="世界管理">
+        {["世界", "新建", "设置"].map((label) => (
+          <button
+            key={label}
+            aria-pressed={page === label}
+            onClick={(e) => {
+              setPage(label);
+              e.currentTarget.closest(".shelf-body")?.scrollTo(0, 0);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {page === "世界" ? (
+        <WorldList g={g} />
+      ) : page === "新建" ? (
+        <NewWorld g={g} />
+      ) : (
+        <>
+          {section("对话与创作")}
+          <div className="split world-translation">
+            <b>显示中文翻译</b>
+            <button
+              className="switch"
+              role="switch"
+              aria-label="显示中文翻译"
+              aria-checked={g.cn}
+              onClick={g.toggleChinese}
+            >
+              <i />
+            </button>
+          </div>
+          {lite ? <AISettings g={g} panel /> : <VoicePrivacy g={g} />}
+          {section("本机数据")}
+          <StorageSettings g={g} />
+        </>
+      )}
     </>
   );
 }

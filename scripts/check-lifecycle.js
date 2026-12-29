@@ -55,6 +55,7 @@ async (page) => {
     await cmd.press("Enter");
   }
   await button("我的世界").click();
+  await button("设置").click();
   await button("存储管理").click();
   const action = page.locator(".storage-clean button");
   await action.waitFor();

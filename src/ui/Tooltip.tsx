@@ -1,0 +1,116 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+const selector = "[data-tip],button[aria-label],a[aria-label]";
+function trigger(event: Event) {
+  return event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
+}
+
+// One tooltip for the game, including controls inside native modal dialogs.
+export function Tooltip() {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let timer = 0;
+    let held: HTMLElement | null = null;
+    function hide() {
+      clearTimeout(timer);
+      setTarget(null);
+    }
+    function show(event: PointerEvent | FocusEvent) {
+      if (event instanceof PointerEvent && (event.pointerType === "touch" || event.buttons)) return;
+      const item = trigger(event);
+      if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
+      const keyboard = event.type === "focusin";
+      if (keyboard && !item.matches(":focus-visible")) return;
+      hide();
+      timer = window.setTimeout(
+        () => {
+          if (item.isConnected && item.matches(keyboard ? ":focus-visible" : ":hover")) setTarget(item);
+        },
+        keyboard ? 0 : 420,
+      );
+    }
+    function leave(event: PointerEvent) {
+      if (event.pointerType === "touch") return;
+      const item = trigger(event);
+      if (item && !(event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) hide();
+    }
+    // Long-press on touch screens previews a control without firing it on release.
+    function press(event: PointerEvent) {
+      hide();
+      held = null;
+      const item = trigger(event);
+      if (event.pointerType !== "touch" || !event.isPrimary || !item || item.closest(".scene")) return;
+      timer = window.setTimeout(() => {
+        if (!item.isConnected) return;
+        held = item;
+        setTarget(item);
+      }, 550);
+    }
+    function release(event: PointerEvent) {
+      if (event.pointerType !== "touch") return;
+      clearTimeout(timer);
+      if (held) timer = window.setTimeout(hide, 1700);
+    }
+    function cancelClick(event: MouseEvent) {
+      if (held && event.detail && trigger(event) === held) {
+        event.preventDefault();
+        event.stopPropagation();
+        held = null;
+      }
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && bubble.current) {
+        event.stopPropagation();
+        event.preventDefault();
+        hide();
+      }
+    }
+    const events = new AbortController();
+    const options = { signal: events.signal, capture: true };
+    document.addEventListener("pointerover", show, options);
+    document.addEventListener("pointerout", leave, options);
+    document.addEventListener("focusin", show, options);
+    document.addEventListener("keydown", escape, options);
+    document.addEventListener("pointerdown", press, options);
+    document.addEventListener("pointerup", release, options);
+    document.addEventListener("click", cancelClick, options);
+    for (const name of ["pointercancel", "focusout", "scroll", "resize", "blur"])
+      window.addEventListener(name, hide, options);
+    return () => {
+      clearTimeout(timer);
+      events.abort();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const el = bubble.current;
+    if (!target || !el) return;
+    const rect = target.getBoundingClientRect();
+    const center = rect.left + rect.width / 2;
+    const left = Math.max(8, Math.min(center - el.offsetWidth / 2, innerWidth - el.offsetWidth - 8));
+    const above = rect.top >= el.offsetHeight + 16;
+    el.style.left = left + "px";
+    el.style.top = (above ? rect.top - el.offsetHeight - 9 : rect.bottom + 9) + "px";
+    el.dataset.side = above ? "above" : "below";
+    el.style.setProperty("--tip-x", Math.max(12, Math.min(center - left, el.offsetWidth - 12)) + "px");
+    const previous = target.getAttribute("aria-describedby");
+    target.setAttribute("aria-describedby", [previous, el.id].filter(Boolean).join(" "));
+    const observer = new ResizeObserver(() => {
+      if (!target.isConnected || !target.getClientRects().length) setTarget(null);
+    });
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      if (previous) target.setAttribute("aria-describedby", previous);
+      else target.removeAttribute("aria-describedby");
+    };
+  }, [target]);
+  if (!target) return null;
+  return createPortal(
+    <div ref={bubble} className="game-tip" role="tooltip" id="game-tip">
+      {target.dataset.tip || target.getAttribute("aria-label")}
+    </div>,
+    target.closest("dialog") || document.body,
+  );
+}

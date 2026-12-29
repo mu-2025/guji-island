@@ -1,12 +1,3 @@
-html[data-layout="landscape"] .inspecting .shelf {
-  margin-left: 0;
-}
-main.inspecting {
-  background: linear-gradient(#90d9da, #61c5cd);
-}
-main.night.inspecting {
-  background: #283b60;
-}
 html[data-layout="portrait"] main {
   display: block;
 }
@@ -19,29 +10,14 @@ html[data-layout="portrait"] .inspecting .shelf {
   margin: 0;
   z-index: 5;
 }
-html[data-layout="portrait"] .inspecting .scene {
-  height: calc(100% - min(57%, 650px));
-  width: 100%;
-}
-html[data-layout="portrait"] .inspecting :is(.composer, .chat-log, .views, .rail) {
+html[data-layout="portrait"] .inspecting:not(.clean) :is(.composer, .views, .immerse, .rail) {
   display: none;
 }
-html[data-layout="portrait"] .inspecting .fold {
-  transform: rotate(90deg);
-}
-@container game (max-width:1120px) {
+@container game (max-width: 1150px) {
   .composer {
-    width: min(510px, 67%);
-  }
-  .views {
-    flex-direction: column;
-    gap: 1px;
-    padding: 4px;
-  }
-  .views .divider {
-    height: 1px;
-    width: 23px;
-    margin: 2px 0;
+    --input-width: min(510px, 100% - 338px - var(--left) - var(--right));
+    width: var(--input-width);
+    left: min(50%, 100% - 254px - var(--right) - var(--input-width) / 2);
   }
   .brand {
     height: 55px;
@@ -72,9 +48,9 @@ html[data-layout="portrait"] .inspecting .fold {
   }
 }
 @container game (max-width:840px) {
-  .actions,
-  .revise {
-    gap: 3px;
+  .composer {
+    --input-width: min(490px, 100% - 294px - var(--left) - var(--right));
+    left: min(50%, 100% - 218px - var(--right) - var(--input-width) / 2);
   }
   .brand {
     height: 48px;
@@ -109,26 +85,19 @@ html[data-layout="portrait"] .inspecting .fold {
     width: 38px;
     height: 38px;
   }
-  .revise {
-    padding: 1px 3px;
-  }
-  .revise .tool {
-    width: 30px;
+  .views .tool,
+  .actions .tool {
+    width: 33px;
     height: 34px;
   }
-  .revise svg {
-    width: 16px;
-  }
-  .actions .immerse {
-    display: none;
+  .views .divider {
+    margin-inline: 3px;
   }
   .rate {
     width: 35px;
     font-size: 14px;
   }
-  .composer {
-    width: min(74%, 490px);
-  }
+
   .compose {
     min-height: 56px;
     padding: 6px 9px 8px 6px;
@@ -175,17 +144,7 @@ html[data-layout="portrait"] .inspecting .fold {
     top: 58px;
     left: 0;
     display: flex;
-    flex-direction: column;
-    gap: 7px;
-  }
-  .revise {
-    flex-direction: column;
-    padding: 4px 3px;
-    gap: 0;
-  }
-  .revise .tool {
-    width: 32px;
-    height: 31px;
+    padding: 2px 3px 4px;
   }
   .conditions > span {
     min-width: 40px;
@@ -212,22 +171,15 @@ html[data-layout="portrait"] .inspecting .fold {
     height: 25px;
   }
   .composer {
-    bottom: calc(15px + var(--bottom));
+    --composer-bottom: 70px;
+    bottom: calc(var(--composer-bottom) + var(--bottom));
     width: calc(100% - 24px - var(--left) - var(--right));
+    left: 50%;
     gap: 9px;
   }
-  .chat-log {
-    bottom: calc(var(--bottom) + 167px);
-    width: 39px;
-    height: 39px;
-  }
-  .views {
-    bottom: calc(var(--bottom) + 167px);
-    flex-direction: row;
-  }
-  .views .divider {
-    width: 1px;
-    height: 17px;
+  .views,
+  .tool.immerse {
+    bottom: calc(var(--bottom) + 12px);
   }
   .rail {
     top: calc(var(--top) + 74px);
@@ -323,7 +275,7 @@ html[data-layout="landscape"] .inspecting .playfield {
 @media (max-height: 760px) {
   html[data-layout="landscape"] .composer {
     gap: 7px;
-    bottom: calc(11px + var(--bottom));
+    bottom: calc(var(--composer-bottom, 11px) + var(--bottom));
   }
   html[data-layout="landscape"] .compose {
     padding-block: 5px 6px;
@@ -389,8 +341,15 @@ html[data-layout="landscape"] .inspecting .playfield {
     width: 18px;
     height: 18px;
   }
+  html[data-layout="landscape"] .actions {
+    position: static;
+  }
+  html[data-layout="landscape"] .tool.immerse {
+    width: 36px;
+    height: 36px;
+    bottom: calc(var(--bottom) + 9px);
+  }
   html[data-layout="landscape"] .views {
-    flex-direction: row;
     bottom: calc(var(--bottom) + 9px);
     padding: 1px 3px 3px;
   }
@@ -402,13 +361,9 @@ html[data-layout="landscape"] .inspecting .playfield {
     width: 1px;
     height: 16px;
   }
-  html[data-layout="landscape"] .chat-log {
-    bottom: calc(var(--bottom) + 9px);
-    width: 36px;
-    height: 36px;
-  }
   html[data-layout="landscape"] .composer {
-    width: clamp(298px, 55cqw, 480px);
+    width: min(510px, calc(100% - 240px - var(--left) - var(--right)));
+    left: min(50%, calc(var(--left) + (100% - 120px - var(--left) - var(--right)) / 2));
     bottom: calc(var(--bottom) + 7px);
     gap: 6px;
   }
@@ -459,10 +414,14 @@ html[data-layout="landscape"] .inspecting .playfield {
   }
   html[data-layout="landscape"] .inspecting .rail,
   html[data-layout="landscape"] .inspecting .actions,
-  html[data-layout="landscape"] .inspecting .chat-log,
+  html[data-layout="landscape"] .inspecting:not(.clean) .immerse,
   html[data-layout="landscape"] .inspecting .views,
   html[data-layout="landscape"] .inspecting .answer {
     display: none;
+  }
+  html[data-layout="landscape"] .inspecting .composer {
+    left: 50%;
+    width: calc(100% - 16px);
   }
   html[data-layout="landscape"] .inspecting .clock {
     position: static;

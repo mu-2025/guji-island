@@ -37,7 +37,7 @@ function Answers({ g }: { g: Game }) {
     <div className="answer shell">
       <button
         onClick={() => g.select("guji", true)}
-        title="找到咕叽"
+        data-tip="找到咕叽"
         aria-label="找到咕叽"
         className="portrait"
       >
@@ -46,7 +46,7 @@ function Answers({ g }: { g: Game }) {
       <button
         className="lines"
         onClick={open}
-        title={g.reportKey ? "查看一夜变化" : w.no ? "查看原因" : "查看对话"}
+        data-tip={g.reportKey ? "查看一夜变化" : w.no ? "查看原因" : "查看对话"}
       >
         <strong lang="en">{w.en}</strong>
         {g.cn && <span>{w.cn}</span>}
@@ -60,7 +60,7 @@ function Answers({ g }: { g: Game }) {
       ) : (
         !lite &&
         review && (
-          <button className="compare" type="button" title="对照本次表达" onClick={g.review}>
+          <button className="compare" type="button" data-tip="对照本次表达" onClick={g.review}>
             <BookOpen size={14} />
             对照
           </button>
@@ -69,7 +69,7 @@ function Answers({ g }: { g: Game }) {
       <Listen g={g} label="听咕叽说" text={w.en} />
       <Btn
         icon={Languages}
-        label="显示中文"
+        label={g.cn ? "隐藏中文" : "显示中文"}
         fire={g.toggleChinese}
         pressed={g.cn}
         size={17}
@@ -86,7 +86,7 @@ function JobLine({ g, j }: { g: Game; j: Task }) {
   return (
     <div className="jobs shell">
       <LoaderCircle size={18} className="spin" />
-      <button className="dots-text" title="查看创作队列" onClick={() => g.panel("log")}>
+      <button className="dots-text" data-tip="查看创作队列" onClick={() => g.panel("log")}>
         <b>
           {j.label} · {s} 秒{g.queue.length ? " · 等待 " + g.queue.length : ""}
         </b>
@@ -302,11 +302,11 @@ export function Composer({ g }: { g: Game }) {
             className="mic"
             aria-label={rec ? "结束并发送语音" : "开始用英语说话"}
             onClick={mic}
-            title={
+            data-tip={
               rec
                 ? "再点一次发送"
                 : service?.allowAudio
-                  ? "点一次录音，再点一次发送，AI 服务可能收到原声"
+                  ? "录音，原声可能发送给 AI"
                   : service?.localSpeech
                     ? "本机短句识别"
                     : "语音创作未开启"
@@ -373,7 +373,7 @@ export function Composer({ g }: { g: Game }) {
             <button
               className={lite ? "open-helper command-list" : "open-helper"}
               aria-label={lite ? "英语指令示例" : "英语助手"}
-              title={lite ? "看看能用的英语指令" : "找说法、翻译、复习词组"}
+              data-tip={lite ? "英语指令示例" : "英语助手"}
               onClick={() => g.panel(g.tab === "english" ? undefined : "english")}
               aria-pressed={g.tab === "english"}
             >
@@ -392,8 +392,8 @@ export function Composer({ g }: { g: Game }) {
                     : reply
                       ? "回复将直接交给 AI"
                       : direct
-                        ? "已指定 AI · 点击恢复自动"
-                        : "这一次直接交给 AI"
+                        ? "恢复自动选择"
+                        : "直接使用 AI"
                 }
                 cls="force"
                 pressed={direct || !!reply}
@@ -406,7 +406,7 @@ export function Composer({ g }: { g: Game }) {
             )}
             <button
               className="send"
-              title="发送"
+              data-tip="发送"
               aria-label="发送"
               disabled={!g.draft.trim() || g.recording}
               onClick={send}

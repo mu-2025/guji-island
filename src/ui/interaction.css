@@ -94,11 +94,6 @@ html[data-layout] .rehearsal.reply-context > div {
   grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: min(180px, 40dvh);
 }
-@container game (max-width: 650px) {
-  html[data-layout="portrait"] .playfield:has(.reply-context) :is(.chat-log, .views) {
-    display: none;
-  }
-}
 .reply-context strong {
   display: block;
   overflow: auto;
@@ -242,11 +237,11 @@ html[data-layout] .rehearsal.reply-context > div {
 html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
   display: block;
 }
-.dragging .playfield :is(header, .rail, .views, .composer, .chat-log, .toast) {
+.dragging .playfield :is(header, .rail, .views, .immerse, .composer, .toast) {
   opacity: 0.18;
   pointer-events: none;
 }
-.dragging .playfield :is(header, .rail, .views, .composer, .chat-log) * {
+.dragging .playfield :is(header, .rail, .views, .immerse, .composer) * {
   pointer-events: none;
 }
 .dragging .object-tag .lift-grip {

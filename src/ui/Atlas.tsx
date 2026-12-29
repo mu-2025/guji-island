@@ -305,6 +305,7 @@ export function Detail({ g }: { g: Game }) {
       <div className="options">
         <button
           disabled={!free}
+          data-tip={free ? "点选放置" : "请先解锁"}
           onClick={() => {
             g.panel();
             g.selected = e.id;
@@ -315,11 +316,11 @@ export function Detail({ g }: { g: Game }) {
           <Move size={15} />
           点选放置
         </button>
-        <button onClick={() => g.touch(e.id)}>
+        <button data-tip="轻触" onClick={() => g.touch(e.id)}>
           <MousePointer2 size={15} />
           轻触
         </button>
-        <button onClick={() => apply("visible", !visible(e))}>
+        <button data-tip={visible(e) ? "隐藏" : "显示"} onClick={() => apply("visible", !visible(e))}>
           {visible(e) ? <EyeOff size={15} /> : <Eye size={15} />}
           {visible(e) ? "隐藏" : "显示"}
         </button>
@@ -358,7 +359,7 @@ export function Detail({ g }: { g: Game }) {
                 />
                 <button
                   className="reset-lift"
-                  title="回到地面"
+                  data-tip="回到地面"
                   aria-label="回到地面"
                   onClick={() => raise(0)}
                   disabled={height === 0}
@@ -400,7 +401,7 @@ export function Detail({ g }: { g: Game }) {
             <button
               key={h}
               style={{ background: h }}
-              title={h}
+              data-tip={h}
               aria-label={"改色 " + h}
               aria-pressed={attr(e, "color") === h || attr(e, "tint") === h}
               onClick={() =>

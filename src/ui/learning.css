@@ -256,9 +256,6 @@
 html[data-layout="portrait"] .inspecting .shelf:is(.tab-english, .tab-log) {
   height: min(69%, 720px);
 }
-html[data-layout="portrait"] .inspecting:has(.tab-english, .tab-log) .scene {
-  height: 31%;
-}
 @container game (max-width:680px) {
   .compose .open-helper {
     width: 34px;

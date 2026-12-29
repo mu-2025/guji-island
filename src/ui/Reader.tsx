@@ -23,7 +23,7 @@ export function Listen({
       type="button"
       className={"listen tool" + (children ? " long" : "")}
       aria-label={title}
-      title={title}
+      data-tip={label === "听咕叽说" && !active ? "朗读英文" : title}
       aria-pressed={active}
       disabled={g.recording}
       onClick={() => void readAloud(text, slow, g.toast)}

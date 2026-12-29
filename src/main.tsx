@@ -5,12 +5,12 @@ import "./ui/theme.css";
 import { lite } from "./edition";
 import { Commands, LocalHistory, LiteHelp } from "./ui/Lite";
 import { WorldMap } from "./ui/WorldMap";
-import { ArrowLeft, ChevronRight, Pause, Scan, Sunrise } from "lucide-react";
+import { ArrowLeft, Pause, Sunrise, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Game, type Tab, type Task } from "./engine/game";
 import { lock } from "./engine/storage";
-import { clock, isNight } from "./engine/types";
+import { clock } from "./engine/types";
 import { installLayoutMode } from "./layout-mode";
 import { Species } from "./ui/Collection";
 import { Atlas, Detail } from "./ui/Atlas";
@@ -21,7 +21,8 @@ import "./ui/learning.css";
 import { Composer } from "./ui/Composer";
 import { Repair } from "./ui/Repair";
 import "./ui/repair.css";
-import { Btn, labels, Scene, Tools, Top } from "./ui/controls";
+import { Tooltip } from "./ui/Tooltip";
+import { Btn, labels, Scene, Tools, Top, ViewTools } from "./ui/controls";
 import "./ui/panel.css";
 import "./ui/small.css";
 import "./ui/interaction.css";
@@ -52,13 +53,13 @@ function Panel({ tab }: { tab: Exclude<Tab, "map"> }) {
     if (pane.current) pane.current.scrollTop = 0;
   }, [tab, g.event, g.selected]);
   return (
-    <aside className={"shelf shell tab-" + tab} aria-label={labels[tab]}>
+    <aside inert={g.hidden} className={"shelf shell tab-" + tab} aria-label={labels[tab]}>
       <div className="pane-head">
         {tab === "species" && (
           <Btn label="返回岛上万物" icon={ArrowLeft} fire={() => g.panel("objects")} cls="ghost" />
         )}
         <h2>{labels[tab]}</h2>
-        <Btn label="收起侧栏" icon={ChevronRight} fire={() => g.panel()} cls="fold" />
+        <Btn label="收起侧栏" icon={X} fire={() => g.panel()} cls="fold" />
       </div>
       <div className="shelf-body" ref={pane}>
         <Body key={tab === "detail" ? g.selected : tab} g={g} />
@@ -123,7 +124,11 @@ function App() {
         return;
       }
       if (e.key === "Escape") {
-        if (g.hidden) g.hidden = false;
+        if (g.hidden) {
+          g.hidden = false;
+          g.notify();
+          return;
+        }
         if (g.error) g.dismiss();
         else if (g.tab || g.moving) g.panel();
         else if (g.replyTo) g.cancelReply();
@@ -141,7 +146,10 @@ function App() {
         if (e.shiftKey) g.redo();
         else g.undo();
       }
-      if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
+      if (
+        e.code === "Space" &&
+        !(e.target instanceof Element && e.target.closest("button, summary, select, a"))
+      ) {
         e.preventDefault();
         if (g.speed) g.pause();
         else g.play();
@@ -171,15 +179,16 @@ function App() {
     <main
       className={
         (g.tab && g.tab !== "map" ? "inspecting " : "") +
-        (isNight(g.w.minute) ? "night " : "") +
         (g.moving ? "placing " : "") +
         (g.dragging ? "dragging " : "") +
         (g.hidden ? "clean" : "")
       }
     >
+      <Scene g={g} />
+      <Tooltip />
       <div className="playfield">
-        <Scene g={g} />
-        {!g.hidden ? (
+        <ViewTools g={g} />
+        {!g.hidden && (
           <>
             <Top g={g} />
             <Tools g={g} />
@@ -197,16 +206,6 @@ function App() {
               </div>
             )}
           </>
-        ) : (
-          <Btn
-            label="显示界面"
-            icon={Scan}
-            cls="shell return"
-            fire={() => {
-              g.hidden = false;
-              g.notify();
-            }}
-          />
         )}
       </div>
       {!lite && g.repair.issue && <Repair g={g} />}
@@ -216,9 +215,7 @@ function App() {
           <Film g={g} line={g.reel} />
         </Suspense>
       )}
-      {g.tab &&
-        !g.hidden &&
-        (g.tab === "map" ? lite && <WorldMap g={g} /> : <Panel key={g.tab} tab={g.tab} />)}
+      {g.tab && (g.tab === "map" ? lite && <WorldMap g={g} /> : <Panel key={g.tab} tab={g.tab} />)}
     </main>
   );
 }

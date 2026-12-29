@@ -62,7 +62,7 @@ function EventCard({
     const Icon = operationIcons[t.operation] ?? MousePointer2;
     const color = t.operation === "paint" ? t.title.match(/#[0-9a-f]{6}$/i)?.[0] : undefined;
     return (
-      <button className="operation-line" onClick={() => g.seen(t.no)} title={t.title}>
+      <button className="operation-line" onClick={() => g.seen(t.no)} data-tip={t.title}>
         <time>
           {dated ? "第" + dayNo(t.time) + "天 " : ""}
           {clock(t.time)}

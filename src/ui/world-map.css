@@ -1,26 +1,3 @@
-.chat-log {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.chat-log button {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-}
-.chat-log button:first-child:not(:only-child) {
-  color: #128572;
-}
-@container game (max-width: 850px) {
-  .chat-log {
-    flex-direction: column-reverse;
-  }
-}
-@container game (max-width: 520px) {
-  .chat-log {
-    flex-direction: row;
-  }
-}
 .shelf .map-link {
   width: 100%;
   margin-top: 14px;

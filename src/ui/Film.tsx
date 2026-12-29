@@ -169,7 +169,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
             <time>{stamp(state.duration)}</time>
             <button
               aria-label="跳到高光"
-              title="跳到高光"
+              data-tip="跳到高光"
               disabled={disabled}
               onClick={() => p?.seek(p.clock.freeze)}
             >
@@ -309,7 +309,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
             {state.file ? (
               <>
                 <button
-                  title="重新录制"
+                  data-tip="重新录制"
                   className="redo-film"
                   disabled={disabled}
                   aria-label="重新录制"
@@ -326,7 +326,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
               <button
                 className="action capture"
                 disabled={disabled || dirty}
-                title={dirty ? "请先应用片中台词" : "录制 1080p 视频"}
+                data-tip={dirty ? "请先应用片中台词" : "录制 1080p 视频"}
                 onClick={() => p?.record()}
               >
                 <CircleDot size={17} />

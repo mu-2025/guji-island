@@ -139,6 +139,7 @@ main {
   display: flex;
 }
 .playfield {
+  pointer-events: none;
   isolation: isolate;
   position: relative;
   width: 100%;
@@ -147,6 +148,9 @@ main {
   min-width: 0;
   container-type: inline-size;
   container-name: game;
+}
+.playfield :is(.rail, .views, .immerse, button.toast, dialog) {
+  pointer-events: auto;
 }
 .scene,
 .scene canvas {
@@ -287,11 +291,6 @@ header > * {
   display: grid;
   gap: 2px;
 }
-.brand-title > span span {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
 .brand-title b {
   font-size: 19px;
   letter-spacing: 0.2px;
@@ -301,13 +300,10 @@ header > * {
   color: var(--dim);
   font-size: 13px;
   font-weight: 590;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  text-overflow: ellipsis;
   max-width: 122px;
   overflow: hidden;
   white-space: nowrap;
-  gap: 11px;
   line-height: 18px;
 }
 .clock {
@@ -406,20 +402,16 @@ header > * {
   color: #146b55;
 }
 .actions,
-.revise,
 .views {
   display: flex;
   align-items: center;
-  gap: 10px;
+  padding: 3px 5px 5px;
+  border-radius: 28px;
 }
-.revise,
-.views {
-  gap: 0;
-  padding: 2px 4px 4px;
-}
-.revise .tool {
-  width: 35px;
-  height: 36px;
+.actions .tool,
+.views .tool {
+  width: 38px;
+  height: 38px;
 }
 .rail {
   position: absolute;
@@ -476,28 +468,51 @@ header > * {
   border-radius: 50%;
   background: #fa8055;
 }
-.views,
-.chat-log,
-.return {
+.tool.immerse,
+.views {
   position: absolute;
   bottom: calc(var(--bottom) + var(--gap));
+}
+.tool.immerse {
+  left: calc(var(--left) + var(--gap));
 }
 .views {
   right: calc(var(--right) + var(--gap));
 }
-.views .tool {
-  width: 35px;
-  height: 35px;
-}
 .views .divider {
   height: 18px;
 }
-.chat-log,
-.return {
-  left: calc(var(--left) + var(--gap));
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
+.clean .shelf {
+  visibility: hidden;
+}
+.game-tip {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: #144f49;
+  color: var(--cream);
+  box-shadow: 0 4px 12px #143e3930;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.game-tip::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: inherit;
+  left: var(--tip-x);
+  top: 100%;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.game-tip[data-side="below"]::after {
+  top: 0;
 }
 .composer {
   position: absolute;

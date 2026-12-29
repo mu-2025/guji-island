@@ -1,11 +1,9 @@
 import { lite } from "../edition";
 import {
   type LucideIcon,
-  Earth,
   MoveVertical,
   LockKeyhole,
   BookOpen,
-  ChevronDown,
   ChevronRight,
   CloudFog,
   CloudLightning,
@@ -22,7 +20,8 @@ import {
   Play,
   Plus,
   Redo2,
-  Scan,
+  Maximize,
+  Minimize,
   Sparkles,
   Sprout,
   Sun,
@@ -32,7 +31,7 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Stage } from "../art/stage";
 import { type Game, type Tab } from "../engine/game";
 import { lift, MAX_LIFT } from "../engine/position";
-import { clock, dayNo, isNight, one, skies, sky, movable, cap } from "../engine/types";
+import { clock, dayNo, isNight, one, sky, movable, cap } from "../engine/types";
 export const labels: Record<Tab, string> = {
   map: "世界地图",
   objects: "岛上万物",
@@ -56,6 +55,7 @@ export function Btn({
   off = false,
   children,
   pressed,
+  tip,
   size = 20,
 }: {
   icon: LucideIcon;
@@ -65,13 +65,14 @@ export function Btn({
   off?: boolean;
   children?: ReactNode;
   pressed?: boolean;
+  tip?: string;
   size?: number;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={tip || label}
       className={"tool " + cls}
       disabled={off}
       onClick={fire}
@@ -115,8 +116,14 @@ export function Scene({ g }: { g: Game }) {
         onDrop: g.place,
         hint: g.toast,
         onError: (msg, id, frame) => (id ? g.repair.artFailure(id, msg, frame) : g.warn(msg)),
-        onTap: g.tap,
-        onInspect: (id) => g.select(id),
+        onTap: (id, point) => {
+          // Keep the current panel and exit control in place while the HUD is hidden.
+          if (!g.hidden || g.moving) g.tap(id, point);
+          else if (id) g.touch(id);
+        },
+        onInspect: (id) => {
+          if (!g.hidden) g.select(id);
+        },
         project(p) {
           const el = pin.current;
           if (!el) return;
@@ -159,7 +166,7 @@ export function Scene({ g }: { g: Game }) {
               <button
                 className="tag-name"
                 aria-label={"查看 " + e.name}
-                title={movable(e) ? "点按查看，拖动平移" : "查看 " + e.name}
+                data-tip={movable(e) ? "拖动平移" : "查看 " + e.name}
                 onPointerDown={(ev) => {
                   if (!ev.isPrimary || ev.button !== 0) return;
                   ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -177,7 +184,7 @@ export function Scene({ g }: { g: Game }) {
                   type="button"
                   className="lift-grip"
                   aria-label={"拖动调节高度 " + e.name}
-                  title="上下拖动调节高度，也可以按住 Shift 拖动物体"
+                  data-tip="拖动调节高度"
                   onPointerDown={(ev) => {
                     if (!ev.isPrimary || ev.button !== 0) return;
                     ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -205,7 +212,7 @@ export function Scene({ g }: { g: Game }) {
             <button
               className="moment"
               aria-label={"查看 " + hot.name + " 的足迹"}
-              title="看看发生了什么"
+              data-tip="查看足迹"
               onClick={() => g.seen(hot.no)}
             >
               {hot.source === "law" ? <Sparkles size={14} /> : <Footprints size={14} />}
@@ -227,25 +234,21 @@ export function Top({ g }: { g: Game }) {
       <button
         className="brand shell"
         onClick={() => g.panel(g.tab === "worlds" ? undefined : "worlds")}
+        aria-expanded={g.tab === "worlds"}
         aria-label="我的世界"
-        title="咕叽岛·造物计划 · 切换世界"
       >
         <span className="crest">
           <img src="/icon.png" alt="" />
         </span>
         <span className="brand-title">
           <b>咕叽岛</b>
-          <span>
-            <span>{w.name}</span>
-            <ChevronDown size={13} />
-          </span>
+          <span>{w.name}</span>
         </span>
       </button>
       <div className="clock shell">
         <button
           type="button"
           aria-label="时间与天气"
-          title={skies[sky(w).weather] + " · " + sky(w).temperature + "°C"}
           onClick={() => g.panel(g.tab === "sky" ? undefined : "sky")}
           className="conditions"
         >
@@ -276,25 +279,18 @@ export function Top({ g }: { g: Game }) {
           </button>
         ))}
       </div>
-      <div className="actions">
-        <div className="shell revise">
-          <Btn icon={Undo2} label="撤销" fire={g.undo} off={!g.history.length} />
-          <Btn icon={Redo2} label="重做" fire={g.redo} off={!g.future.length} />
-        </div>
+      <div className="actions shell">
         <Btn
-          icon={Scan}
-          label="沉浸模式"
-          fire={() => {
-            g.hidden = true;
-            g.panel();
-          }}
-          cls="shell immerse"
+          icon={MessageCircle}
+          label="对话记录"
+          pressed={g.tab === "log"}
+          fire={() => g.panel(g.tab === "log" ? undefined : "log")}
         />
         <Btn
           icon={HelpCircle}
           label="游玩指南"
           fire={() => g.panel(g.tab === "help" ? undefined : "help")}
-          cls="shell tips"
+          pressed={g.tab === "help"}
           size={22}
         />
       </div>
@@ -309,55 +305,55 @@ export function Tools({ g }: { g: Game }) {
     ["timeline", "时光", History],
   ];
   return (
-    <>
-      <nav className="rail shell" aria-label="世界工具">
-        {tools.map(([key, label, Icon]) => {
-          const on =
-            g.tab === key ||
-            (key === "objects" && (g.tab === "detail" || g.tab === "species")) ||
-            (key === "events" && g.tab === "trace");
-          return (
-            <Btn
-              key={key}
-              icon={Icon}
-              label={label}
-              size={23}
-              pressed={on}
-              cls={key}
-              fire={() => g.panel(on ? undefined : key)}
-            >
-              {label}
-              {key === "laws" && g.w.laws.length > 0 && <i className="dot" />}
-            </Btn>
-          );
-        })}
-      </nav>
-      <div className="views shell">
-        <Btn icon={Plus} label="放大" fire={() => g.stage?.zoom(1.3)} />
-        <Btn icon={Minus} label="缩小" fire={() => g.stage?.zoom(0.77)} />
-        <span className="divider" />
-        <Btn icon={Focus} label="回到全景" fire={() => g.stage?.home()} />
-      </div>
-      <div className="chat-log">
-        {lite && (
-          <button
-            className="shell"
-            aria-label="世界地图"
-            title="世界地图 · 即将开放"
-            onClick={() => g.panel("map")}
+    <nav className="rail shell" aria-label="世界工具">
+      {tools.map(([key, label, Icon]) => {
+        const on =
+          g.tab === key ||
+          (key === "objects" && (g.tab === "detail" || g.tab === "species")) ||
+          (key === "events" && g.tab === "trace");
+        return (
+          <Btn
+            key={key}
+            icon={Icon}
+            label={label}
+            tip={labels[key]}
+            size={23}
+            pressed={on}
+            cls={key}
+            fire={() => g.panel(on ? undefined : key)}
           >
-            <Earth size={21} />
-          </button>
-        )}
-        <button
-          className="shell"
-          aria-label="对话记录"
-          title="对话记录"
-          onClick={() => g.panel(g.tab === "log" ? undefined : "log")}
-        >
-          <MessageCircle size={21} />
-        </button>
-      </div>
+            {label}
+            {key === "laws" && g.w.laws.length > 0 && <i className="dot" />}
+          </Btn>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function ViewTools({ g }: { g: Game }) {
+  return (
+    <>
+      <Btn
+        icon={g.hidden ? Minimize : Maximize}
+        label={g.hidden ? "退出沉浸模式" : "沉浸模式"}
+        cls="shell immerse"
+        off={g.recording}
+        fire={() => {
+          g.hidden = !g.hidden;
+          g.notify();
+        }}
+      />
+      {!g.hidden && (
+        <div className="views shell" role="group" aria-label="编辑与视角">
+          <Btn icon={Undo2} label="撤销" fire={g.undo} off={!g.history.length} />
+          <Btn icon={Redo2} label="重做" fire={g.redo} off={!g.future.length} />
+          <span className="divider" />
+          <Btn icon={Minus} label="缩小" fire={() => g.stage?.zoom(0.77)} />
+          <Btn icon={Plus} label="放大" fire={() => g.stage?.zoom(1.3)} />
+          <Btn icon={Focus} label="回到全景" fire={() => g.stage?.home()} />
+        </div>
+      )}
     </>
   );
 }

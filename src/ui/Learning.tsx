@@ -44,7 +44,7 @@ function Rehearse({ g, line, short = false }: { g: Game; line: string; short?: b
       <Listen g={g} text={line} slow label="听慢速">
         {short ? undefined : "慢速"}
       </Listen>
-      <button className="rehearse" onClick={() => g.practice(line)} title="把句子留在话筒旁，自己开口说">
+      <button className="rehearse" onClick={() => g.practice(line)} data-tip="跟读练习">
         <Mic size={15} />
         跟着说
       </button>
@@ -65,7 +65,7 @@ function Save({ g, part, line }: { g: Game; part: Chunk; line: string }) {
   return (
     <button
       className="savemark"
-      title={on ? "取消收藏" : "收藏词组"}
+      data-tip={on ? "取消收藏" : "收藏词组"}
       aria-label={(on ? "取消收藏 " : "收藏 ") + part.text}
       aria-pressed={on}
       onClick={() => g.toggleSaved({ ...part, line })}

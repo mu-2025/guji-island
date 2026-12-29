@@ -80,7 +80,7 @@ export function Species({ g }: { g: Game }) {
                     type="button"
                     key={s.slug}
                     className="design-card"
-                    title={"添加" + s.title}
+                    data-tip={"添加" + s.title}
                     disabled={room < 1}
                     aria-label={"添加" + s.title}
                     onClick={() => g.add(s.kind)}
@@ -139,7 +139,7 @@ export function Species({ g }: { g: Game }) {
               disabled={tab === "我的" ? room < 1 : slots.total === slots.maxTotal}
               key={s.kind}
               onClick={() => g.add(s.kind)}
-              title={s.desc || s.title}
+              data-tip={s.desc || s.title}
             >
               <Emblem kind={s.kind} />
               <div>
