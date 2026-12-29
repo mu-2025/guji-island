@@ -397,8 +397,27 @@
 .ai-config.connected svg {
   fill: #ffcc69;
 }
-.compose .mic[aria-pressed="true"] {
-  background: #da492c;
+.compose .dictation-stop {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: #cc4931;
+  color: white;
+  font-size: 14px;
+  font-weight: 680;
+}
+.compose .dictation-stop:hover:not(:disabled) {
+  background: #b63d29;
+  color: white;
+}
+.dictation-stop:disabled {
+  opacity: 0.6;
+}
+.dictation-status {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dim);
 }
 html[data-layout="portrait"] .home-hero {
   display: flex;

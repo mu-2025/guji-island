@@ -1,6 +1,7 @@
 import { Mic, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
+import { useConnection } from "../bridge/browserAI";
 import { silence } from "../bridge/reader";
 import { Sheet } from "./Sheet";
 
@@ -35,6 +36,8 @@ let consent = false;
 
 export function Dictation({ g }: { g: Game }) {
   const [ask, show] = useState(false);
+  const [phase, setPhase] = useState<"listening" | "ready" | "waiting">("listening");
+  const connection = useConnection();
   const session = useRef<{ stop: () => void; cancel: () => void } | undefined>(undefined);
   useEffect(() => {
     const cancel = () => session.current?.cancel();
@@ -73,6 +76,9 @@ export function Dictation({ g }: { g: Game }) {
     recognition.continuous = false;
     recognition.interimResults = false;
     const book = g.book.id;
+    const reply = g.replyTo;
+    let words = "";
+    let requested = false;
     let ended = false;
     const finish = (message?: string) => {
       if (ended) return;
@@ -83,41 +89,62 @@ export function Dictation({ g }: { g: Game }) {
       if (message) g.toast(message);
       g.notify();
     };
-    const cancel = () => {
+    const release = () => {
       finish();
       try {
         recognition.abort();
       } catch {}
     };
+    // The browser may finish a phrase before the player taps stop, or deliver
+    // the final result after stop(). Only an explicit stop can submit it.
+    const submit = () => {
+      if (ended || !requested || !words) return;
+      release();
+      if (document.hidden || g.atHome || g.book.id !== book || g.replyTo !== reply) return;
+      g.enqueue(words, undefined, false, undefined, reply, {
+        connectionId: connection?.id,
+        dictated: true,
+      });
+    };
     const stop = () => {
+      if (ended || requested) return;
+      requested = true;
+      if (words) return submit();
+      setPhase("waiting");
       clearTimeout(timer);
       timer = window.setTimeout(() => {
-        cancel();
+        release();
         g.toast("识别超时，请再试一次。");
       }, 4500);
       try {
         recognition.stop();
       } catch {
-        cancel();
+        release();
+        g.toast("无法结束听写，请重试。");
       }
     };
-    let timer = window.setTimeout(stop, 30000);
-    session.current = { stop, cancel };
+    let timer = window.setTimeout(() => {
+      release();
+      g.toast("听写超时，未发送。");
+    }, 30000);
+    session.current = { stop, cancel: release };
     recognition.onresult = ({ results }) => {
       if (ended || document.hidden || g.book.id !== book) return;
-      const words = Array.from(results)
+      const text = Array.from(results)
         .filter((r) => r.isFinal)
         .map((r) => r[0].transcript.trim())
+        .filter(Boolean)
         .join(" ");
-      if (!words) return;
-      g.draftText([g.draft.trim(), words].filter(Boolean).join(" "));
-      finish("已填入英文，确认后再发送。");
-      try {
-        recognition.abort();
-      } catch {}
+      if (!text) return;
+      words = text;
+      if (requested) submit();
+      else setPhase("ready");
     };
     recognition.onerror = ({ error }) => finish(errors[error] || "识别中断，请重试或打字。");
-    recognition.onend = () => finish("没有识别到英文，请重新说一次。");
+    recognition.onend = () => {
+      if (!words) finish("没有识别到英文，请重新说一次。");
+    };
+    setPhase("listening");
     g.recording = true;
     g.notify();
     try {
@@ -128,18 +155,26 @@ export function Dictation({ g }: { g: Game }) {
   }
   return (
     <>
-      <button
-        className="mic"
-        aria-label={g.recording ? "结束听写" : "用英语听写"}
-        data-tip={g.recording ? "结束听写" : "英语听写，确认后发送"}
-        aria-pressed={g.recording}
-        onClick={() => (session.current ? session.current.stop() : start())}
-      >
-        {g.recording ? <Square size={18} fill="currentColor" /> : <Mic size={24} />}
-      </button>
-      {g.recording && (
-        <button className="tool" aria-label="取消听写" onClick={() => session.current?.cancel()}>
-          <X size={18} />
+      {g.recording ? (
+        <>
+          <button
+            className="dictation-stop"
+            disabled={phase === "waiting"}
+            onClick={() => session.current?.stop()}
+          >
+            <Square size={15} fill="currentColor" />
+            结束并发送
+          </button>
+          <span className="dictation-status" role="status">
+            {phase === "waiting" ? "正在识别…" : phase === "ready" ? "已听到" : "正在听英语…"}
+          </span>
+          <button className="tool" aria-label="取消听写" onClick={() => session.current?.cancel()}>
+            <X size={18} />
+          </button>
+        </>
+      ) : (
+        <button className="mic" aria-label="用英语听写" data-tip="英语听写" onClick={start}>
+          <Mic size={24} />
         </button>
       )}
       {ask && (
@@ -148,7 +183,10 @@ export function Dictation({ g }: { g: Game }) {
             浏览器可能把麦克风音频发给它的语音服务商处理。咕叽岛不保存录音，也不把录音发给
             AI。请不要说出隐私信息。
           </p>
-          <p>一次说一句英语。识别结果会填入输入框，检查后再发送。按方块结束，按 × 取消。</p>
+          <p>
+            一次说一句英语。点「结束并发送」直接提交识别文字，点 × 取消。已启用 AI
+            时，非内置指令和回复会发给所选 AI 服务。
+          </p>
           <button
             className="sheet-action"
             onClick={() => {

@@ -130,7 +130,7 @@ export function permitted(id?: number) {
   return !!connection && connection.id === id;
 }
 
-// Only explicit typed submissions carry a connection id. Never redirect a queued
+// Only explicitly submitted text (typed or dictated) carries a connection id. Never redirect a queued
 // command (or its Authorization header) to a newly configured provider.
 export async function complete(id: number, text: string, scene: object, signal: AbortSignal) {
   const { default: system } = await import("../../service/director.txt?raw");

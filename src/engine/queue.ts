@@ -19,6 +19,7 @@ export type Task = {
   text: string;
   connectionId?: number;
   audio?: string;
+  voice: boolean;
   keepClip?: boolean;
   selected?: string;
   direct?: boolean;
@@ -33,8 +34,8 @@ export type Task = {
 };
 export class CreationQueue {
   constructor(private game: Game) {}
-  private shortcuts(text: string, selected?: string, spoken?: string, keepClip = true): boolean {
-    const result = quick(this.game.w, this.game.library, text, selected);
+  private shortcuts(text: string, job: Task): boolean {
+    const result = quick(this.game.w, this.game.library, text, job.selected);
     if (!result) return false;
     if (typeof result === "string") {
       switch (result) {
@@ -67,8 +68,8 @@ export class CreationQueue {
       return false;
     result.coach = shortForm(result, this.game.w, this.game.library, text);
     result.via = "本机即时";
-    result.origin = spoken ? "voice" : "typed";
-    this.game.commit(result, text, this.game.library, true, keepClip ? spoken : undefined);
+    result.origin = job.voice ? "voice" : "typed";
+    this.game.commit(result, text, this.game.library, true, job.keepClip ? job.audio : undefined);
     return true;
   }
   enqueue = (
@@ -77,7 +78,7 @@ export class CreationQueue {
     direct = false,
     work?: Work,
     replyTo?: ReplyTo,
-    connectionId?: number,
+    source?: { connectionId?: number; dictated?: boolean },
   ) => {
     // Replies must reach the model, even if the answer matches a local shortcut.
     if (replyTo) direct = true;
@@ -103,10 +104,11 @@ export class CreationQueue {
     }
     this.game.error = "";
     this.game.failed = undefined;
-    if (!work) this.game.retain("");
+    if (!work && !audio && !source?.dictated) this.game.retain("");
     const job: Task = {
       text,
-      connectionId,
+      connectionId: source?.connectionId,
+      voice: !!audio || !!source?.dictated,
       audio,
       keepClip: this.game.keepVoice,
       direct,
@@ -119,22 +121,22 @@ export class CreationQueue {
       abort: new AbortController(),
     };
     try {
-      if (!direct && !work && !audio && this.shortcuts(text, this.game.selected)) {
-        if (!this.game.replyTo) this.game.draftText("");
+      if (!direct && !work && !audio && this.shortcuts(text, job)) {
+        if (!this.game.replyTo && !job.voice) this.game.draftText("");
         return;
       }
       this.game.queue.push(job);
+      // A spoken command owns no part of the keyboard draft.
       if (!this.game.replyTo || replyTo === this.game.replyTo) {
         this.game.replyTo = undefined;
-        this.game.draftText("");
+        if (!job.voice) this.game.draftText("");
       }
       if (audio && !direct && this.game.active) {
         // Let short spoken cues overtake slow creative work without submitting new generations.
         void hear(audio, job.abort.signal).then((heard) => {
           if (!heard || job.abort.signal.aborted || !this.game.queue.includes(job)) return;
           try {
-            if (this.shortcuts(heard, job.selected, audio, job.keepClip))
-              this.game.queue = this.game.queue.filter((q) => q !== job);
+            if (this.shortcuts(heard, job)) this.game.queue = this.game.queue.filter((q) => q !== job);
             else job.heard = heard;
             this.game.notify();
           } catch (err) {
@@ -221,7 +223,7 @@ export class CreationQueue {
         status("正在听你说");
         j.heard = j.heard || (await hear(j.audio, signal));
         signal.throwIfAborted();
-        if (j.heard && this.shortcuts(j.heard, j.selected, j.audio, j.keepClip)) return;
+        if (j.heard && this.shortcuts(j.heard, j)) return;
       }
       status("咕叽在想");
       let work =
@@ -233,11 +235,11 @@ export class CreationQueue {
       const modeling = !work || typeof work === "string";
       if (!work || typeof work === "string") {
         if (lite && !permitted(j.connectionId)) {
-          if (!this.game.draft) this.game.draftText(j.text);
+          if (!j.voice && !this.game.draft) this.game.draftText(j.text);
           this.game.toast("试试「指令」里的例句，或点星光配置 AI 自由创作。");
           return;
         }
-        this.game.retain(j.text || j.heard || "", j.replyTo);
+        if (!j.voice) this.game.retain(j.text, j.replyTo);
         source = snapshot;
         const marks: [number, number][] = [];
         raw = lite
@@ -262,10 +264,7 @@ export class CreationQueue {
                 const stamp = Math.round(performance.now() - j.start);
                 if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
                 if (marks.length > 144) marks.splice(1, 1);
-                if (h && h !== j.heard) {
-                  j.heard = h;
-                  this.game.retain(h, j.replyTo);
-                }
+                if (h) j.heard = h;
                 status(p ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
               },
               this.game.recipes,
@@ -287,7 +286,7 @@ export class CreationQueue {
         return;
       }
       if (j.audio && !work.heard && !j.heard) throw Error("没有听清原话，世界保持不变。请再说一次。");
-      work.origin = j.work ? "control" : j.audio ? "voice" : "typed";
+      work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
       if (!modeling) {
         await installDesigns(work, this.game.library, snapshot);
         signal.throwIfAborted();
@@ -395,15 +394,15 @@ export class CreationQueue {
         if (e instanceof PositionLocked) {
           this.game.replyTo = j.replyTo;
           this.game.failed = undefined;
-          this.game.draftText(j.text || j.heard || "");
+          if (!j.voice) this.game.draftText(j.text);
           this.game.warn(e.message);
           return;
         }
         this.game.failed = j;
-        this.game.retain(j.text || j.heard || "", j.replyTo);
+        if (!j.voice) this.game.retain(j.text, j.replyTo);
         const reason = (e instanceof Error ? e.message : String(e)).slice(0, 225);
         const words = (j.audio ? j.heard : j.text)?.trim();
-        if (lite && !j.work && !this.game.draft) {
+        if (lite && !j.work && !j.voice && !this.game.draft) {
           this.game.draftText(j.text);
           this.game.replyTo = j.replyTo;
         }
