@@ -343,7 +343,8 @@ export function Composer({ g }: { g: Game }) {
         {rec ? (
           !lite && (
             <>
-              <div className="meter" ref={level}>
+              <Btn icon={X} label="放弃录音" cls="voice-cancel" size={18} fire={() => stop(false)} />
+              <div className="meter" ref={level} aria-hidden="true">
                 {Array.from({ length: 19 }, (_, i) => (
                   <i key={i} style={{ "--k": Math.sin(17 * i) * 0.47 + 0.51 } as any} />
                 ))}
@@ -352,7 +353,6 @@ export function Composer({ g }: { g: Game }) {
                 <span>{service?.allowAudio ? "可发给 AI" : "本机识别"}</span>
                 {seconds === 120 ? "已达上限" : seconds + "s / 120s"}
               </b>
-              <Btn icon={X} label="放弃录音" fire={() => stop(false)} />
             </>
           )
         ) : (

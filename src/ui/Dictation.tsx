@@ -37,6 +37,7 @@ let consent = false;
 export function Dictation({ g }: { g: Game }) {
   const [ask, show] = useState(false);
   const [phase, setPhase] = useState<"listening" | "ready" | "waiting">("listening");
+  const [transcript, setTranscript] = useState("");
   const connection = useConnection();
   const session = useRef<{ stop: () => void; cancel: () => void } | undefined>(undefined);
   useEffect(() => {
@@ -74,7 +75,7 @@ export function Dictation({ g }: { g: Game }) {
     }
     recognition.lang = "en-US";
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     const book = g.book.id;
     const reply = g.replyTo;
     let words = "";
@@ -85,6 +86,7 @@ export function Dictation({ g }: { g: Game }) {
       ended = true;
       clearTimeout(timer);
       session.current = undefined;
+      setTranscript("");
       g.recording = false;
       if (message) g.toast(message);
       g.notify();
@@ -130,13 +132,15 @@ export function Dictation({ g }: { g: Game }) {
     session.current = { stop, cancel: release };
     recognition.onresult = ({ results }) => {
       if (ended || document.hidden || g.book.id !== book) return;
-      const text = Array.from(results)
-        .filter((r) => r.isFinal)
+      // Each event replaces the provisional tail. Never submit a partial guess.
+      const current = Array.from(results);
+      const text = current
         .map((r) => r[0].transcript.trim())
         .filter(Boolean)
         .join(" ");
-      if (!text) return;
-      words = text;
+      setTranscript(text);
+      words = current.every((r) => r.isFinal) ? text : "";
+      if (!words) return;
       if (requested) submit();
       else setPhase("ready");
     };
@@ -158,19 +162,30 @@ export function Dictation({ g }: { g: Game }) {
       {g.recording ? (
         <>
           <button
-            className="dictation-stop"
+            className="mic"
+            aria-label="结束并发送"
             disabled={phase === "waiting"}
             onClick={() => session.current?.stop()}
           >
-            <Square size={15} fill="currentColor" />
-            结束并发送
+            <Square size={16} fill="currentColor" />
           </button>
-          <span className="dictation-status" role="status">
-            {phase === "waiting" ? "正在识别…" : phase === "ready" ? "已听到" : "正在听英语…"}
-          </span>
-          <button className="tool" aria-label="取消听写" onClick={() => session.current?.cancel()}>
+          <button
+            className="tool voice-cancel"
+            aria-label="取消听写"
+            onClick={() => session.current?.cancel()}
+          >
             <X size={18} />
           </button>
+          <div className="voice-preview" data-phase={phase}>
+            <span className="voice-wave" aria-hidden="true">
+              {[9, 17, 24, 13, 28, 20, 10].map((height, i) => (
+                <i key={i} style={{ height, animationDelay: -i * 137 + "ms" }} />
+              ))}
+            </span>
+            <span className="voice-transcript" role="status" lang={transcript ? "en" : "zh"}>
+              <span>{transcript || (phase === "waiting" ? "识别中…" : "录音中…")}</span>
+            </span>
+          </div>
         </>
       ) : (
         <button className="mic" aria-label="用英语听写" data-tip="英语听写" onClick={start}>
@@ -184,8 +199,8 @@ export function Dictation({ g }: { g: Game }) {
             AI。请不要说出隐私信息。
           </p>
           <p>
-            一次说一句英语。点「结束并发送」直接提交识别文字，点 × 取消。已启用 AI
-            时，非内置指令和回复会发给所选 AI 服务。
+            一次说一句英语。点方块结束并发送，点 × 取消。已启用 AI 时，非内置指令和回复会发给所选 AI
+            服务。
           </p>
           <button
             className="sheet-action"

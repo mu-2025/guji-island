@@ -27,7 +27,7 @@ npx wrangler@4 dev --local --ip 127.0.0.1 --port 8787
 
 ## 浏览器语音和 AI
 
-点麦克风，阅读提示后同意听写并授权麦克风。一次说一句英语，点「结束并发送」直接提交识别文字，点 × 或按 Esc 取消。听写不会覆盖打字草稿。识别文字和打字使用同一套指令与 AI 设置。游戏不保存或转发录音，浏览器可能把音频发给它的识别服务。识别支持情况与设备、语言和网络有关，无法听写时可以打字或点「指令」。参见 [MDN 的语音识别说明](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。
+点麦克风，阅读提示后同意听写并授权麦克风。一次说一句英语，支持实时识别时可以看到转写预览。点方块结束并发送最终识别文字，点 × 或按 Esc 取消。听写不会覆盖打字草稿。识别文字和打字使用同一套指令与 AI 设置。游戏不保存或转发录音，浏览器可能把音频发给它的识别服务。识别支持情况与设备、语言和网络有关，无法听写时可以打字或点「指令」。参见 [MDN 的语音识别说明](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。
 
 点击咕叽回复、对话或足迹旁的喇叭朗读，再点一次停止。优先使用[设备本地的英语音色](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)。没有检测到本地英语音色时，会先询问是否允许浏览器使用可能联网的朗读服务。
 

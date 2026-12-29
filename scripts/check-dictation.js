@@ -12,8 +12,8 @@ async (page) => {
       abort() {
         this.onend();
       }
-      result(transcript) {
-        this.onresult({ results: [{ 0: { transcript }, isFinal: true }] });
+      result(transcript, isFinal = true) {
+        this.onresult({ results: [{ 0: { transcript }, isFinal }] });
       }
     };
   });
@@ -31,14 +31,27 @@ async (page) => {
   await start();
   await button("同意并开始听写").click();
   if ((await input.count()) || (await send.count())) throw Error("Keyboard controls in voice mode");
+  if ((await stop.innerText()).trim()) throw Error("Stop should be icon-only");
+  const preview = page.locator(".voice-transcript");
+  if (!(await preview.innerText()).includes("录音中")) throw Error("Missing recording status");
+  await page.evaluate(() => {
+    if (!window.speechTest.interimResults) throw Error("Live results disabled");
+    window.speechTest.result("Make it", false);
+  });
+  await preview.filter({ hasText: "Make it" }).waitFor();
   await rain();
   await page.evaluate(() => window.speechTest.onend());
+  if ((await preview.innerText()) !== "Make it rain.") throw Error("Stale interim text");
   if (await button("撤销").isEnabled()) throw Error("Sent without a stop");
   await stop.click();
   await button("撤销").waitFor();
   if (!(await button("撤销").isEnabled()) || (await input.inputValue()) !== "My draft")
     throw Error("Early result was lost or replaced the typed draft");
   await input.fill("");
+  await start();
+  await page.evaluate(() => window.speechTest.result("Make it rain.", false));
+  await stop.click();
+  await page.evaluate(() => window.speechTest.onend());
   await start();
   await stop.click();
   if (await stop.isEnabled()) throw Error("Stop was not debounced");
