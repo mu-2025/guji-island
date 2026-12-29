@@ -1,3 +1,4 @@
+import { ModelHealth } from "./ModelHealth";
 import { semanticView } from "../engine/living/semantics";
 import { lite } from "../edition";
 import {
@@ -194,6 +195,7 @@ export function Atlas({ g }: { g: Game }) {
         <Chevron />
       </button>
       <Capacity g={g} />
+      <ModelHealth g={g} />
       <label className="search">
         <Search size={15} />
         <input placeholder="按名称或物种查找" value={find} onChange={(e) => query(e.target.value)} />
@@ -318,6 +320,7 @@ export function Detail({ g }: { g: Game }) {
         {!visible(e) && <span>已隐身</span>}
         {e.origin && <span>来自 {one(g.w, e.origin)?.name || e.origin}</span>}
       </div>
+      {s.source && <ModelHealth g={g} id={e.id} />}
       {offered.size > 0 && (
         <p>
           可提供 · {[...offered].map((t) => offerLabels.get(t) ?? t.replace(/^food_/, "")).join(" / ")}

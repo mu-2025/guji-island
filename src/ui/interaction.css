@@ -112,6 +112,26 @@ html[data-layout] .rehearsal.reply-context > div {
   margin-top: 4px;
   color: #935e22;
 }
+.model-health {
+  margin: 8px 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.model-health summary {
+  cursor: pointer;
+}
+.model-health strong,
+.model-health div,
+.model-health .link {
+  color: #935e22;
+}
+.model-health .link {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+}
 .shelf .collapse-turn {
   margin-right: auto;
 }

@@ -740,7 +740,9 @@ export class Stage {
     } else if (this.arrival === "draw") {
       this.arrival = "done";
       this.ui.onFirstScene?.(
-        Array.from(this.actors.values()).every((a) => !a.custom || !!a.figure.modelRoot?.()),
+        Array.from(this.actors.values()).every(
+          (a) => !a.custom || !a.group.visible || !!a.figure.modelRoot?.(),
+        ),
       );
     }
     if (!this.canvas.dataset.painted) this.canvas.dataset.painted = "yes";

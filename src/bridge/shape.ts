@@ -16,6 +16,7 @@ export type Packet = {
   specs?: Spec[];
   arrays: ArrayBuffer[];
   error?: string;
+  fixed?: boolean;
 };
 type Drawable = T.Mesh | T.Line | T.Points;
 const check = (x: boolean) => {

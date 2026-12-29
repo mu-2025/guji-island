@@ -3,7 +3,16 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type Entity } from "../engine/types";
 export type V = [number, number, number];
+export type ModelStatus = {
+  state: "loading" | "sleeping" | "fixed" | "animated" | "failed";
+  loadMs?: number;
+  lastReply?: number;
+  waitingMs: number;
+  error?: string;
+};
 export type Figure = {
+  status?: () => ModelStatus;
+  repaint?: (mark: string) => boolean;
   root: T.Group;
   step?: (
     time: number,
