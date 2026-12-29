@@ -70,5 +70,7 @@ export async function writeSetting<K extends keyof Settings>(key: K, value: Sett
     tx.onabort = () => reject(tx.error);
     if (value === undefined) store.delete(key);
     else store.put(value, key);
+    // Submit before navigation can interrupt the automatic commit on the next task.
+    tx.commit?.();
   });
 }
