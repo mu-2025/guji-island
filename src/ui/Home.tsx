@@ -1,29 +1,28 @@
-import { ArrowRight, CloudRain, CircleCheck, LockKeyhole, MessagesSquare, QrCode, Sparkles } from "lucide-react";
+import { ArrowRight, CloudRain, CircleCheck, LockKeyhole, Sparkles } from "lucide-react";
 import { useState } from "react";
 import type { Game } from "../engine/game";
 import island from "./island.webp";
 import github from "./github.svg";
+import wechatIcon from "./wechat.svg";
+import groupCode from "./guji-group.webp";
 import wechat from "./guji-wechat.webp";
 import { AISettings, Sheet } from "./AISettings";
 
-const repository = "https://github.com/mu-2025/guji-island";
-
 function HomeLinks() {
-  const [panel, setPanel] = useState<"公众号" | "开源共建社群" | null>(null);
-  const community = panel === "开源共建社群";
+  const [open, setOpen] = useState(false);
   return (
     <>
       <nav className="home-links" aria-label="关注与共建">
-        <button aria-haspopup="dialog" onClick={() => setPanel("公众号")}>
-          <QrCode size={19} />
-          公众号
-        </button>
-        <button aria-haspopup="dialog" onClick={() => setPanel("开源共建社群")}>
-          <MessagesSquare size={19} />
-          社群
+        <button
+          aria-label="微信公众号与开源社群"
+          title="微信公众号与开源社群"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <img src={wechatIcon} width="28" height="28" alt="" />
         </button>
         <a
-          href={repository}
+          href="https://github.com/mu-2025/guji-island"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="在 GitHub 查看开源完整版"
@@ -32,22 +31,23 @@ function HomeLinks() {
           <img src={github} width="24" height="24" alt="" />
         </a>
       </nav>
-      {panel && (
-        <Sheet title={community ? panel : "咕叽口语公众号"} close={() => setPanel(null)}>
+      {open && (
+        <Sheet title="微信扫一扫" close={() => setOpen(false)}>
           <div className="home-follow">
-            <p>微信扫码，或搜索公众号「咕叽口语」</p>
-            <img src={wechat} width="258" height="258" alt="咕叽口语公众号二维码" />
-            {community ? (
-              <>
-                <p>关注后发送「共建」，说说你想参与的方向，比如设计造物、测试玩法或开发功能。</p>
-                <a href={repository + "/issues"} target="_blank" rel="noopener noreferrer">
-                  在 GitHub 上参与讨论
-                </a>
-              </>
-            ) : (
-              <p>关注咕叽口语，了解小岛的新玩法。</p>
-            )}
+            <section>
+              <img src={wechat} width="258" height="258" alt="咕叽口语公众号二维码" />
+              <h3>咕叽口语公众号</h3>
+              <p>扫码关注，了解新玩法</p>
+            </section>
+            <section>
+              <img src={groupCode} width="258" height="258" alt="咕叽岛共建群入群二维码" />
+              <h3>开源社群</h3>
+              <p>扫码加入咕叽岛共建群</p>
+            </section>
           </div>
+          <p className="home-contact">
+            如果群码已过期，请关注「咕叽口语」公众号，发送<strong>「开源社群」</strong>获取最新群码。也可以直接在公众号留言。
+          </p>
         </Sheet>
       )}
     </>
