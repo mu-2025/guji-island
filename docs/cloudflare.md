@@ -33,7 +33,7 @@ npx wrangler@4 dev --local --ip 127.0.0.1 --port 8787
 
 AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光或「我的世界」打开设置。
 
-1. 填写可信的兼容 OpenAI Chat Completions 的 HTTPS 地址、模型 ID 和所需的 Bearer 密钥。可填以 `/v1` 结尾的地址，也可填完整的 `/chat/completions` 地址。服务需支持非流式文本回答和游戏的造物协议。
+1. 先选择服务商，粘贴该平台的 API Key。咕叽岛不保存密钥，浏览器仅在调用时向所选服务商发送密钥用于鉴权。[预设](../src/bridge/aiProviders.ts)已填好接口和默认模型，可按账号权限修改模型 ID。千问预设使用阿里云百炼北京地域，其他地域或专属域名请选择「自定义接口」，填写可信的兼容 OpenAI Chat Completions 的 HTTPS 地址、模型 ID 和所需的 Bearer 密钥。可填以 `/v1` 结尾的地址，也可填完整的 `/chat/completions` 地址。服务需支持非流式文本回答和游戏的造物协议。
 2. 由浏览器直接请求该地址。服务商需要[允许站点跨域访问](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS)，包括 POST、Content-Type、Authorization 和相应的预检请求。请求不携带站点 Cookie，不跟随重定向。如果服务商按来源设置白名单，官方站点的来源是 `https://island.musama.tech`。不要在地址中填写密钥。不要在共享设备或不可信站点输入密钥。建议用限额、可撤销的临时密钥。
 3. 了解发送范围后勾选同意，点击「启用 AI」。启用时不发测试请求，首次创作才知道接口是否可用。优先执行内置指令。其余英语输入和主动回复会连同当前场景、对象、法则、相关造型代码和所引用的对话一起发给所填服务，可能被留存和计费。未使用的造物、其他世界、完整历史、录音和备份文件不会作为上下文发送。
 4. 「关闭 AI 并清除配置」可断开。页面内存中的地址、模型和密钥不写入游戏存档，刷新或关闭页面即清除。对话和造物结果仍会随世界保存在本机，导出备份可能包含这些内容。
@@ -42,23 +42,34 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ## 发布到 Cloudflare
 
-合并 PR 后，GitHub Actions 自动构建并保存[两个版本的下载包](releases.md)。官方站点只在目标主线提交通过检查、维护者对该版本单独确认后手动发布。下列部署命令不要放进自动构建流程。
+官方站点使用 [GitHub Actions 主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) 的轻量版 ZIP。推送只触发构建。发布者在本机使用 GitHub CLI、Python 3.11+ 和 Node.js 24，无需安装项目依赖或重新构建。Cloudflare 凭据留在本机。
 
-[Wrangler 配置](../wrangler.jsonc) 只选择 `dist-lite/`，使用 [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/get-started/) 提供静态文件。官方站点的[自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 在 Cloudflare 控制台绑定到 `guji-island`，仓库配置不写入该绑定。不要上传整个源码目录或本机服务配置。构建后运行预检。
+### 预检
 
-```sh
-npx wrangler@4 deploy --dry-run
-```
-
-发布者本人在浏览器完成授权。确认账户、项目名称和发布内容，首次部署前检查是否已有同名 Worker。自行托管时先把配置里的名字换成自己的项目名。
+在官方仓库根目录运行。确保 `gh` 已登录且能下载产物。将 `RUN_ID` 替换为成功运行链接 `/actions/runs/RUN_ID` 末尾的数字，注意与页面显示的构建序号区分。
 
 ```sh
-npx wrangler@4 login
-npx wrangler@4 whoami
-npx wrangler@4 deploy
+git fetch origin main
+python3 -m scripts.deploy_lite RUN_ID
 ```
 
-每次发布前重新构建和预检。官方版本发布后，在 [island.musama.tech](https://island.musama.tech/) 确认首页、进入小岛和刷新读档正常。自行托管时使用自己的 HTTPS 地址。推送 Git 提交不会自动发布，也不需要将 Cloudflare 登录信息写入仓库。
+[发布脚本](../scripts/deploy_lite.py)只接受官方仓库由 main 推送触发、已成功的 CI 构建。脚本校验 GitHub 产物摘要、版本记录和轻量版 ZIP 的 SHA256，只解出允许的静态资源，检查响应头，并从本机 Git 对象库读取目标提交的 Wrangler 配置。临时目录与本机已有的 `dist-lite/` 隔离。默认仅执行 Wrangler 预检，不会发布。
+
+产物保留 30 天。产物过期、校验失败或本机缺少对应提交时，脚本中止。可补全 Git 历史或选择另一份通过检查的主线构建，重新核对版本。不要用本机编译结果替代缺失的发布包。
+
+### 确认并发布
+
+核对预检输出的完整提交号、变更范围和目标 Worker `guji-island`。用 `npx wrangler@4 whoami` 核对 Cloudflare 账户，登录失效时由发布者本人执行 `npx wrangler@4 login`。**取得该版本的单独发布确认后**，使用相同的运行 ID，将 `FULL_SHA` 替换为已确认的 40 位提交号。
+
+```sh
+python3 -m scripts.deploy_lite RUN_ID --publish FULL_SHA
+```
+
+脚本再次核验版本和产物，预检通过后在同一临时目录用 Wrangler 发布。仅上传轻量版静态资源。发布后按[发布清单](releases.md#单独发布-cloudflare)验收 [island.musama.tech](https://island.musama.tech/) 并记录版本。
+
+### 自行托管
+
+自行托管可按上方本机验证步骤构建，在 [Wrangler 配置](../wrangler.jsonc) 中改用自己的项目名和账户，核对 `dist-lite/` 后使用 Wrangler 预检和部署。官方[自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 在 Cloudflare 控制台绑定，仓库配置不包含域名。
 
 ## 存档和域名
 

@@ -58,6 +58,18 @@ try {
   configure("https://second.invalid/v1", "sample", "");
   await assert.rejects(turn());
   assert.equal(calls, 1);
+  const { providers } = await server.ssrLoadModule("/src/bridge/aiProviders.ts");
+  for (const [index, provider] of providers.entries()) {
+    disconnect();
+    configure(provider.endpoint, provider.model, "fake-key-" + index);
+    assert.equal(calls, 1 + index);
+    await browserTurn(index + 3, world, library, "Hello", undefined, new AbortController().signal);
+    assert.equal(body.url, provider.endpoint);
+    assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
+    assert.equal(JSON.parse(body.options.body).model, provider.model);
+    assert.doesNotMatch(body.options.body, /fake-key-/);
+  }
+  disconnect();
   console.log(
     "Browser AI: consent boundary, endpoint validation, private context and stale queue checks passed.",
   );

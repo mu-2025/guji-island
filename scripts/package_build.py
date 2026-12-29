@@ -12,6 +12,11 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
+ASSET_NAME = re.compile(
+    r"index\.html|(?:guji|icon)\.png|_headers|assets/[\w.-]+-[\w-]{8}\.(?:css|js|wasm|webp)"
+)
+
+
 def assets(folder):
     base = Path(folder)
     if base.is_symlink() or not base.is_dir():
@@ -23,9 +28,7 @@ def assets(folder):
         if path.is_dir():
             continue
         name = path.relative_to(base).as_posix()
-        if not re.fullmatch(
-            r"index\.html|(?:guji|icon)\.png|_headers|assets/[\w.-]+-[\w-]{8}\.(?:css|js|wasm|webp)", name
-        ):
+        if not ASSET_NAME.fullmatch(name):
             raise ValueError(f"Unexpected file in {folder}")
         files[name] = path.read_bytes()
     if not {"index.html", "guji.png", "icon.png"} <= files.keys():
