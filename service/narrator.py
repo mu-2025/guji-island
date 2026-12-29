@@ -1,6 +1,5 @@
 """Offline voice, returning short mono WAVs to the browser. No system playback."""
 
-import io
 import re
 import subprocess
 import threading
@@ -12,9 +11,9 @@ from tempfile import TemporaryDirectory
 from . import neural
 
 voices = {
-    "light": ("Samantha", 159, 1.066),
-    "warm": ("Karen", 158, 1.02),
-    "calm": ("Daniel", 154, 1.0),
+    "light": ("Samantha", 159),
+    "warm": ("Karen", 158),
+    "calm": ("Daniel", 154),
 }
 
 gate = threading.BoundedSemaphore(1)
@@ -47,7 +46,7 @@ def render(text, voice, slow):
             return neural.render(text, voice, slow)
         except Exception as e:
             print("voice fallback:", type(e).__name__, flush=True)
-    name, rate, pitch = voices.get(voice, voices["light"])
+    name, rate = voices.get(voice, voices["light"])
     if slow:
         rate = int(rate * 0.77)
     with TemporaryDirectory(prefix="guji-island-read-") as tmp:
@@ -78,20 +77,7 @@ def render(text, voice, slow):
             data = inp.readframes(inp.getnframes())
             if not any(data):
                 raise ValueError("silent audio")
-            out = io.BytesIO()
-            with wave.open(out, "wb") as f:
-                f.setparams(
-                    (
-                        inp.getnchannels(),
-                        2,
-                        round(inp.getframerate() * pitch),
-                        0,
-                        "NONE",
-                        "NONE",
-                    )
-                )
-                f.writeframes(data)
-            return out.getvalue()
+        return path.read_bytes()
 
 
 def synthesize(d):

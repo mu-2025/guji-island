@@ -37,7 +37,7 @@ def render(text, voice, slow):
     samples, rate = k.create(
         spoken,
         voice="af_bella" if voice == "warm" else "af_heart",
-        speed=0.71 if slow else 0.93,
+        speed=0.71 if slow else 0.96,
         lang="en-us",
         trim=False,
     )
@@ -49,9 +49,7 @@ def render(text, voice, slow):
         raise ValueError("audio")
     out = io.BytesIO()
     with wave.open(out, "wb") as f:
-        f.setparams(
-            (1, 2, round(rate * (1.04 if voice == "light" else 1)), 0, "NONE", "NONE")
-        )
+        f.setparams((1, 2, rate, 0, "NONE", "NONE"))
         f.writeframes(
             (np.clip(samples, -1, 1) * 31000).astype("<i2").tobytes() + bytes(3600)
         )

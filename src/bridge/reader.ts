@@ -132,12 +132,58 @@ export async function playOriginal(id: string, problem: (s: string) => void) {
   }
 }
 let remoteVoiceAllowed = false;
-function browserRead(text: string, slow: boolean, problem: (s: string) => void, focus: string) {
+// macOS can put novelty voices such as Albert first, even for ordinary English.
+const effects = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Good News|Hysterical|Jester|Junior|Kathy|Organ|Princess|Ralph|Superstar|Trinoids|Whisper|Wobble|Zarvox|Grandma|Grandpa)\b/i;
+const preferred: Record<Tone, RegExp> = {
+  light: /\b(Samantha|Ava|Aria|Jenny|Zira)\b/i,
+  warm: /\b(Karen|Moira|Serena|Sonia|Hazel)\b/i,
+  calm: /\b(Daniel|Alex|David|Mark|Guy|Ryan)\b/i,
+};
+
+function englishVoices(synth: SpeechSynthesis) {
+  function score(v: SpeechSynthesisVoice) {
+    const quality = /\b(premium|natural|neural|siri)\b|优质|高品质/i.test(v.name)
+      ? 20
+      : /\benhanced\b|增强/i.test(v.name) ? 10 : 0;
+    const match = preferred[status.tone].test(v.name) ? 30 : 0;
+    return match + quality + (v.default ? 4 : 0) + (/^en[-_]US$/i.test(v.lang) ? 2 : 0);
+  }
+  return synth.getVoices()
+    .filter((v) => /^en(?:[-_]|$)/i.test(v.lang) && !effects.test(v.name))
+    .sort((a, b) => score(b) - score(a));
+}
+
+function waitForVoices(synth: SpeechSynthesis, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer);
+      synth.removeEventListener("voiceschanged", done);
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, 800);
+    synth.addEventListener("voiceschanged", done);
+    signal.addEventListener("abort", done);
+  });
+}
+
+async function browserRead(text: string, slow: boolean, problem: (s: string) => void, focus: string) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance)
     return problem("此浏览器不支持朗读，可以直接阅读英语文字。");
   const synth = window.speechSynthesis;
+  const job = (controller = new AbortController());
   try {
-    const voices = synth.getVoices().filter((v) => /^en(?:[-_]|$)/i.test(v.lang));
+    let voices = englishVoices(synth);
+    if (!voices.some((v) => v.localService)) {
+      publish({ phase: "loading", text, slow, focus });
+      await waitForVoices(synth, job.signal);
+      if (job.signal.aborted) return;
+      voices = englishVoices(synth);
+    }
+    if (!voices.length && synth.getVoices().some((v) => /^en(?:[-_]|$)/i.test(v.lang))) {
+      silence();
+      return problem("只检测到特效音色，请在系统设置中添加英语朗读音色。");
+    }
     const local = voices.find((v) => v.localService);
     if (!local && !remoteVoiceAllowed) {
       if (
@@ -145,7 +191,7 @@ function browserRead(text: string, slow: boolean, problem: (s: string) => void, 
           "没有检测到本机英语音色。浏览器可能把要朗读的文字交给在线语音服务。本页允许使用这种朗读方式吗？",
         )
       )
-        return;
+        return silence();
       remoteVoiceAllowed = true;
     }
     const utterance = new SpeechSynthesisUtterance(text);
@@ -153,7 +199,6 @@ function browserRead(text: string, slow: boolean, problem: (s: string) => void, 
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || "en-US";
     utterance.rate = slow ? 0.75 : 0.96;
-    const job = (controller = new AbortController());
     const finish = (error = false) => {
       if (controller !== job) return;
       silence();
