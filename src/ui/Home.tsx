@@ -16,11 +16,11 @@ function HomeLinks() {
       <nav className="home-links" aria-label="关注与共建">
         <button aria-haspopup="dialog" onClick={() => setPanel("公众号")}>
           <QrCode size={19} />
-          咕叽口语公众号
+          公众号
         </button>
         <button aria-haspopup="dialog" onClick={() => setPanel("开源共建社群")}>
           <MessagesSquare size={19} />
-          开源共建社群
+          社群
         </button>
         <a
           href={repository}

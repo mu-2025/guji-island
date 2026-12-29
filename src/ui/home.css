@@ -474,7 +474,7 @@ html[data-layout="portrait"] .home-intro small {
   margin: 14px auto 0;
   text-align: left;
 }
-@media (max-width: 660px) {
+@media (max-width: 510px) {
   .home-bar {
     flex-direction: column;
     gap: 4px;
