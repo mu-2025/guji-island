@@ -14,10 +14,10 @@ import {
   BookOpen,
   X,
 } from "lucide-react";
-import { useSyncExternalStore, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { record } from "../bridge/voice";
 import { useSound } from "../audio/mix";
-import { subscribeVoice, voiceProgress } from "../audio/voice";
+import { useVoiceMode } from "../audio/voice";
 import { cueCaption, silence } from "../bridge/reader";
 import { Listen } from "./Reader";
 import { acceptRemoval, keepObject, type Game, type Task } from "../engine/game";
@@ -26,12 +26,12 @@ import { gotoInput } from "./Atlas";
 import { Btn } from "./controls";
 function Answers({ g }: { g: Game }) {
   const w = g.words;
-  const progress = useSyncExternalStore(subscribeVoice, voiceProgress);
+  const mode = useVoiceMode();
   const sound = useSound();
   const enabled = !sound.muted && !sound.off.includes("voice") && sound.volume.voice > 0;
   useEffect(() => {
-    if (!g.arriving && !g.recording && progress === 100 && enabled) return cueCaption(w.en);
-  }, [w.en, g.arriving, g.recording, progress, enabled]);
+    if (!g.arriving && !g.recording && enabled) return cueCaption(w.en);
+  }, [w.en, g.arriving, g.recording, mode, enabled]);
   const recent = g.w.archive.at(-1);
   const review = recent && recent.origin !== "control" && recent.answer === w.en && w.no === 0;
   const connection = useConnection();

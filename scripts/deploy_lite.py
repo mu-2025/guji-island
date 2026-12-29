@@ -63,10 +63,17 @@ def stage(root, sha, lite):
 
     config = committed("wrangler.jsonc")
     settings = json.loads(config)
+    worker = settings.get("main")
+    if worker is not None and worker != "deploy/speech.mjs":
+        raise ValueError("未知的 Worker 入口。")
     if (settings["name"] != "guji-island" or settings["assets"]["directory"] != "./dist-lite"
-            or set(settings) - {"name", "assets", "compatibility_date", "workers_dev", "preview_urls"}):
+            or set(settings) - {"name", "assets", "compatibility_date", "workers_dev", "preview_urls",
+                                "main", "ai", "ratelimits", "durable_objects", "migrations"}):
         raise ValueError("目标提交的 Worker 配置与静态发布流程不兼容。")
     (root / "wrangler.jsonc").write_bytes(config)
+    if worker:
+        (root / "deploy").mkdir()
+        (root / worker).write_bytes(committed(worker))
     folder = root / "dist-lite"
     (folder / "assets").mkdir(parents=True)
     with ZipFile(io.BytesIO(lite)) as archive:

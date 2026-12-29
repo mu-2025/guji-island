@@ -92,7 +92,6 @@ playwright-cli -s=guji-lifecycle close
 
 ## 岛上声音
 
-- 轻量版构建用 `scripts/voice_assets.py` 获取固定版本的 [Kokoro-82M ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)，检查 SHA-256 后分片。首次构建后可复用 node_modules 下的缓存。权重不进 Git。运行时按同源路径读取，在单线程 Web Worker 内推理，文字不发给模型托管站。只在内存中保留最近 14 段朗读。
-- `src/audio/weather.mp3` 来自游戏公开英文提示。按上文备好本机 Kokoro 和 ffmpeg 后，用 `python3 -m scripts.weather_voice` 重新生成音频和采样位置表。配乐 cove、grove、dusk 和环境声 rain、wind、snow 为本项目用 Sound 生成并剪辑的原创素材。更新音频需试听、确认来源和元数据，再核对公开检查脚本中的摘要。
-- 用独立端口服务 dist-lite，临时 Chrome 档案打开首页后运行 `playwright-cli run-code --filename=scripts/check-island-audio.js`。这项测试调用本机浏览器内的 Kokoro，覆盖预制语句、动态语句、切换天气、静音和重载。仅在获得模型验收授权时执行。
-- 无需真实语音模型的回归测试可用独立临时档案打开轻量版首页，执行 `playwright-cli run-code --filename=scripts/check-audio-loading.js`。用替身模拟下载暂停、音乐失败重试、首句预热和 900 毫秒合成，检查已准备字幕的播放调用延迟、进行中任务去重及音量持久化。结果不代表真实模型耗时。
+- 轻量版使用 `src/audio/prompts.mp3` 和对应采样表。准备好本机 Kokoro、NumPy 与 ffmpeg 后，在获准合成时运行 `python3 -m scripts.prompt_voice`。只收录明确列出的公开提示，去除首尾静音，试听、核对元数据后再更新公开检查脚本中的摘要。配乐 cove、grove、dusk 和环境声 rain、wind、snow 为本项目用 Sound 生成并剪辑的原创素材。
+- `pnpm build:lite` 运行 Worker 模拟测试，验证请求来源、总量、每日重置、限流和故障处理。部署时从同一提交取出 `deploy/speech.mjs`，不向前端注入凭据。[云端朗读](cloudflare.md#云端朗读与费用)说明授权与额度。
+- 在独立端口服务 dist-lite，每项测试分别使用新的临时 Chrome 档案打开首页。运行 `playwright-cli run-code --filename=scripts/check-island-audio.js` 检查内置提示、切换天气、静音和重载。运行 `playwright-cli run-code --filename=scripts/check-audio-loading.js` 检查声音失败重试、拒绝授权、云端预合成复用、限额降级和音量持久化。接口使用模拟响应，不消耗云端推理额度。

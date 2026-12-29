@@ -64,5 +64,5 @@ dist-lite/
 !/src/audio/grove.mp3
 !/src/audio/rain.mp3
 !/src/audio/snow.mp3
-!/src/audio/weather.mp3
+!/src/audio/prompts.mp3
 !/src/audio/wind.mp3

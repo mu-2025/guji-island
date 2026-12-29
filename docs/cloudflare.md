@@ -7,18 +7,18 @@
 | | 轻量版 | 本机完整版 |
 | --- | --- | --- |
 | 构建 | `pnpm build:lite` → `dist-lite/` | `pnpm build` → `dist/` |
-| 启动 | HTTPS 静态站点 | `python3 guji_island.py` |
+| 启动 | HTTPS 静态资源与可选朗读 Worker | `python3 guji_island.py` |
 | 创作 | 英语指令、造物库、组合、浏览器语音、可选 AI 接口 | 还可使用本机模型、Agent、翻译、修复及短片回放 |
 | 存档 | 当前站点的 IndexedDB | 本机服务地址的 IndexedDB |
 
 ## 在本机验证
 
-按 [README](../README.md) 准备 Node.js 和 pnpm。首次构建需 Python 3、curl 及访问 Hugging Face 的网络，静态站点运行时无需 Python 或密钥。
+按 [README](../README.md) 准备 Node.js 和 pnpm。构建不需要下载模型。只验证前端时可以用本机静态服务器。带 AI 绑定的 Wrangler 开发服务器可能访问云端，未授权时请用模拟测试。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build:lite
-npx wrangler@4 dev --local --ip 127.0.0.1 --port 8787
+python3 -m http.server 8787 --bind 127.0.0.1 --directory dist-lite
 ```
 
 打开 [本地轻量版](http://127.0.0.1:8787/)，点击「进入小岛」，从输入框旁的「指令」试试 `Make it rain.`。在「万物 → 从造物库添加 → 组合」选择「星空鲸的金色雨」，到「法则」查看触发记录。刷新页面后检查世界和造物。用「我的世界 → 世界备份」导出，再在另一个浏览器档案中导入副本。
@@ -29,9 +29,17 @@ npx wrangler@4 dev --local --ip 127.0.0.1 --port 8787
 
 点麦克风，阅读提示后同意听写并授权麦克风。一次说一句英语，支持实时识别时可以看到转写预览。点方块结束并发送最终识别文字，点 × 或按 Esc 取消。听写不会覆盖打字草稿。识别文字和打字使用同一套指令与 AI 设置。游戏不保存或转发录音，浏览器可能把音频发给它的识别服务。识别支持情况与设备、语言和网络有关，无法听写时可以打字或点「指令」。参见 [MDN 的语音识别说明](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。
 
-点击咕叽回复、对话或足迹旁的喇叭朗读，再点一次停止。常用天气语句预先合成，其余英文由 Kokoro Heart 在设备上合成。进岛时后台准备约 104 MB 的模型、音色和运行库，静音、节省流量模式或检测到 2G 时跳过预载。语音包来自游戏站点，缓存可能被浏览器回收。加载页分别检查首帧造物、当前配乐与天气声、语音包和首句朗读。百分比按模型与音色实际读取的字节数计算，读完后还需初始化。场景就绪后可选择先进入，让声音在后台准备。下载失败时可重试。字幕出现后自动准备首句，点击可复用缓存或正在合成的任务。首页或岛内工具栏的喇叭打开「声音管理」，可以全部静音，也可以调节朗读、音乐、雨、风、雪五路音量或单独静音。设置保存在当前浏览器档案。
+点击咕叽回复、对话或足迹旁的喇叭朗读，再点一次停止。75 条固定提示在构建前用 Kokoro Heart 合成，开场、常见造物、天气和时间指令都可直接播放。浏览器无需下载推理模型。进入小岛时检查场景、音乐和内置提示，声音管理中可以分轨调节音量。
 
-模型加载或合成失败时，优先使用[设备本地的英语音色](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService)。没有检测到本地英语音色时，会先询问是否允许浏览器使用可能联网的朗读服务。
+动态字幕首次点击时询问是否使用云端，取消则使用浏览器朗读。「声音管理 → 动态英文朗读」可切换到点击合成或主动授权字幕预合成。后者会自动发送当前英文字幕的首句，即使没有点击。请求只包含要朗读的文字，不含原声、存档或 AI 密钥。短期缓存仅在页面内存中，刷新后清除。服务失败、限流或超时后退回浏览器朗读，若本机没有英语音色会另行询问是否允许使用在线音色。
+
+### 云端朗读与费用
+
+同源 `POST /api/tts` 由 [Worker](../deploy/speech.mjs) 处理，通过 AI 绑定调用 [Aura-2 英语 Luna](https://developers.cloudflare.com/workers-ai/models/aura-2-en/)。单次最多 225 字符。按 IP 做每分钟 12 次的区域限流，另用 SQLite Durable Object 原子预扣全站每天 3,500 个单位，按 UTC 日期重置。每次按 UTF-8 字节计，至少 20 单位。失败后不自动退回额度。计数器只保存日期和累计值。合成响应禁止共享缓存。
+
+[Workers AI 定价](https://developers.cloudflare.com/workers-ai/platform/pricing/)中的免费额度按账户共享。站内上限不能保证整个付费账户零费用。正式部署需有 Workers AI 和 Durable Objects 可用权限，第一次发布会建立 SpeechQuota 命名空间。纯静态托管仍可用内置音频和浏览器朗读。发布流程按目标提交读取 Worker 源码及配置，构建包提供静态文件。
+
+### 创作模型
 
 AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光或「我的世界 → 设置」打开配置。
 

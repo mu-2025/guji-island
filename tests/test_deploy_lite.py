@@ -59,13 +59,15 @@ class ReleaseTests(unittest.TestCase):
     def git(self, command):
         self.assertEqual(command[:2], ["git", "show"])
         return {f"{self.sha}:wrangler.jsonc": Path("wrangler.jsonc").read_bytes(),
+                f"{self.sha}:deploy/speech.mjs": b"// reviewed worker",
                 f"{self.sha}:deploy/_headers": b"headers"}[command[2]]
 
     def check_stage(self, command, cwd, check):
         self.assertTrue(check)
         self.assertEqual(command[:4], ["npx", "--yes", "wrangler@4", "deploy"])
         self.assertEqual(release.assets(Path(cwd) / "dist-lite"), self.files)
-        self.assertEqual({p.name for p in Path(cwd).iterdir()}, {"wrangler.jsonc", "dist-lite"})
+        self.assertEqual({p.name for p in Path(cwd).iterdir()}, {"wrangler.jsonc", "dist-lite", "deploy"})
+        self.assertEqual((Path(cwd) / "deploy/speech.mjs").read_bytes(), b"// reviewed worker")
 
     def test_actions_staging_never_publishes(self):
         with tempfile.TemporaryDirectory() as tmp:

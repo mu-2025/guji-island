@@ -1,5 +1,12 @@
 import { duck, volume, subscribeSound } from "../audio/mix";
-import { islandVoice, warmWeather, voiceProgress } from "../audio/voice";
+import {
+  islandVoice,
+  warmPrompts,
+  hasClip,
+  mayPrepare,
+  requestVoice,
+  subscribeVoice,
+} from "../audio/voice";
 import { lite } from "../edition";
 import { useSyncExternalStore } from "react";
 import { getVoice } from "../engine/storage";
@@ -31,8 +38,8 @@ function context() {
   }
   return audio;
 }
-export function prepareWeather() {
-  return warmWeather(context());
+export function preparePrompts() {
+  return warmPrompts(context());
 }
 const history = new Map<string, AudioBuffer>();
 function publish(patch: Partial<typeof status>) {
@@ -96,7 +103,12 @@ function lines(input: string) {
   }
   return chunks;
 }
-// Speculation is local-only, bounded to the current caption's first phrase.
+// Only fixed clips and explicitly opted-in dynamic captions may be prepared.
+subscribeVoice(() => {
+  stopDraft();
+  silence();
+  history.clear();
+});
 // A click takes ownership of a matching job, even if the caption then changes.
 let draft: { id: string; controller: AbortController; promise: Promise<AudioBuffer> } | undefined;
 function stopDraft() {
@@ -112,9 +124,9 @@ function remember(id: string, buffer: AudioBuffer) {
   return buffer;
 }
 export function prepareCaption(text: string) {
-  if (!lite || !volume("voice") || voiceProgress() !== 100 || !window.AudioContext) return;
+  if (!lite || !volume("voice") || !window.AudioContext) return;
   const line = lines(text)[0];
-  if (!line) return;
+  if (!line || !mayPrepare(line)) return;
   const id = cacheKey(line, false);
   if (history.has(id)) return;
   if (draft?.id === id) return draft.promise;
@@ -329,27 +341,45 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
   if (isActive || !text.trim()) return;
   if (!volume("voice")) return problem("请在声音管理中打开朗读。");
   if (lite && !window.AudioContext) return browserRead(text, slow, problem, focus);
+  const chunks = lines(text);
+  if (lite && !slow && chunks.some((line) => !hasClip(line))) requestVoice();
   const job = (controller = new AbortController());
   const signal = job.signal;
+  let completed = 0;
+  let pending: Promise<void> | undefined;
   publish({ phase: "loading", text, slow, focus });
   try {
     // Resume synchronously in the button handler, before awaiting the first HTTP response.
     const ctx = context();
     await ctx.resume();
-    const chunks = lines(text);
-    let pending: Promise<void> | undefined;
     for (const line of chunks) {
       signal.throwIfAborted();
       const buf = await synth(line, slow, ctx, signal);
-      if (pending) await pending;
+      if (pending) {
+        await pending;
+        completed++;
+      }
       signal.throwIfAborted();
       pending = play(ctx, buf, signal);
     }
     await pending;
-  } catch {
+  } catch (error) {
     if (!signal.aborted && lite) {
+      // Let the current sentence finish before switching the unread suffix to the device.
+      if (pending) {
+        const finished = await pending.then(() => true, () => false);
+        if (signal.aborted) return;
+        if (finished) completed++;
+      }
       silence();
-      return browserRead(text, slow, problem, focus);
+      const message = error instanceof Error ? error.message : "";
+      if (message !== "device")
+        problem(
+          message === "quota"
+            ? "云端额度不足或请求过快，改用浏览器朗读。"
+            : "云端或音频暂不可用，改用浏览器朗读。",
+        );
+      return browserRead(chunks.slice(completed).join(" "), slow, problem, focus);
     }
     if (!signal.aborted) problem("本机朗读暂不可用，请检查咕叽岛服务后再试。");
   } finally {

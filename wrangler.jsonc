@@ -6,5 +6,35 @@
   "assets": {
     "directory": "./dist-lite",
     "not_found_handling": "none"
-  }
+  },
+  "main": "deploy/speech.mjs",
+  "ai": {
+    "binding": "AI"
+  },
+  "ratelimits": [
+    {
+      "name": "SPEECH_RATE",
+      "namespace_id": "7312",
+      "simple": {
+        "limit": 12,
+        "period": 60
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SPEECH_QUOTA",
+        "class_name": "SpeechQuota"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "speech-v1",
+      "new_sqlite_classes": [
+        "SpeechQuota"
+      ]
+    }
+  ]
 }

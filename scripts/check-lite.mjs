@@ -7,7 +7,7 @@ const files = await readdir(root, { recursive: true });
 for (const path of files) {
   const name = path.replaceAll("\\", "/");
   assert(
-    /^(?:THIRD-PARTY-NOTICES\.txt|_headers|index\.html|guji\.png|icon\.png|assets(?:\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|wasm)|\/ort-wasm-simd-threaded-[\w-]{8}\.mjs|\/island-[\w-]{8}\.mp4|\/(?:cove|dusk|grove|wind|rain|snow|weather)-[\w-]{8}\.mp3|\/voice(?:[0-4]-fbae9257|0-d583ccff)\.bin)?)$/.test(
+    /^(?:THIRD-PARTY-NOTICES\.txt|_headers|index\.html|guji\.png|icon\.png|assets(?:\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|wasm)|\/island-[\w-]{8}\.mp4|\/(?:cove|dusk|grove|wind|rain|snow|prompts)-[\w-]{8}\.mp3)?)$/.test(
       name,
     ),
     "Unexpected public asset: " + name,

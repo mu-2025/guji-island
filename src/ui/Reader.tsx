@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-import { subscribeVoice, voiceProgress } from "../audio/voice";
 import { LoaderCircle, Play, Square, Turtle, Volume2 } from "lucide-react";
 import { pickVoice, readAloud, useReader, type Tone } from "../bridge/reader";
 import type { Game } from "../engine/game";
@@ -17,7 +15,6 @@ export function Listen({
   children?: string;
 }) {
   const info = useReader();
-  const progress = useSyncExternalStore(subscribeVoice, voiceProgress);
   const active = info.text === text && info.slow === slow && info.phase !== "idle";
   const title = active ? "停止朗读" : label || (slow ? "慢速朗读" : "朗读");
   const Icon = active ? (info.phase === "loading" ? LoaderCircle : Square) : slow ? Turtle : Volume2;
@@ -36,9 +33,6 @@ export function Listen({
         className={active && info.phase === "loading" ? "spin" : ""}
         fill={active && info.phase === "playing" ? "currentColor" : "none"}
       />
-      {active && info.phase === "loading" && progress > 0 && progress < 100 && (
-        <span className="voice-percent">{progress}%</span>
-      )}
       {children && (active ? (info.phase === "loading" ? "准备中" : "停止") : children)}
     </button>
   );

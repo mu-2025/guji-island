@@ -11,7 +11,7 @@ import {
   LoaderCircle,
   RotateCcw,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   defaults,
@@ -27,8 +27,8 @@ import {
   readyTracks,
   needsGesture,
 } from "../audio/mix";
-import { prepareVoice, subscribeVoice, voiceProgress, startingVoice } from "../audio/voice";
-import { prepareCaption, prepareWeather } from "../bridge/reader";
+import { useVoiceMode, setVoiceMode } from "../audio/voice";
+import { preparePrompts } from "../bridge/reader";
 import type { Game } from "../engine/game";
 import { isNight, sky } from "../engine/types";
 import { lite } from "../edition";
@@ -38,23 +38,9 @@ import "./sound.css";
 const names = { music: "背景音乐", voice: "英语朗读", wind: "风声", rain: "雨声", snow: "雪声" };
 const icons = { music: Music2, voice: Speech, wind: Wind, rain: CloudRain, snow: Snowflake };
 
-function voiceLabel(progress: number) {
-  if (progress === 100) return "已就绪";
-  if (progress === 99) return "正在初始化";
-  if (progress === startingVoice) return "正在连接";
-  if (progress === -1) return "未能加载";
-  return progress > 0 ? progress + "%" : "按需加载";
-}
-
-function preloadAllowed() {
-  const network = (
-    navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
-  ).connection;
-  return !network?.saveData && !network?.effectiveType?.includes("2g");
-}
 function Mixer() {
   const sound = useSound();
-  const progress = useSyncExternalStore(subscribeVoice, voiceProgress);
+  const mode = useVoiceMode();
   return (
     <div className="island-mixer">
       <button className="mix-master" aria-pressed={sound.muted} onClick={() => toggleSound("muted")}>
@@ -98,17 +84,17 @@ function Mixer() {
       </button>
       {lite && (
         <div className="mix-status">
-          Kokoro Heart · {voiceLabel(progress)}
-          {progress === -1 && (
-            <button className="link" onClick={prepareVoice}>
-              重新加载
-            </button>
-          )}
-          {progress === 0 && (
-            <button className="link" onClick={prepareVoice}>
-              加载语音包
-            </button>
-          )}
+          <label>
+            动态英文朗读
+            <select value={mode} onChange={(e) => setVoiceMode(e.currentTarget.value as typeof mode)}>
+              <option value="ask">首次播放时询问</option>
+              <option value="device">浏览器朗读</option>
+              <option value="click">点击时云端合成</option>
+              <option value="auto">字幕出现时云端预合成</option>
+            </select>
+          </label>
+          固定提示使用内置 Kokoro Heart。云端模式会将动态英文发给 Cloudflare Workers
+          AI（Aura-2），不发送录音。预合成会在点击前发送字幕。额度不足时改用浏览器。
         </div>
       )}
     </div>
@@ -169,16 +155,13 @@ function Row({
 
 function Arrival({ g }: { g: Game }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const progress = useSyncExternalStore(subscribeVoice, voiceProgress);
   const { weather, wind } = sky(g.w);
   const night = isNight(g.w.minute);
   const [retry, setRetry] = useState(0);
   const [music, setMusic] = useState("loading");
   const [clips, setClips] = useState("loading");
-  const [caption, setCaption] = useState("loading");
   const [stalled, setStalled] = useState(false);
-  const voice = !!volume("voice") && preloadAllowed();
-  const text = g.words.en;
+  const voice = !!volume("voice");
   useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
@@ -201,9 +184,8 @@ function Arrival({ g }: { g: Game }) {
       },
     );
     if (voice) {
-      prepareVoice();
       Promise.resolve()
-        .then(prepareWeather)
+        .then(preparePrompts)
         .then(
           () => {
             if (active) setClips("done");
@@ -217,30 +199,11 @@ function Arrival({ g }: { g: Game }) {
       active = false;
     };
   }, [weather, wind, night, voice, retry]);
-  useEffect(() => {
-    if (!voice || progress !== 100) return;
-    let active = true;
-    setCaption("loading");
-    Promise.resolve()
-      .then(() => prepareCaption(text))
-      .then(
-        () => {
-          if (active) setCaption("done");
-        },
-        () => {
-          if (active) setCaption("error");
-        },
-      );
-    return () => {
-      active = false;
-    };
-  }, [text, voice, progress, retry]);
   const scene = g.initialScene === "ready";
   const error = g.initialScene === "failed" || (!scene && g.initialScene === "loading" && stalled);
   const missing = g.initialScene === "missing";
-  const audioError =
-    music === "error" || (voice && (progress === -1 || clips === "error" || caption === "error"));
-  const voiceDone = !voice || (progress === 100 && clips === "done" && caption === "done");
+  const audioError = music === "error" || (voice && clips === "error");
+  const voiceDone = !voice || clips === "done";
   const ready = scene && music === "done" && voiceDone;
   const enter = () => {
     unlockSound();
@@ -279,25 +242,7 @@ function Arrival({ g }: { g: Game }) {
           ok={music === "done"}
           error={music === "error"}
         />
-        {voice && (
-          <>
-            <Row
-              label="英语语音包"
-              ok={progress === 100}
-              error={progress === -1}
-              detail={progress === 0 ? "正在准备" : voiceLabel(progress)}
-            />
-            {progress > 0 && progress < 100 && (
-              <progress value={progress} max={100} aria-label="语音包下载" />
-            )}
-            <Row
-              label="天气与首句朗读"
-              ok={voiceDone}
-              error={clips === "error" || caption === "error"}
-              detail={progress !== 100 && clips === "done" ? "等待语音包" : undefined}
-            />
-          </>
-        )}
+        {voice && <Row label="内置英语提示" ok={voiceDone} error={clips === "error"} />}
       </section>
       <div className="arrival-actions">
         {(error || missing) && <button onClick={() => location.reload()}>重新加载小岛</button>}
@@ -324,7 +269,6 @@ export function IslandAudio({ g }: { g: Game }) {
   const { weather, wind } = sky(g.w);
   const night = isNight(g.w.minute);
   const quiet = g.arriving || g.recording || !!g.reel;
-  const sound = useSound();
   useEffect(() => {
     window.addEventListener("pointerdown", unlockSound);
     window.addEventListener("keydown", unlockSound);
@@ -337,10 +281,5 @@ export function IslandAudio({ g }: { g: Game }) {
   useLayoutEffect(() => {
     landscape(weather, wind, night, quiet);
   }, [weather, wind, night, quiet]);
-  useEffect(() => {
-    if (!g.arriving && lite && volume("voice") && voiceProgress() === 0) {
-      if (preloadAllowed()) prepareVoice();
-    }
-  }, [g.arriving, sound]);
   return g.arriving ? <Arrival g={g} /> : null;
 }

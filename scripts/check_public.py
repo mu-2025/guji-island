@@ -38,7 +38,7 @@ AUDIO = {
     "src/audio/grove.mp3": "d52ff9a881b3b089fdbf716005dde064c1039b7fb24332f7f2124e228602f264",
     "src/audio/rain.mp3": "66c971cce3c958c64beb265548ca53214112190ce01ca526895e1f22c1ce346f",
     "src/audio/snow.mp3": "3f5896a2fa5a4bfbc8e74d167d2c36b1a28f512bfddfb439875754b4ea79648e",
-    "src/audio/weather.mp3": "d9ff92f64f0a53b38a9c66250438740b584050cdc1e1d85f36ed991e6d6d2993",
+    "src/audio/prompts.mp3": "a4147cacc30a3f6bf91364be2ed11708abe1f6c9cefa211d5b0115c02b30c892",
     "src/audio/wind.mp3": "fee40a2fde3216661aa0f08789dbf0f526376882bf3521444822fe72cdd16875",
 }
 
