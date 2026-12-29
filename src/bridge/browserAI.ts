@@ -116,15 +116,15 @@ export async function configure(address: string, model: string, key: string, rem
 }
 
 export async function disconnect() {
-  if (connection?.remembered) {
-    try {
-      await writeSetting("ai", undefined);
-    } catch {
-      throw Error("未能清除已保存的 AI 配置，请检查浏览器存储后重试。");
-    }
+  // A different tab may have saved a connection while this one was temporary.
+  forget();
+  try {
+    await writeSetting("ai", undefined);
+  } catch {
+    throw Error("本页 AI 已关闭，但无法确认已清除浏览器中的配置。请检查存储后重试。");
+  } finally {
     channel?.postMessage("changed");
   }
-  forget();
 }
 export function permitted(id?: number) {
   return !!connection && connection.id === id;

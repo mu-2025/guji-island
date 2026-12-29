@@ -116,10 +116,18 @@ try {
   assert(!permitted(id + 1));
   assert.equal(await readSetting("chinese"), false);
   assert.equal(await readSetting("tone"), "warm");
+  // A temporary connection may coexist with credentials saved by another tab.
+  await writeSetting("ai", record);
+  await configure("https://temporary.invalid/v1", "temporary", "", false);
+  assert(permitted(id + 2));
+  await disconnect();
+  assert.equal(await readSetting("ai"), undefined);
+  await restoreConnection();
+  assert(!permitted(id + 3));
   new Uint8Array(record.ciphertext)[0] ^= 1;
   await writeSetting("ai", record);
   await restoreConnection();
-  assert(!permitted(id + 2));
+  assert(!permitted(id + 3));
   assert.equal(calls, before + 1);
   console.log(
     "Browser AI: settings migration, encrypted restore, clear, consent and stale queue checks passed.",

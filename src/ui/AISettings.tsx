@@ -52,6 +52,7 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
   const [open, set] = useState(false);
   const [error, warn] = useState("");
   const [saving, setSaving] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const current = useConnection();
   const [provider, select] = useState<typeof custom>();
   const activeProvider = providers.find((item) => item.endpoint === current?.endpoint);
@@ -87,27 +88,35 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
               记住配置后，密钥会加密保存在此浏览器。同一浏览器档案的使用者都能调用，请勿在共享设备上保存。
             </div>
           </div>
-          {current ? (
+          {current || clearing ? (
             <>
-              <strong className="connection-state">
-                <ShieldCheck size={18} />
-                {activeProvider?.name ?? custom.name} 已启用 ·{" "}
-                {current.remembered ? "已保存在此浏览器" : "仅当前页面"}
-              </strong>
-              <p>
-                模型　{current.model}
-                <br />
-                接口　{current.endpoint}
-              </p>
-              <p>内置指令优先在本地执行。其他英语指令会发给上面的服务。更换接口前请先关闭并清除配置。</p>
+              {current && (
+                <>
+                  <strong className="connection-state">
+                    <ShieldCheck size={18} />
+                    {activeProvider?.name ?? custom.name} 已启用 ·{" "}
+                    {current.remembered ? "已保存在此浏览器" : "仅当前页面"}
+                  </strong>
+                  <p>
+                    模型　{current.model}
+                    <br />
+                    接口　{current.endpoint}
+                  </p>
+                  <p>
+                    内置指令优先在本地执行。其他英语指令会发给上面的服务。更换接口前请先关闭并清除配置。
+                  </p>
+                </>
+              )}
               <button
                 className="sheet-action clear-ai"
                 disabled={busy || saving}
                 onClick={async () => {
                   setSaving(true);
+                  setClearing(true);
+                  g.cancelReply();
                   try {
                     await disconnect();
-                    g.cancelReply();
+                    setClearing(false);
                     close();
                   } catch (err) {
                     warn(err instanceof Error ? err.message : "清除失败，请重试。");
@@ -116,7 +125,7 @@ export function AISettings({ g, home = false }: { g: Game; home?: boolean }) {
                   }
                 }}
               >
-                关闭 AI 并清除配置
+                {clearing ? (saving ? "正在清除…" : "重试清除配置") : "关闭 AI 并清除配置"}
               </button>
             </>
           ) : !provider ? (
