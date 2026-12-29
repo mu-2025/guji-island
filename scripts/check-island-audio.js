@@ -74,7 +74,16 @@ async (page) => {
       window.starts.some((s) => s.loop && s.duration > 40) &&
       window.starts.some((s) => s.loop && s.duration < 9),
   );
-  for (const track of ["rain", "prompts", "dusk", "wind", "snow"])
+  await page.locator(".choices button").filter({ hasText: /雷雨/ }).click();
+  await page.waitForFunction(
+    () => window.starts.some((s) => !s.loop && Math.abs(s.duration - 6) < 0.01),
+    undefined, { timeout: 20000 },
+  );
+  await page.waitForFunction(
+    () => window.starts.some((s) => !s.loop && Math.abs(s.duration - 4) < 0.01),
+    undefined, { timeout: 25000 },
+  );
+  for (const track of ["rain", "prompts", "dusk", "wind", "snow", "waves", "thunder", "bolt"])
     if (!requests.some((name) => name.includes("/" + track + "-"))) throw Error("Missing " + track);
   if (
     requests.some(
@@ -84,5 +93,7 @@ async (page) => {
     throw Error("Unexpected model or synthesis request");
   await button("声音管理").click();
   await button("关闭所有声音").click();
+  await button("关闭雷声").click();
+  await button("关闭海浪声").click();
   return [await status(), requests.filter((s) => /mp3|bin/.test(s))];
 }

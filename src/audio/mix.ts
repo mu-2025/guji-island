@@ -6,10 +6,13 @@ import grove from "./grove.mp3";
 import dusk from "./dusk.mp3";
 import wind from "./wind.mp3";
 import rain from "./rain.mp3";
+import waves from "./waves.mp3";
+import thunder from "./thunder.mp3";
+import bolt from "./bolt.mp3";
 import snow from "./snow.mp3";
 
 const key = "guji-audio-" + profileId;
-export const defaults = { voice: 100, music: 15, rain: 6, wind: 3, snow: 5 };
+export const defaults = { voice: 100, music: 15, rain: 6, wind: 3, snow: 5, thunder: 9, waves: 3 };
 export type Channel = keyof typeof defaults;
 export const channels = Object.keys(defaults) as Channel[];
 let settings = { muted: false, volume: { ...defaults }, off: [] as Channel[] };
@@ -72,7 +75,7 @@ export function resetVolumes() {
   save({ ...settings, volume: { ...defaults }, off: [] });
 }
 
-const files = { cove, grove, dusk, wind, rain, snow };
+const files = { cove, grove, dusk, wind, rain, snow, waves, thunder, bolt };
 type Track = keyof typeof files;
 const live = new Map<Track, { node: AudioBufferSourceNode; level: GainNode }>();
 const loading = new Set<Track>();
@@ -121,6 +124,7 @@ export function levels(weather: Sky, strength: number, night: boolean, dayTrack:
   put(music, volume("music") * (weather === "storm" ? 0.65 : 1));
   if (weather === "rain" || weather === "storm")
     put("rain", volume("rain") * (weather === "storm" ? 1 : 0.8));
+  if (weather === "clear" || weather === "fog") put("waves", volume("waves"));
   if (weather === "snow") put("snow", volume("snow"));
   if (strength >= 1 || weather === "storm")
     put("wind", volume("wind") * (weather === "storm" ? 1 : Math.min(1, strength / 2)));
@@ -129,7 +133,9 @@ export function levels(weather: Sky, strength: number, night: boolean, dayTrack:
 
 function mix() {
   if (!scene || scene.quiet || document.hidden || settings.muted) return {};
-  return levels(scene.weather, scene.wind, scene.night, nextDayTrack);
+  const targets = levels(scene.weather, scene.wind, scene.night, nextDayTrack);
+  if (strike && canStrike()) targets[strike] = volume("thunder");
+  return targets;
 }
 
 // Keep only the current soundscape decoded while the arrival screen is open.
@@ -152,6 +158,7 @@ function decode(ctx: AudioContext, track: Track) {
 }
 export async function readyTracks(weather: Sky, wind: number, night: boolean) {
   const tracks = Object.keys(levels(weather, wind, night, nextDayTrack)) as Track[];
+  if (weather === "storm" && volume("thunder")) tracks.push("thunder", "bolt");
   if (!tracks.length) return;
   unlockSound();
   const ctx = context;
@@ -161,31 +168,51 @@ export async function readyTracks(weather: Sky, wind: number, night: boolean) {
 export function needsGesture() {
   return !!context && context.state !== "running" && !muted();
 }
+// A flash lasts several frames. Space out strikes in real time even at fast game speeds.
+let strike: "thunder" | "bolt" | undefined;
+let nextStrike = 0;
+let distant = true;
+export function onLightning() {
+  if (!context || context.state !== "running" || !canStrike() || speaking || strike) return;
+  if (context.currentTime < nextStrike) return;
+  nextStrike = context.currentTime + 9;
+  strike = distant ? "thunder" : "bolt";
+  distant = !distant;
+  sync();
+}
+function canStrike() {
+  return scene?.weather === "storm" && !scene.quiet && !document.hidden && volume("thunder");
+}
+
 async function start(ctx: AudioContext, track: Track) {
   loading.add(track);
   try {
     const buffer = await decode(ctx, track);
-    staged.delete(track);
+    const once = track === "thunder" || track === "bolt";
+    if (!once) staged.delete(track);
     const target = mix()[track];
     if (!target || !master) return;
     const node = ctx.createBufferSource();
     const level = ctx.createGain();
     node.buffer = buffer;
-    node.loop = track !== "cove" && track !== "grove";
+    node.loop = !once && track !== "cove" && track !== "grove";
     node.connect(level).connect(master);
-    level.gain.value = 0;
+    level.gain.value = once ? target : 0;
     level.gain.setTargetAtTime(target, ctx.currentTime, 0.35);
     node.onended = () => {
       node.disconnect();
       level.disconnect();
       if (live.get(track)?.node !== node) return;
       live.delete(track);
-      nextDayTrack = track === "cove" ? "grove" : "cove";
+      if (once) strike = undefined;
+      else if (track === "cove" || track === "grove")
+        nextDayTrack = track === "cove" ? "grove" : "cove";
       sync();
     };
-    node.start();
+    node.start(ctx.currentTime + (track === "thunder" ? 0.55 : track === "bolt" ? 0.15 : 0));
     live.set(track, { node, level });
   } catch {
+    if (track === strike) strike = undefined;
     /* Missing ambience must never block the game. */
   } finally {
     loading.delete(track);
@@ -194,6 +221,7 @@ async function start(ctx: AudioContext, track: Track) {
 
 function sync() {
   if (!context || !master) return;
+  if (!canStrike()) strike = undefined;
   const wanted = mix();
   const now = context.currentTime;
   const silent = !scene || scene.quiet || document.hidden || settings.muted;
@@ -203,7 +231,7 @@ function sync() {
   for (const [track, { node, level }] of live) {
     const amount = wanted[track];
     const disabled = !volume(
-      track === "cove" || track === "dusk" || track === "grove" ? "music" : track,
+      track === "cove" || track === "dusk" || track === "grove" ? "music" : track === "bolt" ? "thunder" : track,
     );
     level.gain.setTargetAtTime(amount || 0, now, disabled ? 0.01 : 0.2);
     if (!amount) {

@@ -35,6 +35,7 @@ export type Pin = {
   scale: number;
 };
 type Bindings = DragBindings & {
+  onLightning?: () => void;
   waitingForSound?: () => boolean;
   onFirstScene?: (complete: boolean) => void;
   onSlow: () => boolean;
@@ -417,8 +418,10 @@ export class Stage {
       air.weather === "storm" &&
       this.ui.speed() &&
       Math.cos(this.anim * 1.13 + Math.sin(this.anim * 0.27)) > 0.997
-    )
+    ) {
+      if (this.flashLight < 0.1) this.ui.onLightning?.();
       this.flashLight = 0.53;
+    }
     this.hemi.intensity += this.flashLight;
     this.flashLight *= Math.exp(-5 * dt);
     mix(this.sun.color, n, dusk, "#fff9e0", "#ffb96d", "#89adff");

@@ -65,4 +65,7 @@ dist-lite/
 !/src/audio/rain.mp3
 !/src/audio/snow.mp3
 !/src/audio/prompts.mp3
+!/src/audio/waves.mp3
+!/src/audio/bolt.mp3
+!/src/audio/thunder.mp3
 !/src/audio/wind.mp3

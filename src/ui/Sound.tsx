@@ -3,6 +3,8 @@ import {
   VolumeX,
   Music2,
   CloudRain,
+  CloudLightning,
+  Waves,
   Wind,
   Snowflake,
   Speech,
@@ -35,8 +37,8 @@ import { lite } from "../edition";
 import { Sheet } from "./Sheet";
 import "./sound.css";
 
-const names = { music: "背景音乐", voice: "英语朗读", wind: "风声", rain: "雨声", snow: "雪声" };
-const icons = { music: Music2, voice: Speech, wind: Wind, rain: CloudRain, snow: Snowflake };
+const names = { music: "背景音乐", voice: "英语朗读", wind: "风声", rain: "雨声", snow: "雪声", thunder: "雷声", waves: "海浪声" };
+const icons = { music: Music2, voice: Speech, wind: Wind, rain: CloudRain, snow: Snowflake, thunder: CloudLightning, waves: Waves };
 
 function Mixer() {
   const sound = useSound();

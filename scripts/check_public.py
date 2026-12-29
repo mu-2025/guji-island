@@ -33,6 +33,9 @@ def git(*args):
 
 # Exact reviewed exports only. Raw recordings and other audio stay private.
 AUDIO = {
+    "src/audio/thunder.mp3": "918f7ec02d89a906648ad136c47eed34d9eec5d2ded0af4cb0ee857b24963f8f",
+    "src/audio/bolt.mp3": "a0e45a1d3323fb8d6357561e07247a776ef7bf6efa73f5bd9f718257c0b8e36d",
+    "src/audio/waves.mp3": "0cc21d02189ee7cb6513f238b7f2778a1c9920727aebcff70393692f797bf85c",
     "src/audio/cove.mp3": "a21e495f8e43f0438921aac9b6799feb840189d5f0f6617a635b08abf08edcec",
     "src/audio/dusk.mp3": "61ecde24ae6447cdd4b54fc09c18a627e20cbba154c1a70fada5233fd6310616",
     "src/audio/grove.mp3": "d52ff9a881b3b089fdbf716005dde064c1039b7fb24332f7f2124e228602f264",

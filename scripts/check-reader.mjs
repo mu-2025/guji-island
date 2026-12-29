@@ -60,7 +60,11 @@ try {
   assert.match(errors[0], /特效/);
   assert.equal(spoken.length, 3);
   const { levels,volume,toggleSound,setVolume,resetVolumes } = await server.ssrLoadModule("/src/audio/mix.ts");
-  assert.deepEqual(levels("clear", 0.9, false, "cove"), {cove:0.15});
+  assert.deepEqual(levels("clear", 0.9, false, "cove"), {cove:0.15,waves:0.03});
+  assert.equal(levels("storm",2,true,"cove").waves,undefined);
+  toggleSound("waves");
+  assert.equal(levels("fog",0,true,"cove").waves,undefined);
+  toggleSound("waves");
   assert.equal(levels("storm",2,true,"cove").wind,0.03);
   assert.equal(levels("storm",2,true,"cove").rain,0.06);
   toggleSound("wind");

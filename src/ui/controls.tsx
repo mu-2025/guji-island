@@ -1,3 +1,4 @@
+import { onLightning } from "../audio/mix";
 import { SoundButton } from "./Sound";
 import { lite } from "../edition";
 import {
@@ -108,6 +109,7 @@ export function Scene({ g }: { g: Game }) {
     try {
       stage = new Stage(canvas.current!, {
         world: () => g.w,
+        onLightning,
         waitingForSound: () => g.arriving,
         onFirstScene: lite
           ? (complete) => {
