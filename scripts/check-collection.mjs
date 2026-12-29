@@ -18,7 +18,26 @@ try {
   const { program } = await use("bridge/factory");
   const { lawVM } = await use("bridge/law-vm");
   const { openScene } = await use("bridge/art-vm");
-  const { start, native } = await use("engine/library");
+  const { start, native, capacity, make } = await use("engine/library");
+  const { FrameRate } = await use("art/frame-rate");
+  const monitor = new FrameRate();
+  let warnings = 0;
+  let time = 0;
+  function render(count, fps) {
+    for (let i = 0; i < count; i++) {
+      monitor.sample(time, () => ++warnings > 0);
+      time += 1000 / fps;
+    }
+  }
+  render(101, 20);
+  monitor.reset();
+  render(100, 20);
+  render(100, 40);
+  assert.equal(warnings, 0);
+  render(150, 20);
+  assert.equal(warnings, 1);
+  render(200, 20);
+  assert.equal(warnings, 1);
   const { prepare } = await use("engine/revisions");
   const { edit, inspectWork } = await use("engine/changes");
   const { advance, jobs } = await use("engine/rules");
@@ -91,6 +110,23 @@ try {
     }
   }
   console.log(collection.length + " designs rendered");
+  {
+    const world = start("Capacity", "blank", 42);
+    const add = () => quick(world, native, "Add a " + collection[0].en + ".");
+    const lib = await apply(world, add());
+    world.entities.at(-1).data.hidden = true;
+    const spec = lib[collection[0].kind];
+    while (world.entities.length < 120) make(world, spec, 0, 0);
+    await apply(world, add(), lib);
+    const slots = capacity(world);
+    assert.equal(slots.custom, 120);
+    assert.equal(slots.maxCustom, 120);
+    assert.equal(slots.maxTotal, 144);
+    await assert.rejects(apply(structuredClone(world), add(), lib), /最多 120 件/);
+    while (world.entities.length < 144) make(world, native.grove, 0, 0);
+    assert.equal(capacity(world).total, 144);
+    assert.throws(() => make(world, native.grove, 0, 0), /144 个物体/);
+  }
   for (const group of scenes) {
     const world = start("Demo", "island", 42);
     const a = assemble(group),

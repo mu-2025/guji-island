@@ -281,7 +281,7 @@ export const size = (e: Entity) => cap(num(e, "size", 1), 0.08, 5);
 export const movable = (e: Entity) => e.movable !== false;
 export const visible = (e: Entity) => attr(e, "visible") !== false && attr(e, "hidden") !== true;
 export const one = (w: World, id?: string) => w.entities.find((e) => e.id === id);
-export const MAX_OBJECTS = 72;
+export const MAX_OBJECTS = 144;
 export function trace(w: World, t: Omit<Trace, "no" | "time" | "parents"> & { parents?: number[] }) {
   const parents = t.parents ?? t.actors.map((id) => one(w, id)?.cause).filter((a): a is number => !!a);
   const entry: Trace = {

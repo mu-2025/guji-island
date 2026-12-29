@@ -1,4 +1,5 @@
 import * as T from "three";
+import { FrameRate } from "./frame-rate";
 import { overview } from "./framing";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
@@ -33,6 +34,7 @@ export type Pin = {
   scale: number;
 };
 type Bindings = DragBindings & {
+  onSlow: () => boolean;
   selected: () => string | undefined;
   speed: () => number;
   onError: (s: string, id?: string, frame?: import("../repair/types").FailedFrame) => void;
@@ -62,6 +64,7 @@ export class Stage {
   private width = 1;
   private height = 1;
   private frame = 0;
+  private rate = new FrameRate();
   private prev = 0;
   private anim = 0;
   private boot = 0;
@@ -217,6 +220,7 @@ export class Stage {
     }
     canvas.addEventListener("webglcontextlost", this.lost);
     canvas.addEventListener("webglcontextrestored", this.restored);
+    document.addEventListener("visibilitychange", this.rate.reset);
     this.frame = requestAnimationFrame(this.tick);
   }
   private dust(a: Float32Array, size: number, color: string, opacity: number) {
@@ -701,6 +705,8 @@ export class Stage {
       }
     }
     this.gl.render(this.scene, this.camera);
+    if (init || !speed) this.rate.reset();
+    else this.rate.sample(performance.now(), this.ui.onSlow);
     if (!this.canvas.dataset.painted) this.canvas.dataset.painted = "yes";
     const mark = this.ui.highlight?.();
     const pin = a || (mark && this.actors.get(mark)) || this.actors.get("guji");
@@ -728,6 +734,7 @@ export class Stage {
     this.jump++;
   }
   dispose() {
+    document.removeEventListener("visibilitychange", this.rate.reset);
     cancelAnimationFrame(this.frame);
     this.ro.disconnect();
     this.drag.dispose();

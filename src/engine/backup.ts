@@ -204,6 +204,7 @@ export async function restoreCopy(file: File, library: Library, signal: AbortSig
       world,
       world.entities.map((e) => e.id),
       signal,
+      "validate",
     );
     signal.throwIfAborted();
     return { world, assets, lib, takes };

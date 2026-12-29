@@ -47,7 +47,13 @@ export function dropDrafts() {
   for (const { model } of ready.values()) model.dispose();
   ready.clear();
 }
-export async function preloadArt(lib: Library, w: World, ids: string[], signal: AbortSignal) {
+export async function preloadArt(
+  lib: Library,
+  w: World,
+  ids: string[],
+  signal: AbortSignal,
+  mode: "preload" | "validate" = "preload",
+) {
   const generation = draftGeneration;
   const created = w.entities.filter((e) => !!lib[visual(e)].source && ids.includes(e.id));
   const todo = created.slice();
@@ -60,6 +66,11 @@ export async function preloadArt(lib: Library, w: World, ids: string[], signal: 
             code = program(s, e);
           const model = await new Creation().load(code, signal);
           if (signal.aborted || generation !== draftGeneration) {
+            model.dispose();
+            continue;
+          }
+          // Backups can contain a second full island while the current one is still running.
+          if (mode === "validate") {
             model.dispose();
             continue;
           }

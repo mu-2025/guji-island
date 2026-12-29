@@ -7,9 +7,9 @@ import { StudyEntry } from "./Learning";
 import { useState } from "react";
 import { blank } from "../bridge/protocol";
 import type { Game } from "../engine/game";
-import { hints, seasons } from "../engine/library";
+import { hints, MAX_CUSTOM, seasons } from "../engine/library";
 import type { Recipe } from "../engine/types";
-import { clock, one } from "../engine/types";
+import { clock, MAX_OBJECTS, one } from "../engine/types";
 import { gotoInput, section } from "./Atlas";
 function Toggle({ on, label, toggle }: { on: boolean; label: string; toggle: () => void }) {
   return (
@@ -345,8 +345,8 @@ export function Help({ g }: { g: Game }) {
         设置」开启原声留存。导出世界不含录音，录制回放则使用所选声音。请不要输入隐私信息。
       </p>
       <p>
-        本机最多容纳 72 个实体，其中内置和自创造物合计最多 12
-        个。法则以游戏分钟为单位运行，部分效果需要播放时间才能看到。离开页面后世界暂停。
+        每个世界最多容纳 {MAX_OBJECTS} 个实体，其中内置和自创造物合计最多 {MAX_CUSTOM} 件。
+        隐藏的造物仍占名额。法则以游戏分钟为单位运行，部分效果需要播放时间才能看到。离开页面后世界暂停。
       </p>
       <button className="action wide" onClick={() => g.panel("worlds")}>
         切换或新建世界

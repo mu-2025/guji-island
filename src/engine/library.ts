@@ -146,7 +146,7 @@ export const numberName = (w: World, s: Species) => {
   while (w.entities.some((e) => e.name === name)) name = s.en + " " + ++index;
   return name;
 };
-export const MAX_CUSTOM = 12;
+export const MAX_CUSTOM = 120;
 export const customObjects = (w: World) => w.entities.filter((e) => !native[visual(e)]);
 export function capacity(w: World) {
   const custom = customObjects(w);
