@@ -1,5 +1,6 @@
 """Check the Git index, including force-added files. Never print matching content."""
 
+import hashlib
 import os
 import re
 import subprocess
@@ -33,10 +34,15 @@ def git(*args):
 def check():
     entries = git("ls-files", "--stage", "-z").split(b"\0")
     flagged = 0
+    # Only the reviewed, silent render of the synthetic starter island is public.
+    cover_hash = "34f5a1a2f844b4358a86f7049deb697e1519513ef8417c958fd76fbbfd2b4b18"
     for entry in filter(None, entries):
         info, name = entry.split(b"\t", 1)
         mode, oid, _ = info.split()
         path = PurePosixPath(name.decode("utf-8", "replace"))
+        if path.as_posix() == "src/ui/island.mp4" and mode == b"100644":
+            if hashlib.sha256(git("cat-file", "blob", oid.decode())).hexdigest() == cover_hash:
+                continue
         if (mode not in (b"100644", b"100755")
                 or PRIVATE_DIRS.intersection(part.lower() for part in path.parts[:-1])
                 or (path.name != ".env.example" and PRIVATE_FILES.fullmatch(path.name))):

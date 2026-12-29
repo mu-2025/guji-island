@@ -208,11 +208,30 @@
   justify-self: center;
   pointer-events: none;
 }
+.home-scene video,
 .home-scene img {
   display: block;
   width: 100%;
   height: auto;
   mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, black 80%, transparent 100%);
+}
+.home-playback {
+  position: absolute;
+  right: 10%;
+  bottom: 7%;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffef5bf;
+  color: #154942;
+  cursor: pointer;
+}
+.home-playback:hover {
+  background: #fffef5;
 }
 .home-quote {
   position: absolute;

@@ -1,6 +1,7 @@
-import { ArrowRight, CloudRain, CircleCheck, LockKeyhole, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, CloudRain, CircleCheck, LockKeyhole, Pause, Play, Sparkles } from "lucide-react";
+import { useRef, useState } from "react";
 import type { Game } from "../engine/game";
+import loop from "./island.mp4";
 import island from "./island.webp";
 import github from "./github.svg";
 import wechatIcon from "./wechat.svg";
@@ -8,6 +9,46 @@ import groupCode from "./guji-group.webp";
 import wechat from "./guji-wechat.webp";
 import { AISettings } from "./AISettings";
 import { Sheet } from "./Sheet";
+
+function IslandLoop() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [autoplay] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const description = "咕叽和两只绒团在橡果屋前，四周环绕果树、花丛和海浪";
+  if (failed) return <img src={island} width="1200" height="900" alt={description} />;
+  return (
+    <>
+      <video
+        ref={video}
+        src={loop}
+        poster={island}
+        width="1024"
+        height="768"
+        aria-label={description}
+        autoPlay={autoplay}
+        preload="none"
+        muted
+        playsInline
+        loop
+        onPlaying={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onError={() => setFailed(true)}
+      />
+      <button
+        className="home-playback"
+        aria-label={playing ? "暂停小岛动画" : "播放小岛动画"}
+        onClick={() => {
+          const player = video.current;
+          if (player?.paused) void player.play().catch(() => setPlaying(false));
+          else player?.pause();
+        }}
+      >
+        {playing ? <Pause size={16} /> : <Play size={16} />}
+      </button>
+    </>
+  );
+}
 
 function HomeLinks() {
   const [open, setOpen] = useState(false);
@@ -97,12 +138,7 @@ export function Home({ g }: { g: Game }) {
           </h1>
         </div>
         <div className="home-scene">
-          <img
-            src={island}
-            width="1200"
-            height="900"
-            alt="咕叽和两只绒团在橡果屋前，四周环绕果树、花丛和海浪"
-          />
+          <IslandLoop />
           <div className="home-quote">
             <CloudRain size={23} color="#218a9d" fill="#abebfb" />
             Make it rain!
