@@ -227,7 +227,7 @@
   background: #fffef7;
   border: 1px solid white;
   width: min(460px, calc(100% - var(--left) - var(--right) - 32px));
-  max-height: min(70dvh, calc(100dvh - var(--top) - var(--bottom) - 24px));
+  max-height: min(var(--sheet-height, 70dvh), calc(100dvh - var(--top) - var(--bottom) - 24px));
   margin: auto;
   padding: 0;
   border-radius: 25px;
@@ -484,4 +484,61 @@ html[data-layout="portrait"] .home-intro small {
     width: 30px;
     padding-inline: 0;
   }
+}
+
+.island-sheet:has(.ai-privacy) {
+  --sheet-height: 90dvh;
+}
+.ai-privacy {
+  display: flex;
+  gap: 9px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  background: #dcf6ea;
+  border: 1px solid #a6e1cb;
+  border-radius: 15px;
+  color: #155b50;
+  font-size: 13px;
+}
+.ai-privacy svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ai-privacy strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 3px;
+}
+.ai-providers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.ai-providers button {
+  min-height: 44px;
+  border-radius: 13px;
+  background: white;
+  border: 1px solid #c9ded6;
+  color: #155b50;
+  font-size: 14px;
+  font-weight: 650;
+}
+.ai-providers button:last-child {
+  grid-column: 1 / -1;
+  border-style: dashed;
+}
+.ai-providers button:hover {
+  background: #e5f7ef;
+  border-color: var(--teal);
+}
+.ai-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ai-selection button {
+  color: var(--teal);
+  font-size: 14px;
+  min-height: 36px;
+  background: transparent;
 }
