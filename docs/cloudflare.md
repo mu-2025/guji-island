@@ -42,6 +42,8 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ## 发布到 Cloudflare
 
+合并 PR 后，GitHub Actions 自动构建并保存[两个版本的下载包](releases.md)。官方站点只在目标主线提交通过检查、维护者对该版本单独确认后手动发布。下列部署命令不要放进自动构建流程。
+
 [Wrangler 配置](../wrangler.jsonc) 只选择 `dist-lite/`，使用 [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/get-started/) 提供静态文件。官方站点的[自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 在 Cloudflare 控制台绑定到 `guji-island`，仓库配置不写入该绑定。不要上传整个源码目录或本机服务配置。构建后运行预检。
 
 ```sh

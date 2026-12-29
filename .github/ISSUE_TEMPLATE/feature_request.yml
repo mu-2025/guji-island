@@ -1,0 +1,26 @@
+name: 提议新玩法
+description: 建议新的造物、互动、AI 适配方式或体验改进
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 你希望在岛上做什么？
+      description: 可以从一句英文指令或一段操作开始。请勿粘贴私人对话。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 如何判断这个功能符合预期？
+      description: 希望岛上发生什么变化？离线时也能使用吗？
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 希望支持哪个版本？
+      options:
+        - 两个版本
+        - 在线轻量版
+        - 本地完整版

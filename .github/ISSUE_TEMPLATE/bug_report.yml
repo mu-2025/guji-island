@@ -1,0 +1,42 @@
+name: 报告问题
+description: 描述一个可以复现的游戏、安装或存档问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请使用新建的测试世界。不要上传存档、录音、私人对话、密钥或带个人路径的日志。
+        安全漏洞请使用[私密报告](https://github.com/mu-2025/guji-island/security/advisories/new)。
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 出现问题的版本
+      options:
+        - 在线轻量版
+        - 本地完整版
+        - 两个版本
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 系统、浏览器及版本
+      description: 本地版请尽量附上构建号或提交号。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 如何从一个新世界复现？
+      placeholder: |
+        1. 打开「万物 → 从造物库添加」
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期结果和实际结果
+      description: 如果涉及界面，请注明横屏或竖屏。
+    validations:
+      required: true

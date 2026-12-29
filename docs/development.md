@@ -1,6 +1,6 @@
 # 咕叽岛 · 开发说明
 
-[首次构建与运行](../README.md) · [接入 Agent 或 API](providers.md)
+[首次构建与运行](../README.md) · [贡献指南](../CONTRIBUTING.md) · [接入 Agent 或 API](providers.md) · [主线构建与发布](releases.md)
 
 ## 一条指令如何改变世界
 
