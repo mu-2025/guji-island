@@ -1,10 +1,11 @@
 // Browser-direct Chat Completions endpoints. No discovery requests before consent.
+export const deepSeek = {
+  name: "DeepSeek",
+  endpoint: "https://api.deepseek.com/chat/completions",
+  model: "deepseek-flash",
+};
 export const providers = [
-  {
-    name: "DeepSeek",
-    endpoint: "https://api.deepseek.com/chat/completions",
-    model: "deepseek-flash",
-  },
+  deepSeek,
   {
     name: "千问（北京）",
     endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",

@@ -5,8 +5,20 @@ Math.random = (() => {
   return () => ((n = Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296;
 })();
 function build(source) {
-  const root = new THREE.Group();
-  const api = Function("THREE", "root", '"use strict";\n' + source)(THREE, root) || {};
+  // Each scene has its own VM. Track groups only while constructing its first frame.
+  let groups = [];
+  class Group extends THREE.Group {
+    constructor() {
+      super();
+      groups?.push(this);
+    }
+  }
+  const root = new Group();
+  const api = Function(
+    "THREE",
+    "root",
+    '"use strict";\nconst {RoundedBoxGeometry, ParametricGeometry, mergeVertices} = THREE;\n' + source,
+  )({ ...THREE, Group }, root) || {};
   const nodes = [],
     geos = [],
     specs = [],
@@ -62,6 +74,16 @@ function build(source) {
     root.updateMatrixWorld(true);
   }
   update(0, 0);
+  // Some factories build a complete model in a local group (even named "root")
+  // and never attach it. Only adopt an unambiguous top-level tree.
+  if (!root.parent && !root.children.length) {
+    const trees = groups.filter((g) => g !== root && !g.parent && g.children.length);
+    if (trees.length === 1) {
+      root.add(trees[0]);
+      root.updateMatrixWorld(true);
+    }
+  }
+  groups = undefined;
   root.traverse(add);
   // Offload repeated normal calculations to native Three.js in the render loop.
   for (const g of geos)

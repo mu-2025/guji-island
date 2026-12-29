@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import limits from "../../service/limits.json";
+import { deepSeek } from "./aiProviders";
 
 type Connection = { endpoint: string; model: string; id: number };
 // Keep credentials outside Game, IndexedDB, preferences, and exported worlds.
@@ -88,6 +89,7 @@ export async function complete(id: number, text: string, scene: object, signal: 
         body: JSON.stringify({
           model: config.model,
           stream: false,
+          ...(config.endpoint === deepSeek.endpoint ? { thinking: { type: "disabled" } } : {}),
           messages: [
             { role: "system", content: system },
             {

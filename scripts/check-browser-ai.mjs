@@ -49,6 +49,7 @@ try {
   assert.equal(body.options.credentials, "omit");
   assert.equal(body.options.redirect, "error");
   assert.equal(body.options.headers.Authorization, "Bearer test-only-value");
+  assert(!("thinking" in JSON.parse(body.options.body)));
   assert.doesNotMatch(
     body.options.body,
     /private-(?:world|request|event|answer|asset|recording)|test-only-value/,
@@ -66,7 +67,10 @@ try {
     await browserTurn(index + 3, world, library, "Hello", undefined, new AbortController().signal);
     assert.equal(body.url, provider.endpoint);
     assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
-    assert.equal(JSON.parse(body.options.body).model, provider.model);
+    const payload = JSON.parse(body.options.body);
+    assert.equal(payload.model, provider.model);
+    if (provider.name === "DeepSeek") assert.deepEqual(payload.thinking, { type: "disabled" });
+    else assert(!("thinking" in payload));
     assert.doesNotMatch(body.options.body, /fake-key-/);
   }
   disconnect();

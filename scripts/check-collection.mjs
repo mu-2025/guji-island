@@ -24,6 +24,37 @@ try {
   const { advance, jobs } = await use("engine/rules");
   const { Shape } = await use("bridge/shape");
   const mod = await newQuickJSWASMModuleFromVariant(variant);
+  // Synthetic factories exercise the same guest wrapper as model-generated assets.
+  function renderFactory(source) {
+    const scene = openScene(mod, program({ source, defaults: {} }, { data: {} }));
+    const shape = new Shape();
+    try {
+      shape.unpack(scene.render({ t: 0, dt: 0 }, true));
+      shape.first = false;
+      const initial = shape.nodes.map((node) => node.matrix.clone());
+      shape.unpack(scene.render({ t: 1, dt: 0 }));
+      return initial.map((m, i) => !m.equals(shape.nodes[i].matrix));
+    } finally {
+      scene.close();
+      shape.dispose();
+    }
+  }
+  const mesh = "new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())";
+  for (const name of ["model", "root"]) {
+    assert.deepEqual(
+      renderFactory(`
+        const ${name} = new THREE.Group(), pivot = new THREE.Group();
+        ${name}.add(${mesh}, pivot);
+        pivot.add(${mesh});
+        return { update(t) { pivot.rotation.x = t; } };
+      `),
+      [false, true],
+    );
+  }
+  const spare = `new THREE.Group().add(${mesh});`;
+  assert.deepEqual(renderFactory(`root.add(${mesh}); ${spare}`), [false]);
+  assert.throws(() => renderFactory(spare + spare), /No visible meshes/);
+  assert.throws(() => renderFactory("new THREE.Group();"), /No visible meshes/);
   async function apply(world, work, lib = native) {
     await installDesigns(work, lib, structuredClone(world));
     prepare(world, lib, work, undefined, "Add a design");
