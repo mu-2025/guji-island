@@ -1,3 +1,5 @@
+import { validatePrograms } from "./living/programs";
+import { validateMind } from "./living/brain";
 import { uuid } from "./storage";
 import type { Take } from "../cinema/memory";
 import { coaching } from "./english";
@@ -30,6 +32,7 @@ function validateWorld(world: World, lib: Library) {
         Number.isFinite(e.facing),
     );
     ids.add(e.id);
+    if (e.mind != null) validateMind(e.mind);
     check(
       typeof e.name === "string" &&
         !!e.name &&
@@ -129,6 +132,7 @@ function validateWorld(world: World, lib: Library) {
         layer.values = data(layer.values);
       }
     }
+  validatePrograms(world);
   check(typeof world.traits === "object" && !!world.traits);
 }
 export const BACKUP_APP = "guji-island";
@@ -139,7 +143,7 @@ export async function restoreCopy(file: File, library: Library, signal: AbortSig
     return v;
   });
   // Read version 1 backups written before the project was renamed.
-  check((input.app === BACKUP_APP || input.app === "guji-genesis") && input.version === 1);
+  check((input.app === BACKUP_APP || input.app === "guji-genesis") && [1, 2].includes(input.version));
   const lib = { ...library },
     assets: Species[] = [];
   check(Array.isArray(input.library) && input.library.length < 350);

@@ -1,5 +1,7 @@
+import { RelationEditor } from "./RelationEditor";
+import { Programs } from "./Programs";
 import { lite } from "../edition";
-import { ArrowRight, Feather, Pencil, Trash2, Volume2, Wrench } from "lucide-react";
+import { ArrowRight, Feather, Pencil, Trash2, Wrench } from "lucide-react";
 import { explain } from "../repair/explain";
 import { StudyEntry } from "./Learning";
 import { useState } from "react";
@@ -73,8 +75,11 @@ export function Laws({ g }: { g: Game }) {
           <ArrowRight size={17} />
         </button>
       )}
+      <RelationEditor world={g.w} submit={(label, op) => g.apply(label, [op])} />
+      <Programs g={g} laws />
       {section("你制定的法则", <small>{g.w.laws.length} 条</small>)}
       {!g.w.laws.length &&
+        !g.w.programs?.some((p) => p.kind === "relate") &&
         (lite ? (
           <p>在造物库切换到「组合」，添加后就能在这里管理它的法则。</p>
         ) : (
@@ -103,16 +108,6 @@ export function Laws({ g }: { g: Game }) {
               />
             </div>
             <p lang="en">{l.en}</p>
-            {!!l.cues?.length && (
-              <div className="pills">
-                {l.cues.map((words) => (
-                  <button disabled={!l.on} key={words} onClick={() => g.enqueue(words)}>
-                    <Volume2 size={13} />
-                    {words}
-                  </button>
-                ))}
-              </div>
-            )}
             {l.warning && <p className="warn-text">{explain(l.warning)}</p>}
             <button
               className="link"
@@ -346,8 +341,8 @@ export function Help({ g }: { g: Game }) {
       </p>
       <p>
         自由创作会把指令、场景、近期对话和相关代码交给配置的 AI
-        服务。仅开启语音接入后才会把原声交给它。单次录音最多 120
-        秒。可在「我的世界 → 设置」开启原声留存。导出世界不含录音，录制回放则使用所选声音。请不要输入隐私信息。
+        服务。仅开启语音接入后才会把原声交给它。单次录音最多 120 秒。可在「我的世界 →
+        设置」开启原声留存。导出世界不含录音，录制回放则使用所选声音。请不要输入隐私信息。
       </p>
       <p>
         本机最多容纳 72 个实体，其中内置和自创造物合计最多 12

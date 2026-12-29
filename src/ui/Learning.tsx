@@ -1,3 +1,4 @@
+import { Programs } from "./Programs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Clapperboard,
@@ -294,6 +295,7 @@ export function English({ g }: { g: Game }) {
   const name = one(g.w, selected)?.name;
   return (
     <div className="learning">
+      <Programs g={g} />
       <div className="options lang-tabs">
         {(
           [

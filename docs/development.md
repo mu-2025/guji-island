@@ -11,6 +11,10 @@
 
 本机服务仅供单人使用。不要把它代理到公网。修改脚本执行相关逻辑时保留时间、内存和几何预算，不要用页面的 eval 或外部工具执行生成代码。
 
+## 生物与因果实验
+
+[生物与法则实验场](living-world.md)介绍当前实现、能力范围和回测方法。执行 `pnpm build:habitat` 后可离线打开 `builds/habitat/index.html`。运行 `node scripts/build.mjs && node scripts/check-living.mjs --report` 导出本机合成回测明细。
+
 ## 设计提案
 
 [造物、指令与世界法则](creation-and-causality.md)讨论造型、临时任务和长期因果关系的边界。可在浏览器单独打开[风车实验](../examples/windmill.html)，逐步验证指令到期、停用法则和手动控制的结果。

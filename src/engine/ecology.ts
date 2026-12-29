@@ -1,3 +1,4 @@
+import { live, type Habitat } from "./living/brain";
 import { inland, make, spot } from "./library";
 import { waypoint } from "./navigation";
 import {
@@ -459,9 +460,34 @@ function atmosphere(w: World) {
     }).no;
   }
 }
-export function ecology(w: World, lib: Library, assisted: Set<string>) {
+export function ecology(w: World, lib: Library, assisted: Set<string>, habitat?: Habitat) {
   atmosphere(w);
+  for (const q of w.entities) {
+    if (num(q, "servings") > 0 && num(q, "decay") > 0 && !attr(q, "chilled"))
+      q.data.fresh = cap(num(q, "fresh", 100) - num(q, "decay"), 0, 100);
+  }
+  for (const e of w.entities) {
+    const target = attr(e, "follow");
+    if (typeof target !== "string" || assisted.has(e.id) || !movable(e) || attr(e, "still")) continue;
+    const other = one(w, target);
+    if (other && other !== e && visible(other)) {
+      navigate(w, e, other, other, lib, lib[other.kind].radius * size(other) + 0.38);
+      e.action = "follow";
+      assisted.add(e.id);
+    }
+  }
+  live(w, lib, assisted, habitat);
   for (const e of [...w.entities]) {
+    if (e.role === "walker" && attr(e, "autonomy") === true) {
+      if (
+        e.dest &&
+        e.action === "moving" &&
+        !assisted.has(e.id) &&
+        navigate(w, e, e.dest, undefined, lib, 0)
+      )
+        wait(e, "idle", w.minute);
+      continue;
+    }
     if (e.role === "plant" && w.traits.garden) plant(w, e);
     if (
       ((e.role === "walker" || e.role === "companion") && w.traits.life) ||

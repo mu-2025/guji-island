@@ -30,6 +30,12 @@ function target(w: World, value: string) {
 }
 function mapReferences(work: Work, aliases: Map<string, string>) {
   if (!aliases.size) return;
+  for (const op of work.ops)
+    if (op.control) {
+      const rebind = (path: string) => path.replace(/^[^.]+/, (id) => aliases.get(id) ?? id);
+      op.control.to = rebind(op.control.to);
+      for (const cond of op.control.when ?? []) cond.read = rebind(cond.read);
+    }
   for (const l of work.laws) {
     // Only rewrite literal lookup arguments, never arbitrary identifiers, statements or user strings.
     l.code = l.code.replace(/\b(find|of|spawn)\(\s*(["'])([^"'\\\n]+)\2/g, (token, fn, _, ref) =>
@@ -177,7 +183,15 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
       if (
         raw &&
         assigned.has(raw) &&
-        work.laws.some((l) => l.code.includes(JSON.stringify(raw)) || l.code.includes("'" + raw + "'"))
+        (work.ops.some(
+          (o) =>
+            o.control &&
+            (o.control.to.startsWith(raw + ".") ||
+              o.control.when?.some((t) => t.read.startsWith(raw + "."))),
+        ) ||
+          work.laws.some(
+            (l) => l.code.includes(JSON.stringify(raw)) || l.code.includes("'" + raw + "'"),
+          ))
       )
         throw Error("新旧对象的名字太接近，法则无法区分。请给新对象起一个不同的名字。");
       const id = fresh(raw || "actor", (k) => assigned.has(k));
@@ -185,7 +199,13 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
       op.id = id;
       assigned.add(id);
       for (let i = 2; i <= Math.min(op.count ?? 1, 24); i++) assigned.add(id + "_" + i);
-    } else if (op.id && op.op !== "forget" && op.op !== "enable" && op.op !== "signal") {
+    } else if (
+      op.id &&
+      !["task", "relate", "cancel", "toggle", "persist"].includes(op.op) &&
+      op.op !== "forget" &&
+      op.op !== "enable" &&
+      op.op !== "signal"
+    ) {
       op.id = aliases.get(op.id) ?? target(w, op.id)?.id ?? op.id;
     }
   }

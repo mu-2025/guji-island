@@ -302,6 +302,29 @@ export function Detail({ g }: { g: Game }) {
         {!visible(e) && <span>已隐身</span>}
         {e.origin && <span>来自 {one(g.w, e.origin)?.name || e.origin}</span>}
       </div>
+      {e.role === "walker" && (
+        <div className="paper">
+          <div className="split">
+            <b>自主决策</b>
+            <button
+              role="switch"
+              className="switch"
+              aria-label="自主决策"
+              aria-checked={!!e.data.autonomy}
+              onClick={() =>
+                g.apply("自主决策", [{ op: "change", id: e.id, data: { autonomy: !e.data.autonomy } }])
+              }
+            >
+              <i />
+            </button>
+          </div>
+          {e.data.autonomy && (
+            <p>
+              {e.mind?.why || "播放时间后开始观察"} · 记住 {e.mind?.known.length || 0} 条线索
+            </p>
+          )}
+        </div>
+      )}
       <div className="options">
         <button
           disabled={!free}

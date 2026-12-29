@@ -1,3 +1,5 @@
+import { checkSite } from "./living/blueprint";
+import { checkLimit, install, detach, replayOverlays } from "./living/programs";
 import { checkChange, setMobility, clearPath, place, PositionLocked } from "./position";
 import { movable } from "./types";
 import { operation } from "./records";
@@ -9,8 +11,6 @@ import {
   type Law,
   type Library,
   one,
-  type Role,
-  skies,
   type Species,
   trace,
   unique,
@@ -18,90 +18,8 @@ import {
   type Work,
   type World,
 } from "./types";
-const reserved = new Set([
-  "__proto__",
-  "prototype",
-  "constructor",
-  "valueOf",
-  "toString",
-  "toJSON",
-  "hasOwnProperty",
-]);
-export function key(s: unknown) {
-  return (
-    typeof s === "string" &&
-    /^[A-Za-z][\w-]{0,56}$/.test(s) &&
-    !reserved.has(s) &&
-    !Object.hasOwn(Object.prototype, s)
-  );
-}
-const roles = ["walker", "wing", "plant", "shelter", "object"];
-export function clean(a: unknown, n = 96) {
-  return typeof a === "string"
-    ? a
-        .replace(/[\u0000-\u001f]/g, " ")
-        .trim()
-        .slice(0, n)
-    : "";
-}
-export function coord(v: unknown) {
-  return typeof v === "number" && isFinite(v) && Math.abs(v) <= 18;
-}
-function safeRole(v: unknown, defaultRole: Role = "object"): Role {
-  if (v == null) return defaultRole;
-  if (!roles.includes(String(v))) throw Error("无法识别的生态角色");
-  return v as Role;
-}
-export function data(a: unknown): Data {
-  if (a == null) return {};
-  if (typeof a !== "object" || Array.isArray(a) || Object.keys(a).length > 56)
-    throw Error("属性过多，暂时不能保存");
-  const d: Data = {};
-  for (const [k, v] of Object.entries(a)) {
-    if (!key(k)) throw Error("属性名需要调整");
-    if (typeof v === "number" && isFinite(v)) d[k] = cap(v, -100000, 100000);
-    else if (typeof v === "string") d[k] = clean(v, 110);
-    else if (typeof v === "boolean") d[k] = v;
-    else throw Error("不支持的属性值 " + k);
-  }
-  const limits: Record<string, number[]> = {
-    size: [0.08, 5],
-    growth: [0.04, 1],
-    hunger: [0, 100],
-    joy: [0, 100],
-    energy: [0, 100],
-    fruit: [0, 99],
-    speed: [0, 1],
-    y: [-1, 9],
-    altitude: [-1, 14],
-    yaw: [-100, 100],
-    glow: [0, 6],
-    opacity: [0, 1],
-    nectar: [0, 1],
-    spin: [-15, 15],
-    ripe: [0, 200],
-    seeds: [0, 200],
-    pollen: [0, 200],
-  };
-  for (const [k, [a, b]] of Object.entries(limits)) {
-    if (d[k] === undefined) continue;
-    if (!isFinite(+d[k])) throw Error(k + " 需要数值");
-    d[k] = cap(+d[k], a, b);
-  }
-  for (const k of ["color", "tint"])
-    if (d[k] != null && !/^#[0-9a-f]{6}$/i.test(String(d[k]))) throw Error("请使用六位颜色值");
-  return d;
-}
-export function climate(d: Data) {
-  const r: Data = {};
-  if (d.weather !== undefined) {
-    if (!Object.hasOwn(skies, String(d.weather))) throw Error("无法识别这种天气");
-    r.weather = d.weather;
-  }
-  if (d.wind != null && isFinite(+d.wind)) r.wind = cap(+d.wind, 0, 4);
-  if (d.temperature != null && isFinite(+d.temperature)) r.temperature = cap(+d.temperature, -90, 90);
-  return r;
-}
+import { clean, key, coord, safeRole, climate, data } from "./properties";
+export { clean, key, coord, climate, data } from "./properties";
 export function validateSpecies(s: Species, lib: Library): Species {
   if (!key(s.kind) || lib[s.kind])
     throw Error("这个造型未能安全保存。请选择要修改的对象，或给新物种起一个不同的名字。");
@@ -161,6 +79,10 @@ function changeWorld(w: World, d: Data) {
   }
 }
 export function applyOp(w: World, lib: Library, op: Change) {
+  if (["task", "relate", "cancel", "toggle", "persist"].includes(op.op)) {
+    install(w, op);
+    return [];
+  }
   const d = data(op.data);
   if ((op.x != null && !coord(op.x)) || (op.z != null && !coord(op.z)))
     throw Error("目标点超出沙盘范围。");
@@ -175,12 +97,17 @@ export function applyOp(w: World, lib: Library, op: Change) {
       const id = op.id ? (i === 0 ? op.id : op.id + "_" + (i + 1)) : unique(w, "e");
       if (!key(id) || one(w, id)) throw Error("无法区分同名对象，已保留原来的世界。请换个名字再试。");
       const pos = op.x != null && op.z != null ? { x: op.x, z: op.z } : undefined;
-      const p = pos && i === 0 ? pos : spot(w, lib, s.radius, pos, s.kind === "isle");
+      const footprint = s.radius * cap(Number(d.size ?? s.defaults.size ?? 1), 0.08, 5);
+      let p = pos && i === 0 ? pos : spot(w, lib, footprint, pos, s.kind === "isle");
+      if (s.desc?.startsWith("Blueprint v1")) p = checkSite(w, lib, p, footprint, !pos || i > 0);
       const item = make(w, s, p.x, p.z, {
         id,
         name: clean(op.name, 42) ? clean(op.name, 42) + (i ? " " + (i + 1) : "") : undefined,
         role: safeRole(op.role, s.role),
-        data: d,
+        data: {
+          ...((op.role ?? s.role) === "walker" && s.defaults.autonomy == null ? { autonomy: true } : {}),
+          ...d,
+        },
       });
       if (op.movable === false || item.data.movable === false) setMobility(w, item, false);
       delete item.data.movable;
@@ -271,11 +198,17 @@ export function applyOp(w: World, lib: Library, op: Change) {
         e.facing = 0;
         e.oriented = false;
       }
+      if (d.autonomy != null) {
+        delete e.mind;
+        clearPath(e, w.minute);
+        e.until = w.minute;
+      }
       Object.assign(e.data, d);
       if (Object.keys(e.data).length > 80) throw Error("实体属性太多");
       break;
     case "remove":
       if (e.id === "guji") throw Error("咕叽是这个世界的居民，不能移除。");
+      detach(w, e.id);
       w.entities = w.entities.filter((q) => q !== e);
       for (const q of w.entities)
         if (q.focus === e.id) {
@@ -374,8 +307,13 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     if (prev < 0) w.laws.push(fresh);
     else w.laws[prev] = fresh;
   }
-  if (w.laws.length > 32) throw Error("当前世界的法则已达 32 条。");
-  if (work.laws.length || work.ops.some((o) => o.op === "forget" || o.op === "enable")) {
+  checkLimit(w);
+  if (w.programs?.some((p) => one(w, p.id) || w.laws.some((l) => l.id === p.id)))
+    throw Error("请给对象和规则使用不同的编号。");
+  if (
+    work.laws.length ||
+    work.ops.some((o) => ["forget", "enable", "toggle", "cancel", "remove"].includes(o.op))
+  ) {
     w.envFx = {};
     w.entities.forEach((e) => (e.fx = {}));
     // Preserve unrelated overlays when disabling one rule with the clock stopped.
@@ -388,6 +326,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
           } else Object.assign(w.envFx, layer.values);
         }
   }
+  replayOverlays(w);
   if (work.ops.length || work.laws.length) {
     const note = trace(w, {
       title: clean(work.cn, 120) || "世界发生了变化",
@@ -408,6 +347,17 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       if (w.operations.length > 90) w.operations.shift();
     }
     if (work.ops.some((o) => o.op === "env")) w.envCause = note.no;
+    if (w.programs?.length)
+      for (const op of work.ops) {
+        const id =
+          op.op === "env" ? "sky" : op.op === "change" || op.op === "create" ? op.id : undefined;
+        if (!id) continue;
+        for (const k of Object.keys(op.data ?? {})) {
+          const path = id + "." + k;
+          if (w.programs.some((p) => p.spec.when?.some((c) => c.read === path)))
+            (w.evidence ??= {})[path] = note.no;
+        }
+      }
   }
   if (work.origin === "control") return ids;
   w.archive.push({

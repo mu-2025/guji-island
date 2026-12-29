@@ -1,4 +1,5 @@
 // Optional single-clause shortcuts. Never consume the first half of a creative request.
+import { blueprint } from "../engine/living/blueprint";
 import { collection, designs } from "../collection";
 import { native } from "../engine/library";
 import { type Change, clock, type Library, num, one, skies, type World } from "../engine/types";
@@ -83,6 +84,41 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
   const s = norm(text.trim())
     .replace(/^(please |hey guji |guji, |could you |can you |would you )+/, "")
     .replace(/( for me| please| now)$/, "");
+  const simple = [
+    { phrase: "build a windmill", template: "windmill", title: "风车", en: "Windmill" },
+    { phrase: "add a forager", template: "animal", title: "觅食兽", en: "Forager" },
+    { phrase: "add a lamp", template: "lamp", title: "路灯", en: "Lamp" },
+    { phrase: "add a snack", template: "food", title: "甜果", en: "Snack" },
+  ] as const;
+  const pick = simple.find((a) => a.phrase === s);
+  if (pick) {
+    const kind = "blueprint_" + pick.template + "_v1";
+    const spec = blueprint({
+      kind,
+      template: pick.template,
+      title: pick.title,
+      en: pick.en,
+      defaults:
+        pick.template === "animal" ? { hunger: 78 } : pick.template === "windmill" ? { size: 0.8 } : {},
+    });
+    const work = blank("Meet our new " + pick.en + "!", "新增" + pick.title, [{ op: "create", kind }]);
+    work.species = [spec];
+    return work;
+  }
+  const wind = s.match(/^make it windy(?: for ([1-9][0-9]{0,3}) minutes?| (forever))?$/);
+  if (wind)
+    return blank("Here comes the wind!", wind[2] ? "持续吹风" : "吹风 " + (wind[1] || 3) + " 分钟", [
+      {
+        op: "task",
+        name: "吹风",
+        control: {
+          to: "sky.wind",
+          value: 1,
+          mode: wind[2] ? "hold" : "once",
+          minutes: Number(wind[1] || 3),
+        },
+      },
+    ]);
   if (
     !s ||
     s.length > 128 ||

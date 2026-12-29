@@ -61,6 +61,7 @@ export class CreationQueue {
       return true;
     }
     if (
+      result.species.length ||
       result.ops.some(
         (op) => op.op === "create" && (this.game.library[op.kind!]?.source || designs.has(op.kind!)),
       )
@@ -169,6 +170,11 @@ export class CreationQueue {
         const target = one(source, op.id);
         if (!target) throw Error("要移除的对象已变动，请重新确认。");
         names.push(target.name);
+      }
+      if (op.op === "cancel") {
+        const p = source.programs?.find((q) => q.id === op.id);
+        if (!p) throw Error("指令或关系已变化，请重新确认。");
+        names.push((p.kind === "task" ? "指令 · " : "关系 · ") + p.name);
       }
       if (op.op === "forget") {
         const law = source.laws.find((l) => l.id === op.id);
@@ -307,6 +313,14 @@ export class CreationQueue {
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
       const validate = () => {
         for (const op of work.ops) {
+          if (op.control) {
+            const paths = [op.control.to, ...(op.control.when || []).map((c) => c.read)];
+            for (const path of paths) {
+              const id = path.split(".")[0];
+              if (id !== "sky" && !same(one(snapshot, id), one(this.game.w, id)))
+                throw Error("因果关系的对象已经改变。");
+            }
+          }
           const before = one(snapshot, op.id),
             after = one(this.game.w, op.id);
           if (!before) continue;
@@ -350,7 +364,10 @@ export class CreationQueue {
           throw Error("同一条法则刚被改过。请再说一次。");
       };
       validate();
-      if (j.replyTo && work.ops.some((op) => op.op === "remove" || op.op === "forget")) {
+      if (
+        j.replyTo &&
+        work.ops.some((op) => op.op === "remove" || op.op === "forget" || op.op === "cancel")
+      ) {
         await this.confirmRemoval(j, snapshot, work);
         validate();
         status("检查新世界");
