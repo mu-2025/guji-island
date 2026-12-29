@@ -14,11 +14,20 @@ async (page) => {
     window.fetch = async (url, options) => {
       if (url !== "/api/tts") return original(url, options);
       window.requests.push(options.body);
+      options.signal.addEventListener("abort", () => { window.aborted = true; });
       if (window.noQuota) return new Response(null, { status: 429 });
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      return original(
-        performance.getEntriesByType("resource").find((r) => r.name.includes("/prompts-")).name,
-      );
+      if (options.headers["X-Island-Reader"] !== "v2") throw Error("Wrong protocol");
+      // Split a sample between packets. Withhold the tail until playback starts.
+      const bytes = new Uint8Array(new Int16Array(24000).fill(1024).buffer);
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes.slice(0, 12001));
+          window.finishSpeech = () => {
+            controller.enqueue(bytes.slice(12001));
+            controller.close();
+          };
+        },
+      }), { headers: { "Content-Type": "audio/pcm;rate=24000" } });
     };
     window.fallback = [];
     window.SpeechSynthesisUtterance = class {
@@ -86,16 +95,30 @@ async (page) => {
   await button("关闭").click();
   await page.waitForFunction(() => window.requests.length === 1);
   await button("听咕叽说").click();
-  await page.waitForFunction(() => window.played.some(([d]) => d > 90));
+  await page.waitForFunction(() => window.played.some(([d]) => d === 0.25));
+  const firstPacket = await page.evaluate(() => {
+    window.finishSpeech();
+    return window.played.find(([d]) => d === 0.25)[1] - window.clickTime;
+  });
+  await page.waitForFunction(() => window.played.some(([d]) => d === 0.75));
   await button("停止朗读").click();
   await button("听咕叽说").click();
-  await page.waitForFunction(() => window.played.filter(([d]) => d > 90).length === 2);
+  await page.waitForFunction(() => window.played.some(([d]) => d === 1));
   await button("停止朗读").click();
   const lines = await page.evaluate(() => window.requests);
   if (lines.length !== 1) throw Error("Duplicate server synthesis");
   await button("声音管理").click();
   await page.getByRole("combobox").selectOption("click");
   await button("关闭").click();
+  await page.evaluate(() => { window.aborted = false; });
+  await button("听咕叽说").click();
+  await page.waitForFunction(() => window.played.filter(([d]) => d === 0.25).length === 2);
+  await button("停止朗读").click();
+  await page.waitForFunction(() => window.aborted);
+  await page.evaluate(() => window.finishSpeech());
+  await page.waitForTimeout(100);
+  if (await page.evaluate(() => window.played.filter(([d]) => d === 0.75).length !== 1))
+    throw Error("Stopped speech resumed");
   await page.evaluate(() => (window.noQuota = true));
   await button("听咕叽说").click();
   await page.waitForFunction(() => window.fallback.length === 2);
@@ -110,5 +133,5 @@ async (page) => {
   if ((await page.getByLabel("雨声音量").inputValue()) !== "8") throw Error("Volume reset");
   if (await page.evaluate(() => window.requests.length || window.played.length))
     throw Error("Muted reload started sound");
-  return { delay, lines };
+  return { delay, firstPacket, lines };
 }

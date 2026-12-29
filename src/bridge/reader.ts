@@ -21,7 +21,7 @@ let status = {
   focus: "",
 };
 let controller: AbortController | undefined;
-let audio: AudioContext | undefined, source: AudioBufferSourceNode | undefined;
+let audio: AudioContext | undefined;
 let readerGain: GainNode | undefined;
 subscribeSound(() => {
   if (!volume("voice")) {
@@ -59,15 +59,8 @@ export function useReader() {
   );
 }
 export function silence() {
-  const playing = source;
   controller?.abort();
   controller = undefined;
-  if (playing) {
-    playing.onended = null;
-    playing.stop();
-    playing.disconnect();
-    source = undefined;
-  }
   if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending)
     window.speechSynthesis.cancel();
   publish({ phase: "idle", text: "", slow: false, focus: "" });
@@ -110,7 +103,13 @@ subscribeVoice(() => {
   history.clear();
 });
 // A click takes ownership of a matching job, even if the caption then changes.
-let draft: { id: string; controller: AbortController; promise: Promise<AudioBuffer> } | undefined;
+type Stream = { parts: AudioBuffer[]; emit?: (part: AudioBuffer) => void };
+let draft: {
+  id: string;
+  controller: AbortController;
+  promise: Promise<AudioBuffer>;
+  stream: Stream;
+} | undefined;
 function stopDraft() {
   draft?.controller.abort();
   draft = undefined;
@@ -132,7 +131,11 @@ export function prepareCaption(text: string) {
   if (draft?.id === id) return draft.promise;
   stopDraft();
   const ac = new AbortController();
-  const promise = islandVoice(line, false, context(), ac.signal)
+  const stream: Stream = { parts: [] };
+  const promise = islandVoice(line, false, context(), ac.signal, (part) => {
+    if (stream.emit) stream.emit(part);
+    else stream.parts.push(part);
+  })
     .then((buffer) => {
       ac.signal.throwIfAborted();
       return remember(id, buffer);
@@ -140,27 +143,28 @@ export function prepareCaption(text: string) {
     .finally(() => {
       if (draft?.controller === ac) draft = undefined;
     });
-  draft = { id, controller: ac, promise };
+  draft = { id, controller: ac, promise, stream };
   return promise;
 }
 export function cueCaption(text: string) {
   if (!lite) return;
-  function begin() {
-    if (status.phase !== "idle") {
-      channel.add(begin);
-      return;
-    }
-    channel.delete(begin);
-    if (!document.hidden) void prepareCaption(text)?.catch(() => {});
-  }
-  const timer = window.setTimeout(begin, 120);
+  // Defer one task so an immediately superseded render can cancel before billing.
+  const timer = window.setTimeout(() => {
+    if (document.hidden || (status.text === text && !status.slow)) return;
+    void prepareCaption(text)?.catch(() => {});
+  }, 0);
   return () => {
-    channel.delete(begin);
     window.clearTimeout(timer);
     if (draft?.id === cacheKey(lines(text)[0], false)) stopDraft();
   };
 }
-async function synth(line: string, slow: boolean, ctx: AudioContext, signal: AbortSignal) {
+async function synth(
+  line: string,
+  slow: boolean,
+  ctx: AudioContext,
+  signal: AbortSignal,
+  emit: (part: AudioBuffer) => void,
+) {
   const id = cacheKey(line, slow);
   const cached = history.get(id);
   if (cached) return cached;
@@ -170,15 +174,18 @@ async function synth(line: string, slow: boolean, ctx: AudioContext, signal: Abo
     const cancel = () => job.controller.abort();
     signal.addEventListener("abort", cancel, { once: true });
     try {
+      job.stream.emit = emit;
+      for (const part of job.stream.parts) emit(part);
+      job.stream.parts.length = 0;
       return await job.promise;
     } finally {
       signal.removeEventListener("abort", cancel);
     }
   }
-  stopDraft();
   const buffer = lite
-    ? await islandVoice(line, slow, ctx, signal)
+    ? await islandVoice(line, slow, ctx, signal, emit)
     : await localVoice(line, status.tone, slow, ctx, signal);
+  signal.throwIfAborted();
   return remember(id, buffer);
 }
 async function localVoice(
@@ -200,28 +207,33 @@ async function localVoice(
     throw Error("empty speech");
   return buffer;
 }
-function play(ctx: AudioContext, buffer: AudioBuffer, signal: AbortSignal) {
+function play(ctx: AudioContext, buffer: AudioBuffer, signal: AbortSignal, when = 0) {
   signal.throwIfAborted();
-  return new Promise<void>((resolve, reject) => {
-    const node = ctx.createBufferSource();
-    source = node;
-    node.buffer = buffer;
-    node.connect(readerGain!);
+  const node = ctx.createBufferSource();
+  node.buffer = buffer;
+  node.connect(readerGain!);
+  // Start synchronously so a scheduling error reaches the reader immediately,
+  // even when only the final packet's completion is awaited.
+  try {
+    node.start(when);
+  } catch (err) {
+    node.disconnect();
+    throw err;
+  }
+  if (status.phase !== "playing") publish({ phase: "playing" });
+  return new Promise<void>((resolve) => {
     const end = () => {
-      signal.removeEventListener("abort", end);
+      signal.removeEventListener("abort", cancel);
       node.disconnect();
-      if (source === node) source = undefined;
+      node.onended = null;
       resolve();
     };
-    signal.addEventListener("abort", end, { once: true });
-    node.onended = end;
-    try {
-      node.start();
-      publish({ phase: "playing" });
-    } catch (err) {
+    const cancel = () => {
+      node.stop();
       end();
-      reject(err);
-    }
+    };
+    signal.addEventListener("abort", cancel, { once: true });
+    node.onended = end;
   });
 }
 export async function playOriginal(id: string, problem: (s: string) => void) {
@@ -360,13 +372,31 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
     await ctx.resume();
     for (const line of chunks) {
       signal.throwIfAborted();
-      const buf = await synth(line, slow, ctx, signal);
+      // Fetch the next sentence while the previous one plays. Queue its early packets
+      // until the previous sentence ends, then schedule samples on a single clock.
+      let next = 0;
+      let last: Promise<void> | undefined;
+      const queued: AudioBuffer[] = [];
+      const schedule = (part: AudioBuffer) => {
+        next = Math.max(next, ctx.currentTime + 0.01);
+        last = play(ctx, part, signal, next);
+        next += part.duration;
+      };
+      const result = synth(line, slow, ctx, signal, (part) => {
+        if (pending) queued.push(part);
+        else schedule(part);
+      });
       if (pending) {
+        void result.catch(() => {});
         await pending;
+        pending = undefined;
         completed++;
+        signal.throwIfAborted();
+        for (const part of queued) schedule(part);
       }
+      const buf = await result;
       signal.throwIfAborted();
-      pending = play(ctx, buf, signal);
+      pending = last ?? play(ctx, buf, signal);
     }
     await pending;
   } catch (error) {

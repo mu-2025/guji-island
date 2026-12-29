@@ -22,7 +22,10 @@ const env = {
   AI: {
     run: async (model, body) => {
       assert.equal(model, "@cf/deepgram/aura-2-en");
-      assert.deepEqual(Object.keys(body).sort(), ["encoding", "speaker", "text"]);
+      if (body.encoding === "linear16") {
+        assert.equal(body.container, "none");
+        assert.equal(body.sample_rate, 24000);
+      } else assert.equal(body.encoding, "mp3");
       calls++;
       return new Response("audio").body;
     },
@@ -56,9 +59,12 @@ assert.equal(result.headers.get("content-type"), "audio/mpeg");
 assert.match(result.headers.get("cache-control"), /no-store/);
 assert.equal(usage.used, 20);
 assert.deepEqual(Object.keys(usage).sort(), ["day", "used"]);
+const stream = await speak("A new island.", { "X-Island-Reader": "v2" });
+assert.equal(stream.headers.get("content-type"), "audio/pcm;rate=24000");
+assert.equal((await speak("hello", { "X-Island-Reader": "unknown" })).status, 403);
 usage.used = 3499;
 assert.equal((await speak("hello")).status, 429);
-assert.equal(calls, 1);
+assert.equal(calls, 2);
 usage.day = "2020-01-01";
 assert.equal((await speak("hello")).status, 200);
 env.AI.run = async () => {

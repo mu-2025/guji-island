@@ -29,7 +29,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname !== "/api/tts" || url.search) return stop(404);
     if (request.method !== "POST") return stop(405);
-    if (request.headers.get("Origin") !== url.origin || request.headers.get("X-Island-Reader") !== "v1")
+    const version = request.headers.get("X-Island-Reader");
+    if (request.headers.get("Origin") !== url.origin || (version !== "v1" && version !== "v2"))
       return stop(403);
     if (request.headers.get("Content-Type") !== "text/plain;charset=UTF-8") return stop(415);
     const length = Number(request.headers.get("Content-Length"));
@@ -46,10 +47,13 @@ export default {
       const audio = await env.AI.run("@cf/deepgram/aura-2-en", {
         text,
         speaker: "luna",
-        encoding: "mp3",
+        ...(version === "v2"
+          ? { encoding: "linear16", container: "none", sample_rate: 24000 }
+          : { encoding: "mp3" }),
       });
       if (!(audio instanceof ReadableStream)) return stop(502);
-      return new Response(audio, { headers: { ...headers, "Content-Type": "audio/mpeg" } });
+      const type = version === "v2" ? "audio/pcm;rate=24000" : "audio/mpeg";
+      return new Response(audio, { headers: { ...headers, "Content-Type": type } });
     } catch {
       return stop(503);
     }
