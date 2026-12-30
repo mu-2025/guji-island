@@ -5,7 +5,7 @@ import { restoreConnection } from "./bridge/browserAI";
 import { silence } from "./bridge/reader";
 import "./ui/theme.css";
 import { lite } from "./edition";
-import { Commands, LocalHistory, LiteHelp } from "./ui/Lite";
+import { LiteHelp } from "./ui/Lite";
 import { WorldMap } from "./ui/WorldMap";
 import { ArrowLeft, Pause, Sunrise, X } from "lucide-react";
 import {
@@ -44,7 +44,7 @@ const g = new Game();
 const Film = lite ? null : lazy(() => import("./ui/Film"));
 const panels = {
   objects: Atlas,
-  english: lite ? Commands : English,
+  english: English,
   laws: Laws,
   events: Events,
   trace: TracePanel,
@@ -52,7 +52,7 @@ const panels = {
   timeline: Time,
   worlds: Worlds,
   sky: Climate,
-  log: lite ? LocalHistory : Chat,
+  log: Chat,
   help: lite ? LiteHelp : Help,
   species: Species,
 };
@@ -61,7 +61,7 @@ function Panel({ tab }: { tab: Exclude<Tab, "map"> }) {
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (pane.current) pane.current.scrollTop = 0;
-  }, [tab, g.event, g.selected]);
+  }, [tab, g.event, g.selected, g.lessonTab]);
   return (
     <aside inert={g.hidden} className={"shelf shell tab-" + tab} aria-label={labels[tab]}>
       <div className="pane-head">

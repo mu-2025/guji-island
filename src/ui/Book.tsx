@@ -215,7 +215,7 @@ export function Chat({ g }: { g: Game }) {
           <p>{j.text || j.heard || "语音创作"}</p>
         </div>
       ))}
-      {g.book.unfinished?.length ? (
+      {!lite && g.book.unfinished?.length ? (
         <>
           {section("未完成的创作")}
           {g.book.unfinished.map((d) => (
@@ -243,6 +243,11 @@ export function Chat({ g }: { g: Game }) {
           ))}
         </>
       ) : null}
+      {lite && (
+        <button className="action wide pale" onClick={() => g.panel("english")}>
+          打开英语助手 <ArrowRight size={16} />
+        </button>
+      )}
       <div className="split chat-section">
         <h3>最近对话</h3>
         <button className="link" onClick={() => g.panel("events", true)}>
@@ -250,7 +255,9 @@ export function Chat({ g }: { g: Game }) {
         </button>
       </div>
       {!g.w.archive.length && (
-        <p>试着用英语描述你想看见的事物、制定一条法则，或者问问咕叽。点开语音对话可以听原声。</p>
+        <p>
+          试着用英语描述你想看见的事物、制定一条法则，或者问问咕叽。{!lite && "点开语音对话可以听原声。"}
+        </p>
       )}
       {g.w.archive
         .slice()

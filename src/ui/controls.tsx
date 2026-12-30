@@ -48,7 +48,7 @@ export const labels: Record<Tab, string> = {
   worlds: "我的世界",
   sky: "时间与天气",
   help: "游玩指南",
-  english: lite ? "英语指令" : "英语助手",
+  english: "英语助手",
   trace: "事件的来龙去脉",
 };
 export function Btn({

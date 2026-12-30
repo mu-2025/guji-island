@@ -325,3 +325,44 @@
     max-height: 66px;
   }
 }
+
+.shelf .study-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  background: #edf4ed;
+  padding: 9px 12px;
+  border-radius: 13px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.shelf .study-hint .study-config {
+  font-size: 13px;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px;
+  margin-left: auto;
+  color: var(--teal);
+  background: white;
+}
+.shelf .study-notice {
+  display: block;
+  margin-bottom: 9px;
+}
+.shelf .example-fill {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  border-radius: 6px;
+}
+.example-fill svg {
+  color: var(--teal);
+}
+.shelf .fill-translation {
+  display: flex;
+  margin-top: 4px;
+}
+.learning .translation {
+  scroll-margin-top: 52px;
+}

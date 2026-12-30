@@ -19,10 +19,12 @@ export function AISettings({
   g,
   home = false,
   panel = false,
+  learning = false,
 }: {
   g: Game;
   home?: boolean;
   panel?: boolean;
+  learning?: boolean;
 }) {
   const [open, set] = useState(false);
   const [error, warn] = useState("");
@@ -68,22 +70,31 @@ export function AISettings({
       <button
         type="button"
         className={
-          (panel ? "world-config" : home ? "home-config" : "tool ai-config") +
-          (current ? " connected" : "")
+          (learning
+            ? "study-config"
+            : panel
+              ? "world-config"
+              : home
+                ? "home-config"
+                : "tool ai-config") + (current ? " connected" : "")
         }
-        data-tip={current ? "AI 设置" : "配置 AI，自由创作"}
-        aria-label="AI 配置"
+        data-tip={current ? "AI 设置" : learning ? "为英语助手启用模型" : "配置 AI，自由创作"}
+        aria-label={learning ? "配置助手模型" : "AI 配置"}
         disabled={g.recording}
         onClick={() => set(true)}
       >
         {home || panel ? <SlidersHorizontal size={18} /> : <Sparkles size={19} />}
         {(home || panel) && (current ? "AI 已启用" : "AI 配置")}
+        {learning && "配置 AI"}
         {panel && <ChevronRight size={16} />}
       </button>
       {open && (
         <Sheet key={provider?.name} title="AI 配置" close={close}>
           <p>
             新造型显示失败时，咕叽会把出错的造型代码和诊断发回同一模型。每次创作最多自动修复一次，可能额外计费。
+          </p>
+          <p>
+            仅在你请求英语帮助时，所选模型会收到待翻译的文字、要复盘的一轮对话，或生成灵感所需的物体信息、时间和天气。可能消耗额度。
           </p>
           {!provider ? (
             <>
@@ -113,9 +124,7 @@ export function AISettings({
                         >
                           <span>
                             <strong>{name}</strong> · {item.model}
-                            {!preset && item.endpoint !== companion && (
-                              <small>{item.endpoint}</small>
-                            )}
+                            {!preset && item.endpoint !== companion && <small>{item.endpoint}</small>}
                             <small>{item.remembered ? "已保存" : "仅本页"}</small>
                           </span>
                           <b>{selected ? "使用中" : "启用"}</b>
@@ -186,7 +195,7 @@ export function AISettings({
                   <label className="ai-consent">
                     <input type="checkbox" required />
                     我同意通过本机 Codex 向 OpenAI
-                    发送未匹配的英语指令、引用的对话、场景、造型代码和法则，使用账号额度。仅本页有效。
+                    发送未匹配的英语指令、引用的对话、场景、造型代码、法则和主动提交的英语助手内容，使用账号额度。仅本页有效。
                   </label>
                   <button className="sheet-action" disabled={locked}>
                     {saving ? "配对中…" : "配对并启用"}
@@ -330,9 +339,7 @@ export function AISettings({
                     {[
                       ...new Set([
                         provider.model,
-                        ...profiles
-                          .filter((p) => p.endpoint === provider.endpoint)
-                          .map((p) => p.model),
+                        ...profiles.filter((p) => p.endpoint === provider.endpoint).map((p) => p.model),
                       ]),
                     ]
                       .filter(Boolean)
@@ -341,9 +348,7 @@ export function AISettings({
                       ))}
                   </datalist>
                 </label>
-                {saved.length > 0 && (
-                  <p>填写新的模型 ID 可新增一行。保存相同模型 ID 会更新原密钥。</p>
-                )}
+                {saved.length > 0 && <p>填写新的模型 ID 可新增一行。保存相同模型 ID 会更新原密钥。</p>}
                 <p>浏览器会直接向服务商发送密钥鉴权。请使用限额密钥和支持跨域的接口。</p>
                 <label className="ai-consent">
                   <input type="checkbox" name="remember" defaultChecked />
@@ -351,7 +356,7 @@ export function AISettings({
                 </label>
                 <label className="ai-consent">
                   <input type="checkbox" required />
-                  我同意将未匹配的英语指令、所回复的对话、当前岛上的物体、相关造型代码和法则发送给
+                  我同意将未匹配的英语指令、所回复的对话、当前岛上的物体、相关造型代码、法则和主动提交的英语助手内容发送给
                   {provider.endpoint ? provider.name : "所填服务"}。服务商可能留存数据并计费。
                 </label>
                 <button className="sheet-action" disabled={busy || saving}>

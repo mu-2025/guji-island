@@ -1,10 +1,6 @@
 import { SoundOptions } from "./Sound";
-import { Programs } from "./Programs";
-import { Listen } from "./Reader";
-import { useConnection } from "../bridge/browserAI";
-import { ArrowRight, BookOpen, ExternalLink, Shapes } from "lucide-react";
+import { ArrowRight, ExternalLink, Shapes } from "lucide-react";
 import type { Game } from "../engine/game";
-import { one, stamp } from "../engine/types";
 import { gotoInput, section } from "./Atlas";
 
 const commands = [
@@ -22,84 +18,31 @@ const targeted = [
   ["Make it blue.", "把它变成蓝色"],
 ];
 
-export function Commands({ g }: { g: Game }) {
-  const selected = one(g.w, g.selected);
-  const rows = (items: string[][]) =>
-    items.map(([en, cn]) => (
-      <button key={en} className="row" onClick={() => gotoInput(g, en)}>
-        <div>
-          <b lang="en">{en}</b>
-          <small>{cn}</small>
-        </div>
-        <ArrowRight size={16} />
-      </button>
-    ));
-  return (
-    <>
-      {selected && (
-        <>
-          {section("已选中 " + selected.name)}
-          <p>点一句填入输入框，按回车或点箭头执行。</p>
-          {rows(targeted)}
-          {section("整个世界")}
-        </>
-      )}
-      <Programs g={g} />
-      <p>点一句填入输入框，也可以把物种换成造物库里的英文名。</p>
-      {rows(commands)}
-      {!selected && (
-        <p>
-          先点选岛上的物体，再说 <em>Make it bigger.</em> 就能把它变大。
-        </p>
-      )}
-      <button className="action wide" onClick={() => g.panel("species")}>
-        <Shapes size={17} />
-        打开造物库
-      </button>
-      <button className="link" onClick={() => g.panel("help")}>
-        轻量版游玩指南
-      </button>
-    </>
-  );
+export function basicExamples(selected: boolean) {
+  return (selected ? targeted : commands.slice(0, 3)).map(([en, cn]) => ({ en, cn }));
 }
 
-export function LocalHistory({ g }: { g: Game }) {
-  const connection = useConnection();
+export function Commands({ g, basic }: { g: Game; basic: boolean }) {
+  const rows = basic
+    ? commands.slice(g.selected ? 0 : 3)
+    : g.selected
+      ? [...targeted, ...commands]
+      : commands;
   return (
     <>
-      <button className="action wide" onClick={() => g.panel("english")}>
-        <BookOpen size={17} />
-        试试英语指令
-      </button>
-      {section("最近对话")}
-      {!g.w.archive.length && (
-        <p>
-          试试输入 <em>Make it rain.</em>，看看谁会先跑去躲雨。
-        </p>
-      )}
-      {g.w.archive
-        .slice()
-        .reverse()
-        .map((line, i) => (
-          <article className="paper" key={i}>
-            <small>{stamp(line.time)}</small>
-            <div lang="en">
-              <b>{line.request}</b>
-            </div>
-            <p lang="en">{line.answer}</p>
-            {line.cn && <span>{line.cn}</span>}
-            <div className="split">
-              <Listen g={g} text={line.answer} label="朗读回答" />
-              {connection && line.replyOnly && (
-                <button className="link" onClick={() => gotoInput(g, g.draft, line)}>
-                  回复咕叽
-                </button>
-              )}
-            </div>
-          </article>
-        ))}
-      <button className="link" onClick={() => g.panel("events", true)}>
-        查看操作记录 <ArrowRight size={15} />
+      {section("常用指令")}
+      {rows.map(([en, cn]) => (
+        <button key={en} className="row" onClick={() => gotoInput(g, en)}>
+          <div>
+            <b lang="en">{en}</b>
+            <small>{cn}</small>
+          </div>
+          <ArrowRight size={16} />
+        </button>
+      ))}
+      <button className="action wide pale" onClick={() => g.panel("species")}>
+        <Shapes size={17} />
+        打开造物库
       </button>
     </>
   );
@@ -113,9 +56,13 @@ export function LiteHelp({ g }: { g: Game }) {
         输入 <em>Add a sky whale.</em>，让一只星空鲸游到你的小岛上空。
       </p>
       <button className="action wide" onClick={() => g.panel("english")}>
-        看看英语指令 <ArrowRight size={16} />
+        打开英语助手 <ArrowRight size={16} />
       </button>
       <p>鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。</p>
+      <p>
+        在「灵感」点例句填入输入框，或点「跟着说」练习。打开对话可查看自然说法，点书签收藏词组。启用自己的
+        AI 模型后，还能翻译中文、换一组灵感和整理表达。
+      </p>
       {section("岛上的声音")}
       <SoundOptions />
       {section("让岛上热闹起来")}

@@ -98,8 +98,8 @@ async (page) => {
       if (inspecting) await button("收起侧栏").click();
     }
   }
-  await button("英语指令示例").hover();
-  await page.getByRole("tooltip").filter({ hasText: "英语指令" }).waitFor({ timeout: 2000 });
+  await button("英语助手").hover();
+  await page.getByRole("tooltip").filter({ hasText: "英语助手" }).waitFor({ timeout: 2000 });
   await page.keyboard.press("Escape");
   await page.getByRole("tooltip").waitFor({ state: "hidden" });
   await setMonitor(false);

@@ -70,7 +70,6 @@ function Answers({ g }: { g: Game }) {
           回复
         </button>
       ) : (
-        !lite &&
         review && (
           <button className="compare" type="button" data-tip="对照本次表达" onClick={g.review}>
             <BookOpen size={14} />
@@ -458,13 +457,13 @@ export function Composer({ g }: { g: Game }) {
             />
             <button
               className={lite ? "open-helper command-list" : "open-helper"}
-              aria-label={lite ? "英语指令示例" : "英语助手"}
-              data-tip={lite ? "英语指令示例" : "英语助手"}
+              aria-label="英语助手"
+              data-tip="英语助手"
               onClick={() => g.panel(g.tab === "english" ? undefined : "english")}
               aria-pressed={g.tab === "english"}
             >
               <BookOpen size={17} />
-              <span>{lite ? "指令" : "英语助手"}</span>
+              <span>英语助手</span>
             </button>
             {lite ? (
               <AISettings g={g} />

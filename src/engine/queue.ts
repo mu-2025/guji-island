@@ -139,7 +139,8 @@ export class CreationQueue {
     text = text.trim();
     if (!text && !audio) return;
     if (!work && !audio && hasChinese(text)) {
-      if (lite) return this.game.toast("试试英文短句，点「指令」可以选例句。");
+      if (lite && source?.dictated) return this.game.toast("请用英语听写，中文可以填入英语助手。");
+      if (lite && text.length > 460) return this.game.toast("中译英每次最多 460 个字符，请缩短后再试。");
       this.game.translate(text);
       return;
     }
@@ -316,7 +317,7 @@ export class CreationQueue {
       if (!work || typeof work === "string") {
         if (lite && !permitted(j.connectionId)) {
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
-          this.game.toast("试试「指令」里的例句，或点星光配置 AI 自由创作。");
+          this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
           return;
         }
         if (!j.voice) this.game.retain(j.text, j.replyTo);

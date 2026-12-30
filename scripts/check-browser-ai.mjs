@@ -31,6 +31,7 @@ try {
     removeProfile,
     getProfiles,
   } = await server.ssrLoadModule("/src/bridge/browserAI.ts");
+  const { translate, ideas, revise } = await server.ssrLoadModule("/src/bridge/english.ts");
   const { readSetting, writeSetting } = await server.ssrLoadModule("/src/engine/settings.ts");
   assert.equal(await readSetting("chinese"), true);
   assert.equal(await readSetting("keepVoice"), true);
@@ -75,8 +76,7 @@ try {
   ]) {
     await assert.rejects(configure(endpoint, "sample", "", true));
   }
-  const turn = () =>
-    browserTurn(1, world, library, "Hello", undefined, new AbortController().signal);
+  const turn = () => browserTurn(1, world, library, "Hello", undefined, new AbortController().signal);
   await assert.rejects(turn());
   await configure("https://example.invalid/v1", "sample", "test-only-value", false);
   assert.equal(await readSetting("ai"), undefined);
@@ -165,11 +165,7 @@ try {
     version: 1,
     key: record.key,
     iv: legacyIv,
-    ciphertext: await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv: legacyIv },
-      record.key,
-      legacyData,
-    ),
+    ciphertext: await crypto.subtle.encrypt({ name: "AES-GCM", iv: legacyIv }, record.key, legacyData),
   });
   await restoreConnection();
   assert(permitted(id + 3));
@@ -200,6 +196,14 @@ try {
   globalThis.fetch = async (url, options) => {
     assert.equal(options.redirect, "error");
     if (url.endsWith("/pair")) return Response.json({ session: "x".repeat(43), model: "local" });
+    if (url === "http://127.0.0.1:4399/study") {
+      assert.deepEqual(JSON.parse(options.body), {
+        mode: "translate",
+        input: JSON.stringify({ text: "下雨" }),
+      });
+      assert.equal(options.headers.Authorization, "Bearer " + "x".repeat(43));
+      return Response.json({ output: '{"natural":"Make it rain."}' });
+    }
     assert.equal(url, "http://127.0.0.1:4399/create");
     assert.equal(options.headers.Authorization, "Bearer " + "x".repeat(43));
     assert.deepEqual(Object.keys(JSON.parse(options.body)), ["text", "scene"]);
@@ -207,10 +211,77 @@ try {
   };
   await pairCodex("synthetic");
   await browserTurn(id + 9, world, library, "Hello", undefined, new AbortController().signal);
+  const signal = new AbortController().signal;
+  assert.equal(await translate("下雨", signal, id + 9), "Make it rain.");
   await restoreConnection();
   assert.equal(getProfiles().length, 2);
   assert(!permitted(id + 10));
   await disconnect();
+  let count = 0;
+  let reply = '{"natural":"Make it rain."}';
+  globalThis.fetch = async (url, options) => {
+    count++;
+    const payload = JSON.parse(options.body);
+    body = { url, payload, input: JSON.parse(payload.messages.at(-1).content) };
+    assert.doesNotMatch(options.body, /WORLD SNAPSHOT|private-|editableModels|director|test-only-value/);
+    return Response.json(
+      payload.system
+        ? { stop_reason: "end_turn", content: [{ type: "text", text: reply }] }
+        : { choices: [{ finish_reason: "stop", message: { content: reply } }] },
+    );
+  };
+  await assert.rejects(translate("下雨", signal));
+  await assert.rejects(ideas(world, library, "guji", signal, id + 9));
+  assert.equal(count, 0);
+  const active = id + 10;
+  await configure("https://example.invalid/v1", "study-only", "test-only-value", false);
+  assert.equal(count, 0);
+  assert.equal(await translate("下雨", signal, active), "Make it rain.");
+  assert.deepEqual(body.input, { text: "下雨" });
+  assert.equal(body.payload.model, "study-only");
+  reply = JSON.stringify({ ideas: [null, { en: "Can Guji jump?", cn: "咕叽会跳吗？" }] });
+  assert.equal((await ideas(world, library, "guji", signal, active))[0].en, "Can Guji jump?");
+  assert.equal(body.input.selected.length, 1);
+  assert.equal(body.input.selected[0][0], "Guji");
+  assert.deepEqual(Object.keys(body.input).sort(), ["focus", "selected", "time", "weather"]);
+  const entry = { request: "Wind please.", answer: "A breeze!", recording: "private-clip" };
+  reply = JSON.stringify({
+    natural: "Could you make it windy?",
+    chunks: [
+      { text: "Could you", meaning: "可以吗" },
+      { text: "absent", meaning: "遗漏" },
+    ],
+  });
+  const coach = await revise(entry, signal, active);
+  assert.equal(coach.chunks.length, 1);
+  assert.deepEqual(body.input, { request: entry.request, reply: entry.answer });
+  for (const invalid of ["not JSON", "null", '{"natural":"中文"}', "@@world\n[]"]) {
+    reply = invalid;
+    await assert.rejects(translate("下雨", signal, active));
+  }
+  const claude = providers.find((p) => p.name === "Claude");
+  await configure(claude.endpoint, claude.model, "synthetic", false);
+  reply = '```json\n{"natural":"Make it rain."}\n```';
+  assert.equal(await translate("下雨", signal, active + 1), "Make it rain.");
+  assert.equal(body.url, claude.endpoint);
+  assert.equal(body.payload.model, claude.model);
+  assert.match(body.payload.system, /Translate/);
+  const previous = count;
+  await assert.rejects(translate("下雨", signal, active));
+  await assert.rejects(translate("下雨", AbortSignal.abort(), active + 1));
+  assert.equal(count, previous);
+  let inFlight;
+  globalThis.fetch = async (_, options) => {
+    inFlight = options.signal;
+    return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(Error())));
+  };
+  const pending = translate("下雨", signal, active + 1);
+  const rejected = assert.rejects(pending, /配置已变更/);
+  await switchProfile();
+  assert(inFlight.aborted);
+  await rejected;
+  await disconnect();
+  console.log("English: scoped requests, provider selection, output checks and cancellation passed.");
   console.log(
     "Browser AI: settings migration, encrypted restore, clear, consent and stale queue checks passed.",
   );

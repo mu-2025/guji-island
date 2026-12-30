@@ -1,3 +1,4 @@
+import { studyEnglish } from "./browserAI";
 import { lite } from "../edition";
 import { coaching, english } from "../engine/english";
 import type { World, Library, Coaching, Chunk, Work } from "../engine/types";
@@ -10,8 +11,15 @@ async function ask(
   text: string,
   context: string,
   signal: AbortSignal,
+  id?: number,
 ) {
-  if (lite) throw Error("轻量版不连接本机服务。");
+  if (lite) {
+    const input =
+      mode === "ideas"
+        ? context
+        : JSON.stringify(mode === "translate" ? { text } : { request: text, reply: context });
+    return studyEnglish(id, mode, input, signal);
+  }
   const res = await fetch("/english", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Genesis": "world-v1" },
@@ -23,8 +31,8 @@ async function ask(
   if (value.error) throw Error(value.error);
   return value;
 }
-export async function translate(text: string, signal: AbortSignal) {
-  const res = await ask("translate", text, "", signal);
+export async function translate(text: string, signal: AbortSignal, id?: number) {
+  const res = await ask("translate", text, "", signal, id);
   const s = english(res.natural);
   if (!s) throw Error("没能译成英文，请换一个说法。");
   return s;
@@ -37,8 +45,8 @@ export function savedPhrases(values: unknown): Saved[] {
       )
     : [];
 }
-export async function revise(entry: Entry, signal: AbortSignal) {
-  const res = coaching(await ask("coach", entry.request, entry.answer, signal));
+export async function revise(entry: Entry, signal: AbortSignal, id?: number) {
+  const res = coaching(await ask("coach", entry.request, entry.answer, signal, id));
   if (!res) throw Error("没有整理出可用的英文。");
   return res;
 }
@@ -72,7 +80,13 @@ export function knownPhrases(w: World, lib: Library, id?: string): Example[] {
     { en: "What made that happen?", cn: "刚才那件事是怎么发生的？" },
   ];
 }
-export async function ideas(w: World, lib: Library, id: string | undefined, signal: AbortSignal) {
+export async function ideas(
+  w: World,
+  lib: Library,
+  id: string | undefined,
+  signal: AbortSignal,
+  connectionId?: number,
+) {
   const e = one(w, id);
   const chosen = e
     ? [e]
@@ -91,16 +105,19 @@ export async function ideas(w: World, lib: Library, id: string | undefined, sign
     selected: chosen.map((q) => [q.name, lib[q.visual ?? q.kind].en, q.action]),
     time: clock(w.minute),
     weather: sky(w).weather,
-    recent: w.history.at(-1)?.en,
+    recent: lite ? undefined : w.history.at(-1)?.en,
   };
-  const res = await ask("ideas", "", JSON.stringify(note), signal);
+  const res = await ask("ideas", "", JSON.stringify(note), signal, connectionId);
   const arr = Array.isArray(res.ideas)
-    ? res.ideas.filter((s: Example) => english(s?.en, 220) && typeof s.cn === "string")
+    ? res.ideas.filter((s: Example) => english(s?.en, 220) && typeof s.cn === "string" && s.cn.trim())
     : [];
   if (!arr.length) throw Error("暂时没有新灵感。");
-  return (arr as Example[]).map((item) => ({
-    ...item,
-    cn: /\bGuji\b/i.test(item.en) ? item.cn.replace(/古吉|咕吉|古基|古叽|谷吉/g, "咕叽") : item.cn,
+  return (arr as Example[]).slice(0, 3).map((item) => ({
+    en: english(item.en, 220),
+    cn: (/\bGuji\b/i.test(item.en)
+      ? item.cn.replace(/古吉|咕吉|古基|古叽|谷吉/g, "咕叽")
+      : item.cn
+    ).slice(0, 180),
   }));
 }
 export function canStudy(entry: Entry) {

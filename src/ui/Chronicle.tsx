@@ -233,7 +233,7 @@ export function TracePanel({ g }: { g: Game }) {
           <div className="paper">
             <b>{t.source === "player" ? "你说的话" : "为什么会这样"}</b>
             <p>{entry?.request || t.why}</p>
-            {!lite && entry?.coach && <Contrast g={g} coaching={entry.coach} />}
+            {entry?.coach && <Contrast g={g} coaching={entry.coach} />}
             {rule && t.source === "law" && (
               <Listen g={g} text={rule.en}>
                 听法则

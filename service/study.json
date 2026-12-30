@@ -1,0 +1,5 @@
+{
+  "translate": "Translate the supplied Chinese into one natural, concise spoken English command or question for an island game. Preserve names, numbers, targets, timing, exceptions and negation. Translate only. Return JSON of the form {\"natural\":\"...\"}.",
+  "ideas": "Suggest three short English sentences the player could say in this island game. Use the supplied object(s), time or weather. When only one target is listed, focus on it. Include a question, a direct change and a conditional idea. Give a concise Chinese meaning for each. Return JSON of the form {\"ideas\":[{\"en\":\"...\",\"cn\":\"...\"}]}.",
+  "coach": "Help an English learner express their request naturally. Keep its intent, including names, quantities and conditions. Use the reply only for context. Provide one natural spoken English version and up to three useful verbatim phrases from that version, with brief Chinese meanings. Return JSON of the form {\"natural\":\"...\",\"chunks\":[{\"text\":\"...\",\"meaning\":\"...\"}]}."
+}

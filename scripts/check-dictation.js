@@ -84,7 +84,7 @@ async (page) => {
   if ((await input.inputValue()) || (await send.isEnabled()))
     throw Error("Dictation leaked into the draft");
   await button("对话记录").click();
-  const history = await page.locator(".shelf article b").allTextContents();
+  const history = await page.locator(".shelf .turn-preview b").allTextContents();
   if (history.join("|") !== "Make it sunny.|Make it rain.") throw Error(JSON.stringify(history));
   return history;
 }
