@@ -18,11 +18,11 @@ export class SpeechQuota {
   async fetch(request) {
     const [, action, amount, id] = new URL(request.url).pathname.split("/");
     const bytes = Number(amount);
-    const now = Date.now();
-    const day = new Date(now).toISOString().slice(0, 10);
     const slot = crypto.randomUUID();
     const accepted = await this.storage.transaction(async (tx) => {
       const last = await tx.get("usage");
+      const now = Date.now();
+      const day = new Date(now).toISOString().slice(0, 10);
       const usage = last?.day === day ? last : {};
       if (usage.exhausted) return false;
       if (action === "exhausted") {
@@ -32,8 +32,10 @@ export class SpeechQuota {
       // Include reservations made by the previous TTS-only Worker today.
       let tts = usage.tts ?? readCost(usage.used ?? 0);
       let asr = usage.asr ?? 0;
+      // A clip may span midnight. Carry active holds into the new budget,
+      // charging only the day on which the actual inference is requested.
       const slots = Object.fromEntries(
-        Object.entries(usage.slots ?? {}).filter(([, expiry]) => expiry > now),
+        Object.entries(last?.slots ?? {}).filter(([, expiry]) => expiry > now),
       );
       if (action === "check") {
         slots[slot] = now + 90000;
