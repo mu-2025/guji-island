@@ -80,7 +80,7 @@ async (page) => {
   await send("Name it Peachy.");
   await target.filter({ hasText: "Peachy" }).waitFor();
   await button("用英语听写").click();
-  await button("同意并开始听写").click();
+  await button("仅用浏览器听写").click();
   await page.mouse.click(90, 300);
   await button("结束并发送").click();
   await target.filter({ hasText: "Plum" }).waitFor();

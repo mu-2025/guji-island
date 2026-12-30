@@ -91,9 +91,10 @@ async (page) => {
   if (await page.evaluate(() => window.requests.length || window.questions.length !== 1))
     throw Error("No consent");
   await button("声音管理").click();
-  await page.getByRole("combobox").selectOption("auto");
+  await page.getByRole("combobox").selectOption("click");
   await button("关闭").click();
-  await page.waitForFunction(() => window.requests.length === 1);
+  await page.waitForTimeout(100);
+  if (await page.evaluate(() => window.requests.length)) throw Error("Unrequested cloud synthesis");
   await button("听咕叽说").click();
   await page.waitForFunction(() => window.played.some(([d]) => d === 0.25));
   const firstPacket = await page.evaluate(() => {
@@ -108,6 +109,7 @@ async (page) => {
   const lines = await page.evaluate(() => window.requests);
   if (lines.length !== 1) throw Error("Duplicate server synthesis");
   await button("声音管理").click();
+  await page.getByRole("combobox").selectOption("device");
   await page.getByRole("combobox").selectOption("click");
   await button("关闭").click();
   await page.evaluate(() => { window.aborted = false; });
@@ -122,12 +124,20 @@ async (page) => {
   await page.evaluate(() => (window.noQuota = true));
   await button("听咕叽说").click();
   await page.waitForFunction(() => window.fallback.length === 2);
+  const depleted = await page.evaluate(() => window.requests.length);
+  await button("听咕叽说").click();
+  await page.waitForFunction(() => window.fallback.length === 3);
+  if ((await page.evaluate(() => window.requests.length)) !== depleted)
+    throw Error("Repeated request during quota cooldown");
   await button("声音管理").click();
   await button("关闭风声").click();
   await page.getByLabel("雨声音量").fill("8");
   await button("关闭所有声音").click();
+  await page.evaluate((id) => localStorage.setItem("guji-cloud-voice-v1-" + id, "auto"), profile);
   await page.reload();
   await button("声音管理").click();
+  if ((await page.getByRole("combobox").inputValue()) !== "click")
+    throw Error("Legacy auto synthesis was not migrated");
   await button("打开风声").waitFor();
   await button("打开声音").waitFor();
   if ((await page.getByLabel("雨声音量").inputValue()) !== "8") throw Error("Volume reset");

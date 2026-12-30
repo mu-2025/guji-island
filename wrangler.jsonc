@@ -13,6 +13,14 @@
   },
   "ratelimits": [
     {
+      "name": "DICTATION_RATE",
+      "namespace_id": "7313",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
       "name": "SPEECH_RATE",
       "namespace_id": "7312",
       "simple": {

@@ -7,6 +7,10 @@ on:
         description: '成功的 main 构建运行 ID（Actions 链接末尾的数字）'
         type: string
         required: true
+      workers_free:
+        description: '已核实目标账户为 Workers Free，启用免费听写和朗读。未确认请留空，使用浏览器语音'
+        type: boolean
+        default: false
       publish_sha:
         description: '留空仅预检。确认发布时填写目标构建的完整 40 位提交号'
         type: string
@@ -65,6 +69,9 @@ jobs:
           : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID}"
           : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
           cd "$RUNNER_TEMP/island"
-          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc | tee "$RUNNER_TEMP/deploy.log"
+          plan=disabled
+          if [[ "${{ inputs.workers_free }}" == "true" ]]; then plan=workers-free; fi
+          echo "语音服务模式：$plan" >> "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --var "SPEECH_PLAN:$plan" | tee "$RUNNER_TEMP/deploy.log"
           echo "已发布到 https://guji-island.online/" >> "$GITHUB_STEP_SUMMARY"
           grep -F 'Current Version ID:' "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY" || true

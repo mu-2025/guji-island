@@ -37,7 +37,7 @@ async (page) => {
   await input.fill("My draft");
   if (!(await send.isEnabled())) throw Error("Typed send is disabled");
   await start();
-  await button("同意并开始听写").click();
+  await button("仅用浏览器听写").click();
   if ((await input.count()) || (await send.count())) throw Error("Keyboard controls in voice mode");
   if ((await stop.innerText()).trim()) throw Error("Stop should be icon-only");
   const preview = page.locator(".voice-transcript");

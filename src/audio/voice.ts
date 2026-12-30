@@ -3,12 +3,13 @@ import { profileId } from "../engine/settings";
 import prompts from "./prompts.mp3";
 import { promptLines } from "./prompts";
 
-type Mode = "ask" | "device" | "click" | "auto";
+type Mode = "ask" | "device" | "click";
 const key = "guji-cloud-voice-v1-" + profileId;
 let mode: Mode = "ask";
 try {
   const saved = localStorage.getItem(key);
-  if (saved === "device" || saved === "click" || saved === "auto") mode = saved;
+  if (saved === "device" || saved === "click") mode = saved;
+  if (saved === "auto") mode = "click";
 } catch {
   /* Use session settings. */
 }
@@ -35,19 +36,17 @@ export function requestVoice() {
   if (mode !== "ask") return;
   setVoiceMode(
     window.confirm(
-      "开启云端朗读和字幕预合成？咕叽岛会把要朗读的动态英文发送到 Cloudflare Workers AI。字幕出现时会自动发送首句，即使不点击也会发送。不发送录音。取消将使用浏览器朗读。可在声音管理中更改。",
+      "开启云端朗读？仅在你点击朗读时，将动态英文发给 Cloudflare Workers AI 合成语音。朗读不发送录音。取消将使用浏览器朗读。可在声音管理中更改。",
     )
-      ? "auto"
+      ? "click"
       : "device",
   );
 }
 export function hasClip(line: string) {
   return Object.hasOwn(promptLines, line.toLowerCase());
 }
-export function mayPrepare(line: string) {
-  return hasClip(line) || mode === "auto";
-}
 
+let retryCloudAt = 0;
 let sheet: Promise<AudioBuffer> | undefined;
 export function warmPrompts(ctx: AudioContext) {
   return (sheet ??= fetch(prompts, { signal: AbortSignal.timeout(20000) })
@@ -78,7 +77,7 @@ export async function islandVoice(
     sound.copyFromChannel(buffer.getChannelData(0), 0, Math.round(start * ratio));
     return buffer;
   }
-  if (slow || mode === "device" || mode === "ask") throw Error("device");
+  if (slow || mode !== "click" || Date.now() < retryCloudAt) throw Error("device");
   const timeout = new AbortController();
   let timer: number | undefined;
   const reset = () => {
@@ -96,6 +95,7 @@ export async function islandVoice(
       body: line,
       signal: AbortSignal.any([signal, timeout.signal]),
     });
+    if (response.status === 429 || response.status === 503) retryCloudAt = Date.now() + 60000;
     if (!response.ok || !response.body || response.headers.get("Content-Type") !== "audio/pcm;rate=24000")
       throw Error(response.status === 429 ? "quota" : "cloud");
     return await readPCM(response.body, ctx, signal, emit, reset);

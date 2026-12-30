@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { useConnection } from "../bridge/browserAI";
 import { silence } from "../bridge/reader";
+import { capture } from "../bridge/voice";
+import { dictation, reserveSpeech, transcribe } from "../bridge/whisper";
 import { Sheet } from "./Sheet";
 
 type Recognition = {
@@ -32,7 +34,7 @@ const errors: Record<string, string> = {
   network: "语音识别服务连接失败，请检查网络或改用键盘。",
   "language-not-supported": "此浏览器未提供英语识别，请改用键盘。",
 };
-let consent = false;
+
 
 export function Dictation({
   g,
@@ -44,7 +46,8 @@ export function Dictation({
   restoreTarget: () => boolean;
 }) {
   const [ask, show] = useState(false);
-  const [phase, setPhase] = useState<"listening" | "ready" | "waiting" | "review">("listening");
+  const [phase, setPhase] = useState<"starting" | "listening" | "ready" | "waiting" | "review">("listening");
+  const [cloud, setCloud] = useState(false);
   const [transcript, setTranscript] = useState("");
   const connection = useConnection();
   const session = useRef<{
@@ -73,21 +76,15 @@ export function Dictation({
       cancel();
     };
   }, [g.book.id]);
-  function start() {
-    const API = recognitionAPI();
-    if (!API) return g.toast("当前浏览器不支持语音识别，请使用键盘或系统听写。");
-    if (!consent) return show(true);
+  async function start() {
     if (session.current) return;
+    if (!dictation.choice) return show(true);
     silence();
-    let recognition: Recognition;
-    try {
-      recognition = new API();
-    } catch {
-      return g.toast("此浏览器无法启动语音识别，请用键盘。");
-    }
-    recognition.lang = "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = true;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    let recognition: Recognition | undefined;
+    let clip: Awaited<ReturnType<typeof capture>> | undefined;
+    let slot: string | undefined;
     const book = g.book.id;
     const reply = g.replyTo;
     captureTarget();
@@ -99,6 +96,8 @@ export function Dictation({
     const finish = (message?: string) => {
       if (ended) return;
       ended = true;
+      controller.abort();
+      setCloud(false);
       clearTimeout(timer);
       session.current = undefined;
       setTranscript("");
@@ -109,7 +108,7 @@ export function Dictation({
     };
     const abort = () => {
       try {
-        recognition.abort();
+        recognition?.abort();
       } catch {}
     };
     const release = () => {
@@ -140,9 +139,29 @@ export function Dictation({
       if (requested) sendOrReview();
       else setPhase("ready");
     };
+    const sendClip = async (ticket: string, stopCapture: NonNullable<typeof clip>) => {
+      clearTimeout(timer);
+      setPhase("waiting");
+      try {
+        const { pcm, peak } = stopCapture();
+        if (peak < 0.004 || pcm.length < 6400) return finish("没听到完整的话，请再试一次。");
+        if (document.hidden || g.atHome || g.book.id !== book || g.replyTo !== reply) return finish();
+        const text = await transcribe(ticket, pcm, signal);
+        if (!text) return finish("没听清，请再说一次。");
+        submit(text);
+      } catch {
+        finish(
+          recognitionAPI()
+            ? "云端识别中断。再点麦克风，用浏览器重新说一次。"
+            : "云端识别中断，请稍后重试或打字。",
+        );
+      }
+    };
     const stop = () => {
       if (ended || requested) return;
       requested = true;
+      if (slot && clip) return void sendClip(slot, clip);
+      if (!recognition) return release();
       if (disconnected) return sendOrReview();
       // A final segment can be followed by more words, even after stop().
       // Wait for end so that a pause in the middle doesn't truncate the command.
@@ -159,11 +178,45 @@ export function Dictation({
         abort();
       }
     };
-    let timer = window.setTimeout(() => {
+    const timeout = () => {
       release();
       g.toast("听写超时，未发送。");
-    }, 30000);
+    };
+    let timer = window.setTimeout(timeout, 30000);
     session.current = { stop, cancel: release, confirm: submit };
+    g.recording = true;
+    setPhase("starting");
+    g.notify();
+    if (dictation.choice === "whisper") {
+      try {
+        slot = await reserveSpeech(signal);
+        if (ended) return;
+        if (slot) {
+          clip = await capture(() => {}, 30, signal);
+          if (ended) return;
+          clearTimeout(timer);
+          timer = window.setTimeout(timeout, 30000);
+          setCloud(true);
+          setPhase("listening");
+          return;
+        }
+      } catch (error) {
+        if (ended) return;
+        if (error instanceof DOMException && error.name === "NotAllowedError")
+          return finish(errors["not-allowed"]);
+      }
+      if (recognitionAPI()) g.toast("云端听写暂不可用，已切换到浏览器听写。");
+    }
+    const API = recognitionAPI();
+    if (!API) return finish("当前无法听写，请使用键盘或系统听写。");
+    try {
+      recognition = new API();
+    } catch {
+      return finish("此浏览器无法启动语音识别，请用键盘。");
+    }
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
     recognition.onresult = ({ results }) => {
       if (ended || disconnected || document.hidden || g.book.id !== book) return;
       // Each event contains all final segments and replaces the provisional tail.
@@ -182,14 +235,16 @@ export function Dictation({
     };
     recognition.onend = () => endRecognition();
     setPhase("listening");
-    g.recording = true;
-    g.notify();
     try {
       recognition.start();
     } catch {
       finish("无法启动识别，请检查浏览器权限。");
     }
   }
+  const status =
+    phase === "starting" ? "准备中…" :
+    phase === "waiting" ? "识别中…" :
+    cloud ? "云端听写 · 录音中…" : "录音中…";
   return (
     <>
       {g.recording ? (
@@ -197,7 +252,7 @@ export function Dictation({
           <button
             className="mic"
             aria-label="结束并发送"
-            disabled={phase === "waiting"}
+            disabled={phase === "waiting" || phase === "starting"}
             onClick={() => session.current?.stop()}
           >
             <Square size={16} fill="currentColor" />
@@ -216,7 +271,7 @@ export function Dictation({
               ))}
             </span>
             <span className="voice-transcript" role="status" lang={transcript ? "en" : "zh"}>
-              <span>{transcript || (phase === "waiting" ? "识别中…" : "录音中…")}</span>
+              <span>{transcript || status}</span>
             </span>
           </div>
         </>
@@ -245,25 +300,35 @@ export function Dictation({
         </Sheet>
       )}
       {ask && (
-        <Sheet title="使用浏览器听写" close={() => show(false)}>
+        <Sheet title="选择英语听写方式" close={() => show(false)}>
           <p>
-            浏览器可能把麦克风音频发给它的语音服务商处理。咕叽岛不保存录音，也不把录音发给
-            AI。请不要说出隐私信息。
+            云端听写会在点方块后把本句录音发给 Cloudflare 的 Whisper 识别。额度不足时自动改用浏览器听写，浏览器可能把录音发给它的语音服务商。
           </p>
           <p>
-            一次说一条英语指令，最长 30 秒。点方块结束并发送，点 × 取消。
-            已启用 AI 时，非内置指令和回复会发给所选 AI 服务。
+            每句最长 30 秒，点方块结束并发送，点 × 取消。游戏不保存录音。启用创作 AI 后，非内置指令和回复的文字会发给所选 AI。可在声音管理中重选。
           </p>
           <button
             className="sheet-action"
             onClick={() => {
-              consent = true;
+              dictation.choice = "whisper";
               show(false);
-              start();
+              void start();
             }}
           >
-            同意并开始听写
+            同意并优先使用云端听写
           </button>
+          {recognitionAPI() && (
+            <button
+              className="sheet-skip"
+              onClick={() => {
+                dictation.choice = "browser";
+                show(false);
+                void start();
+              }}
+            >
+              仅用浏览器听写
+            </button>
+          )}
           <button className="sheet-skip" onClick={() => show(false)}>
             继续打字
           </button>

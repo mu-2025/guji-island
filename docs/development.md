@@ -143,8 +143,9 @@ playwright-cli -s=guji-lifecycle close
 ## 岛上声音
 
 - 轻量版使用 `src/audio/prompts.mp3` 和对应采样表。准备好本机 Kokoro、NumPy 与 ffmpeg 后，在获准合成时运行 `python3 -m scripts.prompt_voice`。只收录明确列出的公开提示，去除首尾静音，试听、核对元数据后再更新公开检查脚本中的摘要。配乐 cove、grove、dusk 和环境声 rain、wind、snow、waves、bolt、thunder 为本项目用 Sound 生成并剪辑的原创素材。
-- `pnpm build:lite` 运行 Worker 模拟测试，验证请求来源、总量、每日重置、限流和故障处理。部署时从同一提交取出 `deploy/speech.mjs`，不向前端注入凭据。[云端朗读](cloudflare.md#云端朗读与费用)说明授权与额度。
-- 在独立端口服务 dist-lite，每项测试分别使用新的临时 Chrome 档案打开首页。运行 `playwright-cli run-code --filename=scripts/check-island-audio.js` 检查内置提示、切换天气、静音和重载。运行 `playwright-cli run-code --filename=scripts/check-audio-loading.js` 检查声音失败重试、拒绝授权、云端预合成复用、限额降级和音量持久化。接口使用模拟响应，不消耗云端推理额度。
+- `pnpm build:lite` 运行 Worker 模拟测试，验证请求来源、总量、每日重置、限流和故障处理。部署时从同一提交取出 `deploy/speech.mjs`，不向前端注入凭据。[云端语音](cloudflare.md#云端语音与费用)说明授权与额度。
+- 在独立端口的轻量版首页，用新临时档案运行 `playwright-cli run-code --filename=scripts/check-whisper.js` 验证合成麦克风、取消、额度回退、草稿和小屏授权。另运行 `scripts/check-dictation.js` 验证浏览器听写的停顿及核对流程。
+- 在独立端口服务 dist-lite，每项测试分别使用新的临时 Chrome 档案打开首页。运行 `playwright-cli run-code --filename=scripts/check-island-audio.js` 检查内置提示、切换天气、静音和重载。运行 `playwright-cli run-code --filename=scripts/check-audio-loading.js` 检查声音失败重试、拒绝授权、只在点击后合成、缓存复用、限额降级和音量持久化。接口使用模拟响应，不消耗云端推理额度。
 
 ### 造型、行为和意图
 

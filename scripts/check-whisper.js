@@ -1,0 +1,114 @@
+// Isolated lite build only. Both recognition services and the microphone are synthetic.
+async (page) => {
+  const base = page.url();
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(base) || base.endsWith(":4397/"))
+    throw Error("Use a separate lite test port.");
+  await page.route("**/api/asr", (route) => route.abort());
+  await page.addInitScript(() => {
+    const profile = new URLSearchParams(location.search).get("profile");
+    localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+    const stats = (window.stats = { checks: 0, clips: 0, mics: 0, browser: 0 });
+    const fetch = window.fetch.bind(window);
+    const slot = crypto.randomUUID();
+    window.fetch = async (url, options) => {
+      if (url !== "/api/asr") return fetch(url, options);
+      const id = options.headers["X-Island-Dictation"];
+      if (id === "check") {
+        stats.checks++;
+        if (options.body) throw Error("Audio before stop");
+        if (window.empty) return new Response(null, { status: 429 });
+        return new Response(null, { status: 204, headers: { "X-Speech-Slot": slot } });
+      }
+      stats.clips++;
+      if (id !== slot || !(options.body instanceof Uint8Array) || !options.body.some(Boolean))
+        throw Error("Missing synthetic audio or reservation");
+      if (options.credentials !== "omit" || options.redirect !== "error") throw Error("Unsafe upload");
+      if (window.hold)
+        return new Promise((resolve) => {
+          window.late = () => resolve(Response.json({ text: "Make it sunny." }));
+          options.signal.addEventListener("abort", () => { stats.aborted = true; });
+        });
+      return Response.json({ text: "Make it rain." });
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      stats.mics++;
+      const ctx = new AudioContext({ sampleRate: 16000 });
+      await ctx.resume();
+      const node = ctx.createOscillator();
+      const dest = ctx.createMediaStreamDestination();
+      node.connect(dest);
+      node.start();
+      const track = dest.stream.getTracks()[0];
+      window.testTrack = track;
+      const stop = track.stop.bind(track);
+      track.stop = () => { stop(); node.stop(); void ctx.close(); };
+      return dest.stream;
+    };
+    window.SpeechRecognition = class {
+      start() { stats.browser++; }
+      stop() {
+        this.onresult({ results: [{ 0: { transcript: "Make it sunny." }, isFinal: true }] });
+        this.onend();
+      }
+      abort() {}
+    };
+  });
+  await page.goto(base + "?profile=speech-" + Date.now() + "#play");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const mic = button("用英语听写");
+  const stop = button("结束并发送");
+  const cancel = button("取消听写");
+  const preview = page.locator(".voice-transcript");
+  const input = page.locator(".compose textarea");
+  const stats = () => page.evaluate(() => window.stats);
+  await button("暂停").click();
+  await input.fill("My draft");
+  await mic.click();
+  await button("继续打字").click();
+  if (Object.values(await stats()).some(Boolean)) throw Error("Activity before consent");
+  await mic.click();
+  const sheet = page.getByRole("dialog", { name: "选择英语听写方式" });
+  for (const [width, height] of [[1280, 720], [390, 844], [320, 520], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await button("继续打字").scrollIntoViewIfNeeded();
+    if (await sheet.evaluate((el) => el.scrollWidth > el.clientWidth)) throw Error("Consent overflow");
+  }
+  await button("同意并优先使用云端听写").click();
+  await preview.filter({ hasText: "云端听写" }).waitFor();
+  await cancel.click();
+  if ((await stats()).clips || (await page.evaluate(() => testTrack.readyState)) !== "ended")
+    throw Error("Mic not released or clip uploaded on cancel");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const speak = async () => {
+    await mic.click();
+    await preview.filter({ hasText: "云端听写" }).waitFor();
+    await page.waitForTimeout(650);
+    await stop.click();
+  };
+  await speak();
+  await mic.waitFor();
+  if ((await input.inputValue()) !== "My draft" || !(await button("撤销").isEnabled()))
+    throw Error("Lost command or draft");
+  await page.evaluate(() => { window.hold = true; });
+  await speak();
+  await page.waitForFunction(() => window.late);
+  await cancel.click();
+  await page.evaluate(() => { window.late(); window.empty = true; });
+  await mic.click();
+  await preview.filter({ hasText: "录音中" }).waitFor();
+  await stop.click();
+  const result = await stats();
+  if (result.checks !== 4 || result.clips !== 2 || result.browser !== 1 || result.mics !== 3 || !result.aborted)
+    throw Error(JSON.stringify(result));
+  await button("声音管理").click();
+  await page.getByRole("button", { name: /下次重选听写方式/ }).click();
+  await button("关闭").click();
+  await mic.click();
+  await button("仅用浏览器听写").click();
+  await cancel.click();
+  if ((await stats()).browser !== 2 || (await stats()).mics !== 3) throw Error("Choice not reset");
+  await button("对话记录").click();
+  const history = await page.locator(".shelf .turn-preview b").allTextContents();
+  if (history.join("|") !== "Make it sunny.|Make it rain.") throw Error(JSON.stringify(history));
+  return { result, history };
+}

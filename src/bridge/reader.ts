@@ -3,7 +3,6 @@ import {
   islandVoice,
   warmPrompts,
   hasClip,
-  mayPrepare,
   requestVoice,
   subscribeVoice,
 } from "../audio/voice";
@@ -96,7 +95,7 @@ function lines(input: string) {
   }
   return chunks;
 }
-// Only fixed clips and explicitly opted-in dynamic captions may be prepared.
+// Only bundled clips may be prepared before a click.
 subscribeVoice(() => {
   stopDraft();
   silence();
@@ -125,7 +124,7 @@ function remember(id: string, buffer: AudioBuffer) {
 export function prepareCaption(text: string) {
   if (!lite || !volume("voice") || !window.AudioContext) return;
   const line = lines(text)[0];
-  if (!line || !mayPrepare(line)) return;
+  if (!line || !hasClip(line)) return;
   const id = cacheKey(line, false);
   if (history.has(id)) return;
   if (draft?.id === id) return draft.promise;
@@ -148,7 +147,7 @@ export function prepareCaption(text: string) {
 }
 export function cueCaption(text: string) {
   if (!lite) return;
-  // Defer one task so an immediately superseded render can cancel before billing.
+  // Skip work for immediately superseded captions.
   const timer = window.setTimeout(() => {
     if (document.hidden || (status.text === text && !status.slow)) return;
     void prepareCaption(text)?.catch(() => {});

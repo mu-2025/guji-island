@@ -3,6 +3,7 @@
 import { copyFile, readdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 const root = new URL("../dist-lite/", import.meta.url);
+let captureSites = 0;
 const files = await readdir(root, { recursive: true });
 for (const path of files) {
   const name = path.replaceAll("\\", "/");
@@ -14,17 +15,22 @@ for (const path of files) {
   );
   if (!/\.(js|mjs|html)$/.test(name)) continue;
   const code = await readFile(new URL(name, root), "utf8");
+  if (code.includes("getUserMedia")) {
+    assert(code.includes("/api/asr") && code.includes("X-Island-Dictation"), "Unexpected mic access");
+    captureSites++;
+  }
   assert(
-    !/["'`]\/(?:status|imagine|english|voice|speak)["'`]|X-Genesis|getUserMedia|GENESIS_API_KEY/.test(
+    !/["'`]\/(?:status|imagine|english|voice|speak)["'`]|X-Genesis|GENESIS_API_KEY/.test(
       code,
     ),
     "Local service reference in " + name,
   );
 }
+assert.equal(captureSites, 1, "Expected the consent-gated dictation bundle");
 assert(files.includes("index.html") && files.some((p) => p.endsWith(".wasm")));
 await copyFile(
   new URL("../THIRD-PARTY-NOTICES.txt", import.meta.url),
   new URL("THIRD-PARTY-NOTICES.txt", root),
 );
 await copyFile(new URL("../deploy/_headers", import.meta.url), new URL("_headers", root));
-console.log("Lite build verified. Local server endpoints and raw audio capture excluded.");
+console.log("Lite build verified. Local endpoints excluded, microphone limited to dictation bundle.");

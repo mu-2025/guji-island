@@ -1,6 +1,19 @@
 import { lite } from "../edition";
 export async function record(meter: (n: number) => void, maxSeconds = 120) {
   if (lite) throw Error("轻量版不连接本机服务。");
+  const stop = await capture(meter, maxSeconds);
+  return () => {
+    const { peak, pcm } = stop();
+    let binary = "";
+    for (let i = 0; i < pcm.length; i += 8192)
+      binary += String.fromCharCode(...pcm.subarray(i, i + 8192));
+    return { peak, audio: btoa(binary) };
+  };
+}
+
+// Both editions capture mono 16-bit PCM locally. Only their respective
+// explicit stop handlers may deliver it to the chosen service.
+export async function capture(meter: (n: number) => void, maxSeconds: number, signal?: AbortSignal) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       echoCancellation: true,
@@ -8,11 +21,22 @@ export async function record(meter: (n: number) => void, maxSeconds = 120) {
       autoGainControl: false,
     },
   });
+  let context: AudioContext | undefined;
+  const close = () => {
+    signal?.removeEventListener("abort", close);
+    for (const track of stream.getTracks()) track.stop();
+    if (context && context.state !== "closed") void context.close();
+  };
   try {
+    signal?.throwIfAborted();
+    signal?.addEventListener("abort", close, { once: true });
     const ac = new AudioContext({ sampleRate: 16000 });
+    context = ac;
+    if (ac.sampleRate !== 16000) throw Error("Unsupported sample rate");
     await ac.resume();
+    signal?.throwIfAborted();
     const src = ac.createMediaStreamSource(stream),
-      recorder = ac.createScriptProcessor(2048, 1, 1);
+      recorder = ac.createScriptProcessor(lite ? 512 : 2048, 1, 1);
     const chunks: Int16Array[] = [];
     let peak = 0,
       samples = 0;
@@ -36,16 +60,18 @@ export async function record(meter: (n: number) => void, maxSeconds = 120) {
     return () => {
       recorder.disconnect();
       src.disconnect();
-      void ac.close();
-      for (const t of stream.getTracks()) t.stop();
+      close();
       meter(0);
-      return {
-        peak,
-        audio: btoa(chunks.map((c) => String.fromCharCode(...new Uint8Array(c.buffer))).join("")),
-      };
+      const pcm = new Uint8Array(samples * 2);
+      let offset = 0;
+      for (const chunk of chunks) {
+        pcm.set(new Uint8Array(chunk.buffer), offset);
+        offset += chunk.byteLength;
+      }
+      return { peak, pcm };
     };
   } catch (e) {
-    stream.getTracks().forEach((t) => t.stop());
+    close();
     throw e;
   }
 }

@@ -7,8 +7,8 @@
 | | 轻量版 | 本机完整版 |
 | --- | --- | --- |
 | 构建 | `pnpm build:lite` → `dist-lite/` | `pnpm build` → `dist/` |
-| 启动 | HTTPS 静态资源与可选朗读 Worker | `python3 guji_island.py` |
-| 创作 | 英语指令、造物库、组合、浏览器语音、可选 AI 接口 | 还可使用本机模型、Agent、修复及短片回放 |
+| 启动 | HTTPS 静态资源与可选语音 Worker | `python3 guji_island.py` |
+| 创作 | 英语指令、造物库、组合、云端或浏览器语音、可选 AI 接口 | 还可使用本机模型、Agent、修复及短片回放 |
 | 英语助手 | 例句、跟读、复盘和收藏，启用自选模型后可翻译、生成灵感和整理表达 | 翻译、灵感和表达整理使用可选的本机语言模型 |
 | 存档 | 当前站点的 IndexedDB | 本机服务地址的 IndexedDB |
 
@@ -28,17 +28,28 @@ python3 -m http.server 8787 --bind 127.0.0.1 --directory dist-lite
 
 ## 浏览器语音和 AI
 
-点麦克风，阅读提示后同意听写并授权麦克风。一次说一条英语指令，最长 30 秒。支持连续听写的浏览器可以在短暂停顿后继续听，支持实时识别时可以看到转写预览。点方块结束并发送最终识别文字。如果只有未定稿的预览，先核对或修改，再点「确认发送」。点 × 或按 Esc 取消。听写不会覆盖打字草稿。识别文字和打字使用同一套指令与 AI 设置。游戏不保存或转发录音，浏览器可能把音频发给它的识别服务。识别支持情况与设备、语言和网络有关，无法听写时可以打字或点「英语助手」。参见 [MDN 的语音识别说明](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。
+点麦克风后选择听写方式。选择只在当前页面有效，刷新会重新询问，也可在「声音管理」里重选。一次说一条英语指令，最长 30 秒。点方块结束并发送，点 × 或按 Esc 取消。取消录音、切到后台或录音超时不会提交录音。已经发出的请求无法撤回，取消后会丢弃结果。听写不会覆盖打字草稿。
+
+- **优先使用云端听写**。先向本站申请免费额度，不发送声音。成功后在浏览器内存中录音，点方块才将本句音频发到同源 `/api/asr`，由 Cloudflare Workers AI 的 [Whisper Large V3 Turbo](https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/) 转为英语。游戏不保存录音，创作模型只接收文字和原有的游戏上下文。先等「录音中」再说话，云端结果在停止后出现。
+- **仅用浏览器听写**。不请求本站识别服务。浏览器可能把音频发给它的识别服务商。支持实时识别时可以看到预览。结束时有未定稿的词，可以核对、修改后再确认发送。参见 [浏览器听写支持情况](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition)。
+- 预检失败或额度不足时自动使用浏览器听写。上传后才出现的服务故障需要重新点麦克风再说一次，接下来一分钟优先使用浏览器，不会自动重开麦克风或把同一段录音发给第二家服务。浏览器不支持时可打字或用英语助手。
 
 点击咕叽回复、对话或足迹旁的喇叭朗读，再点一次停止。75 条固定提示在构建前用 Kokoro Heart 合成，开场、常见造物、天气和时间指令都可直接播放。浏览器无需下载推理模型。进入小岛时检查场景、音乐和内置提示，声音管理中可以分轨调节音量。
 
-动态字幕首次点击时询问是否开启云端朗读和预合成。确认后，每次字幕出现就会自动发送首句，即使没有点击。取消则使用浏览器朗读。已有选择保留，可在「声音管理 → 动态英文朗读」切换到仅点击时合成。预合成也消耗每日额度。点击会接续正在下载的音频，按 24 kHz 单声道 PCM 分块播放。旧页面仍可请求 MP3。请求只包含要朗读的文字，不含原声、存档或 AI 密钥。短期缓存仅在页面内存中，刷新后清除。服务失败、限流或超时后退回浏览器朗读，若本机没有英语音色会另行询问是否允许使用在线音色。
+首次点击动态英文朗读时，可以同意将该段文字发给 Cloudflare 的 [Aura-2 英语 Luna](https://developers.cloudflare.com/workers-ai/models/aura-2-en/) 或选择浏览器朗读。在「声音管理 → 动态英文朗读」中可随时更改。旧版的自动预合成设置按点击合成处理。字幕出现不再发起云端请求。重复播放优先使用页面内存缓存。服务失败、限流或超时后退回浏览器朗读，若本机没有英语音色会另行询问是否允许使用在线音色。
 
-### 云端朗读与费用
+### 云端语音与费用
 
-同源 `POST /api/tts` 由 [Worker](../deploy/speech.mjs) 处理，通过 AI 绑定调用 [Aura-2 英语 Luna](https://developers.cloudflare.com/workers-ai/models/aura-2-en/)。单次最多 225 字符。按 IP 做每分钟 12 次的区域限流，另用 SQLite Durable Object 原子预扣全站每天 3,500 个单位，按 UTC 日期重置。每次按 UTF-8 字节计，至少 20 单位。失败后不自动退回额度。计数器只保存日期和累计值。合成响应禁止共享缓存。
+两项服务共用一个 [Worker](../deploy/speech.mjs) 和 SQLite Durable Object。计数按 UTC 日期重置。每天从 [Workers AI 账户免费额度](https://developers.cloudflare.com/workers-ai/platform/pricing/) 10,000 Neurons 中为本站分配以下预算，预留 500 余量。
 
-[Workers AI 定价](https://developers.cloudflare.com/workers-ai/platform/pricing/)中的免费额度按账户共享。站内上限不能保证整个付费账户零费用。正式部署需有 Workers AI 和 Durable Objects 可用权限，第一次发布会建立 SpeechQuota 命名空间。纯静态托管仍可用内置音频和浏览器朗读。发布流程按目标提交读取 Worker 源码及配置，构建包提供静态文件。
+| 请求 | 日预算 | 站内扣减规则 | 每个 IP 的区域限速 |
+| --- | ---: | --- | --- |
+| 听写 `POST /api/asr` | 5,500 | 开麦前先预留 30 秒，90 秒内可提交一次。服务端按 16 kHz 单声道 PCM16 字节数计算秒数，向上取整，按每分钟 47 Neurons 估算后向上取整 | 每分钟 30 次，含预留 |
+| 朗读 `POST /api/tts` | 4,000 | 单次最多 225 字符。每个 UTF-8 字节按 2.728 Neurons 估算，至少计 20 字节，结果向上取整 | 每分钟 12 次 |
+
+未使用的预留到期释放。已提交的请求先扣后调用，失败不退。计数器只保存日期、预算用量、短期随机预留编号及到期时间、当日额度耗尽标记，不保存声音、文字或 IP。识别与朗读响应禁止缓存。收到平台免费额度耗尽错误 3036 时，两项云端服务当天都停用。
+
+**免费保护依赖 Workers Free 套餐。** 站内计数无法获知同账户其他应用的用量或替代平台的账单限制。发布时先核对目标账户为 Workers Free，再勾选 `workers_free`。工作流会传入 `SPEECH_PLAN=workers-free`，这项声明不会自动查询账单。未确认、付费账户或纯静态托管均应保持默认关闭，使用内置音频和浏览器语音。切换到付费套餐前应先关闭云端语音。用户自选的创作 AI 费用另计。
 
 ### 英语助手
 
@@ -85,7 +96,7 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 1. 从 [Guji Island 主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) 选择成功的运行，复制链接 `/actions/runs/RUN_ID` 末尾的数字。它与构建序号不同。
 2. 打开 Deploy Cloudflare → Run workflow，分支选择 `main`，填入 `run_id`，将 `publish_sha` 留空。运行后在 Summary 查看完整提交号、产物 ID 和校验值。此操作只预检。
-3. 确认该版本可以上线后，再次点击 Run workflow，输入同一个 `run_id` 和已确认的 40 位 `publish_sha`。发布步骤在预检成功后执行。需要重试或回滚时，重新确认目标并发起新的运行。Re-run 不会再次部署。
+3. 确认该版本可以上线后，再次点击 Run workflow，输入同一个 `run_id` 和已确认的 40 位 `publish_sha`。仅在核实目标账户为 Workers Free 后勾选 `workers_free` 启用云端语音。发布步骤在预检成功后执行。需要重试或回滚时，重新确认目标并发起新的运行。Re-run 不会再次部署。
 4. 在 Actions 查看运行摘要与 Wrangler 输出，按[发布清单](releases.md#单独发布-cloudflare)核对线上版本和存档。
 
 [工作流](../.github/workflows/deploy.yml)只在官方仓库 main 上接受手动触发。[发布脚本](../scripts/deploy_lite.py)要求构建来自成功的主线推送且提交属于当前主线历史，校验 GitHub 摘要、版本记录、轻量版 ZIP 的 SHA256、静态资源和响应头。只在临时目录解出轻量版，使用对应提交的 Wrangler 配置。产物保留 30 天，过期或校验失败会中止发布。要发布历史版本，请根据运行摘要中的实际构建提交核对版本。

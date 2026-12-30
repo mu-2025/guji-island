@@ -30,6 +30,7 @@ import {
   needsGesture,
 } from "../audio/mix";
 import { useVoiceMode, setVoiceMode } from "../audio/voice";
+import { dictation } from "../bridge/whisper";
 import { preparePrompts } from "../bridge/reader";
 import type { Game } from "../engine/game";
 import { isNight, sky } from "../engine/types";
@@ -43,6 +44,7 @@ const icons = { music: Music2, voice: Speech, wind: Wind, rain: CloudRain, snow:
 function Mixer() {
   const sound = useSound();
   const mode = useVoiceMode();
+  const [choice, setChoice] = useState(dictation.choice);
   return (
     <div className="island-mixer">
       <button className="mix-master" aria-pressed={sound.muted} onClick={() => toggleSound("muted")}>
@@ -92,11 +94,20 @@ function Mixer() {
               <option value="ask">首次播放时询问</option>
               <option value="device">浏览器朗读</option>
               <option value="click">点击时云端合成</option>
-              <option value="auto">字幕出现时云端预合成</option>
             </select>
           </label>
-          固定提示使用内置 Kokoro Heart。云端模式会将动态英文发给 Cloudflare Workers
-          AI（Aura-2），不发送录音。预合成会在点击前发送字幕。额度不足时改用浏览器。
+          固定提示使用内置音频。云端朗读仅在点击时将动态英文发给 Cloudflare（Aura-2），额度不足时改用浏览器。
+          {choice && (
+            <button
+              className="sheet-skip"
+              onClick={() => {
+                dictation.choice = undefined;
+                setChoice(undefined);
+              }}
+            >
+              下次重选听写方式（当前{choice === "browser" ? "仅浏览器" : "云端优先"}）
+            </button>
+          )}
         </div>
       )}
     </div>
