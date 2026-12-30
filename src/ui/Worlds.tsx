@@ -20,6 +20,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Game } from "../engine/game";
 import { BACKUP_APP } from "../engine/backup";
 import { capture, getTake } from "../engine/storage";
@@ -202,7 +203,7 @@ function DeleteWorld({
     el.showModal();
     return () => el.close();
   }, []);
-  return (
+  return createPortal(
     <dialog
       className="repair"
       ref={dialog}
@@ -246,7 +247,8 @@ function DeleteWorld({
           {busy ? "正在删除…" : "删除世界"}
         </button>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

@@ -282,7 +282,18 @@ input[hidden] {
   margin-top: 20px;
 }
 .shelf .back {
+  display: flex;
+  width: fit-content;
   margin-bottom: 12px;
+}
+.trace-meta {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.trace-meta h2 {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .profile {
   justify-content: flex-start;

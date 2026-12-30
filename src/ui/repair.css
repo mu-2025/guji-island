@@ -124,8 +124,13 @@ dialog.repair[open] {
 .repair-actions button:first-child:not(:last-child) {
   flex: 0.7;
 }
+.repair-actions .action {
+  justify-content: center;
+  text-align: center;
+}
 dialog.repair .action.danger {
   background: #b34025;
+  color: white;
 }
 dialog.repair .action.danger:hover:not(:disabled) {
   background: #8f2f1b;

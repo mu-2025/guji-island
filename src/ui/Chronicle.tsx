@@ -220,10 +220,12 @@ export function TracePanel({ g }: { g: Game }) {
   return (
     <>
       <Back text={t.operation ? "操作记录" : "全部足迹"} fire={() => g.panel("events", !!t.operation)} />
-      <small>
-        {stamp(t.time)} · {t.operation ? "手动操作" : types[t.source]}
-      </small>
-      <h2>{t.title}</h2>
+      <div className="trace-meta">
+        <small>
+          {stamp(t.time)} · {t.operation ? "手动操作" : types[t.source]}
+        </small>
+        <h2>{t.title}</h2>
+      </div>
       {!t.operation && (
         <>
           <div className="split">
