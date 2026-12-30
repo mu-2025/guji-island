@@ -11,5 +11,5 @@ await build({
   target: "es2020",
   outfile: "scripts/library.txt",
   minify: true,
-  alias: { three: resolve("node_modules/three/build/three.core.min.js") },
+  alias: { three: resolve("node_modules/three/build/three.core.js") },
 });

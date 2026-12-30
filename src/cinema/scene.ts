@@ -91,7 +91,7 @@ export class FilmScene {
   ) {
     const w = take.after;
     this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = T.PCFSoftShadowMap;
+    this.gl.shadowMap.type = T.PCFShadowMap;
     this.scene.add(
       this.sun,
       this.sun.target,
