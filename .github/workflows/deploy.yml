@@ -66,5 +66,5 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
           cd "$RUNNER_TEMP/island"
           "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc | tee "$RUNNER_TEMP/deploy.log"
-          echo "已发布到 https://island.musama.tech/" >> "$GITHUB_STEP_SUMMARY"
+          echo "已发布到 https://guji-island.online/" >> "$GITHUB_STEP_SUMMARY"
           grep -F 'Current Version ID:' "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY" || true

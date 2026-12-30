@@ -11,7 +11,8 @@ from threading import Lock
 
 from . import providers
 
-ORIGIN = "https://island.musama.tech"
+ORIGIN = "https://guji-island.online"
+LEGACY_ORIGIN = "https://island.musama.tech"
 PORT = 4399
 
 
@@ -21,6 +22,7 @@ class Companion(ThreadingHTTPServer):
         self.model = model
         self.code = secrets.token_urlsafe(18)
         self.session = None
+        self.session_origin = None
         self.slot = Lock()
 
 
@@ -33,7 +35,8 @@ class Handler(BaseHTTPRequestHandler):
     def allowed(self):
         return (
             self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
-            and self.headers.get("Origin") == ORIGIN
+            and len(self.headers.get_all("Origin", [])) == 1
+            and self.headers["Origin"] in (ORIGIN, LEGACY_ORIGIN)
             and self.path in ("/pair", "/create")
         )
 
@@ -43,8 +46,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
+        self.send_header("Vary", "Origin")
         if self.allowed():
-            self.send_header("Access-Control-Allow-Origin", ORIGIN)
+            self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
             self.send_header("Access-Control-Allow-Methods", "POST")
             self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
             self.send_header("Access-Control-Allow-Private-Network", "true")
@@ -61,6 +65,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(429)
         try:
             pairing = self.path == "/pair"
+            if not pairing and self.headers["Origin"] != self.server.session_origin:
+                return self.reply(403)
             expected = self.server.code if pairing else self.server.session
             if not expected or not secrets.compare_digest(
                 self.headers.get("Authorization", "").encode(), ("Bearer " + expected).encode()
@@ -73,6 +79,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if pairing:
                 self.server.code = None
+                self.server.session_origin = self.headers["Origin"]
                 self.server.session = secrets.token_urlsafe(32)
                 return self.reply(200, model=self.server.model, session=self.server.session)
             if not isinstance(data, dict) or set(data) != {"text", "scene"}:
@@ -113,7 +120,8 @@ if __name__ == "__main__":
     providers.PROVIDER = "codex"
     providers.ALLOW_AUDIO = False
     with Companion(os.environ["GENESIS_MODEL"]) as server:
-        print(f"仅在 {ORIGIN} 输入一次性配对码：{server.code}", flush=True)
+        print(f"仅在官网 {ORIGIN}/ 或旧站 {LEGACY_ORIGIN}/?legacy=1 输入配对码。")
+        print(f"一次性配对码：{server.code}", flush=True)
         print("仅限本机文字创作。按 Ctrl+C 撤销授权，重新配对请重启。")
         try:
             server.serve_forever()
