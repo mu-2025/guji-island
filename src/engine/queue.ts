@@ -8,11 +8,13 @@ import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
 import { quick } from "../bridge/fast";
-import { browserTurn, hear, requestRaw, parse } from "../bridge/protocol";
+import { blank, browserTurn, hear, requestRaw, parse } from "../bridge/protocol";
+import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
+import { message, type FailedFrame } from "../repair/types";
 import { edit, inspectWork } from "./changes";
 import { reuse } from "./recipes";
 import { compileLaws } from "../bridge/runner";
-import { type Entity, type ReplyTo, type Work, type World, one } from "./types";
+import { type Entity, type ReplyTo, type Work, type World, one, visual } from "./types";
 
 import type { Game } from "./game";
 export type Task = {
@@ -30,10 +32,60 @@ export type Task = {
   abort: AbortController;
   work?: Work;
   replyTo?: ReplyTo;
+  recovery?: { world: World; ids: string[]; error: string; frame: FailedFrame };
   removal?: { names: string[]; proceed: () => void };
 };
 export class CreationQueue {
   constructor(private game: Game) {}
+  // Only a fresh, unrepaired turn can spend its single follow-up on a live
+  // animation failure. A commit, undo, import or reload replaces the world.
+  private recent = new WeakMap<World, { expires: number; connectionId?: number; ids: string[] }>();
+  artFailure = (id: string, error: string, frame?: FailedFrame) => {
+    const g = this.game;
+    if (g.active?.recovery?.ids.includes(id)) return;
+    const turn = this.recent.get(g.w);
+    const actor = one(g.w, id);
+    if (
+      !turn ||
+      !actor ||
+      !turn.ids.includes(id) ||
+      !frame?.modelError ||
+      performance.now() > turn.expires ||
+      (lite && !permitted(turn.connectionId)) ||
+      g.active ||
+      g.queue.length ||
+      g.switching ||
+      g.repair.running ||
+      g.repair.issue ||
+      g.recording ||
+      g.atHome ||
+      g.reel ||
+      g.dragging ||
+      g.error ||
+      g.replyTo ||
+      document.hidden
+    )
+      return g.repair.artFailure(id, error, frame);
+    this.recent.delete(g.w);
+    const ids = [
+      id,
+      ...turn.ids.filter((key) => {
+        const e = one(g.w, key);
+        return e && key !== id && visual(e) === visual(actor);
+      }),
+    ];
+    g.queue.push({
+      text: actor.name,
+      connectionId: turn.connectionId,
+      voice: false,
+      start: 0,
+      length: 0,
+      label: "正在调整动画",
+      abort: new AbortController(),
+      recovery: { world: g.w, ids, error, frame },
+    });
+    void this.drain();
+  };
   private shortcuts(text: string, job: Task): boolean {
     const result = quick(this.game.w, this.game.library, text, job.selected);
     if (!result) return false;
@@ -227,17 +279,33 @@ export class CreationQueue {
       j.label = label;
       this.game.notify();
     };
-    let controller: AbortController | undefined;
+    let failure = "";
     let raw = "";
     let source: World | undefined;
     try {
+      if (j.recovery) {
+        const { world, ids, error, frame } = j.recovery;
+        const kind = visual(one(world, ids[0])!);
+        status("正在调整动画");
+        const fixes = await correctedSources(
+          world,
+          this.game.library,
+          [{ id: ids[0], error }],
+          j.connectionId,
+          signal,
+          frame.t,
+        );
+        if (this.game.w !== world) throw Error("世界已改变。");
+        j.work = blank("Animation restored.", "动画已修复");
+        j.work.revisions = [{ id: ids[0], source: fixes.get(kind)! }];
+      }
       if (j.audio && !j.direct) {
         status("正在听你说");
         j.heard = j.heard || (await hear(j.audio, signal));
         signal.throwIfAborted();
         if (j.heard && this.shortcuts(j.heard, j)) return;
       }
-      status("咕叽在想");
+      if (!j.recovery) status("咕叽在想");
       let work =
         j.work ||
         (!j.direct &&
@@ -304,9 +372,14 @@ export class CreationQueue {
         signal.throwIfAborted();
       }
       prepare(snapshot, this.game.library, work, j.selected, j.replyTo?.original || title);
+      if (j.recovery) {
+        // One immutable replacement for all siblings produced by this same command.
+        const kind = work.ops[0].kind;
+        for (const id of j.recovery.ids.slice(1)) work.ops.push({ op: "revise", id, kind });
+      }
       reuse(this.game.w, work, this.game.recipes);
       signal.throwIfAborted();
-      const lib = inspectWork(work, this.game.library);
+      let lib = inspectWork(work, this.game.library);
       if (!work.coach && !modeling && !j.work) work.coach = shortForm(work, this.game.w, lib, title);
       status("检查新世界");
       const preview = structuredClone(this.game.w);
@@ -318,6 +391,7 @@ export class CreationQueue {
       const same = (a?: Entity, b?: Entity) =>
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
       const validate = () => {
+        if (j.recovery && this.game.w !== j.recovery.world) throw Error("世界已改变。");
         for (const op of work.ops) {
           if (op.control) {
             const paths = [op.control.to, ...(op.control.when || []).map((c) => c.read)];
@@ -378,42 +452,71 @@ export class CreationQueue {
         validate();
         status("检查新世界");
       }
-      controller = new AbortController();
-      const artSignal = AbortSignal.any([signal, controller.signal]);
-      await Promise.all([
-        preloadArt(
-          lib,
-          preview,
-          ids.filter(
-            (id) => !one(this.game.w, id) || one(preview, id)?.visual !== one(this.game.w, id)?.visual,
-          ),
-          artSignal,
-        ),
-        compileLaws(
-          preview,
-          preview.laws.filter((l) => types.includes(l.id)),
-          artSignal,
-        ),
-      ]);
+      const preload = ids.filter(
+        (id) => !one(this.game.w, id) || one(preview, id)?.visual !== one(this.game.w, id)?.visual,
+      );
+      const models = preview.entities.filter(
+        (e) => preload.includes(e.id) && (j.recovery || work.species.some((s) => s.kind === visual(e))),
+      );
+      await compileLaws(
+        preview,
+        preview.laws.filter((l) => types.includes(l.id)),
+        signal,
+      );
+      signal.throwIfAborted();
+      let repaired = !!j.recovery;
+      if ((modeling && models.length) || j.recovery) {
+        status(repaired ? "正在复验动画" : "检查造型和动作");
+        const faults = await verifyModels(preview, lib, models, preload, signal, j.recovery?.frame);
+        if (faults.length) {
+          failure = faults[0].error;
+          if (repaired) throw Error(failure);
+          validate();
+          status("正在调整造型");
+          const fixes = await correctedSources(preview, lib, faults, j.connectionId, signal);
+          validate();
+          for (const spec of work.species) {
+            const source = fixes.get(spec.kind);
+            if (source) spec.source = source;
+          }
+          lib = inspectWork(work, this.game.library);
+          status("正在复验造型");
+          const remaining = await verifyModels(preview, lib, models, preload, signal);
+          if (remaining.length) throw Error(remaining[0].error);
+          repaired = true;
+        }
+        checkConnection(j.connectionId);
+      } else await preloadArt(lib, preview, preload, signal);
       signal.throwIfAborted();
       validate();
       if (modeling && !work.ops.length && !work.laws.length && !work.species.length)
         work.replyOnly = { selected: j.selected, original: j.replyTo?.original };
-      work.via = modeling ? "AI 创作" : "本机复用";
+      work.via = repaired ? "AI 自动修复" : modeling ? "AI 创作" : "本机复用";
       work.seconds = (performance.now() - j.start) / 1000;
-      this.game.commit(work, title, lib, true, j.keepClip ? j.audio : undefined);
+      this.game.commit(work, title, lib, !j.recovery, j.keepClip ? j.audio : undefined);
+      if (modeling && models.length && !repaired)
+        this.recent.set(this.game.w, {
+          expires: performance.now() + 60000,
+          connectionId: j.connectionId,
+          ids: models.map((e) => e.id),
+        });
       if (this.game.atHome) dropDrafts();
       if (modeling) {
         this.game.retain("");
         this.game.repair.resolveMatching(title, j.selected);
       }
-      if (work.species.length && modeling)
+      if (j.recovery) this.game.toast("动画已恢复");
+      else if (work.species.length && modeling)
         this.game.toast("已加入造物库 · " + work.species.map((s) => s.title).join("、"));
       else if (j.work && work.laws.length && this.game.speed) this.game.toast("已添加 · " + work.cn);
     } catch (e) {
-      controller?.abort();
       dropDrafts();
       if (!signal.aborted) {
+        if (j.recovery) {
+          const { ids, error, frame } = j.recovery;
+          if (this.game.w === j.recovery.world) this.game.repair.artFailure(ids[0], error, frame);
+          return;
+        }
         if (e instanceof PositionLocked) {
           this.game.replyTo = j.replyTo;
           this.game.failed = undefined;
@@ -423,14 +526,23 @@ export class CreationQueue {
         }
         this.game.failed = j;
         if (!j.voice) this.game.retain(j.text, j.replyTo);
-        const reason = (e instanceof Error ? e.message : String(e)).slice(0, 225);
+        const reason = failure ? "这次造型没能完成，原来的世界已保留。" : message(e);
         const words = (j.audio ? j.heard : j.text)?.trim();
         if (lite && !j.work && !j.voice && !this.game.draft) {
           this.game.draftText(j.text);
           this.game.replyTo = j.replyTo;
         }
         if (!lite && !j.replyTo && raw && words && !hasChinese(words))
-          this.game.repair.keep(raw, words, reason, j.selected, j.audio, source, j.keepClip);
+          this.game.repair.keep(
+            raw,
+            words,
+            failure || reason,
+            j.selected,
+            j.audio,
+            source,
+            j.keepClip,
+            failure ? reason : undefined,
+          );
         else this.game.warn(reason);
       }
     } finally {
@@ -440,13 +552,14 @@ export class CreationQueue {
     }
   }
   cancel = (j: Task) => {
-    if (this.game.active === j) this.game.retain("");
+    if (this.game.active === j && !j.recovery) this.game.retain("");
     if (j.removal && !this.game.draft && !this.game.replyTo) this.game.replyTo = j.replyTo;
     j.abort.abort();
     this.game.queue = this.game.queue.filter((i) => i !== j);
-    this.game.toast("已取消这次创作。");
+    this.game.toast(j.recovery ? "已取消动画修复。" : "已取消这次创作。");
   };
   abortAll = () => {
+    this.recent.delete(this.game.w);
     this.game.active?.abort.abort();
     this.game.queue.forEach((j) => j.abort.abort());
     this.game.queue = [];

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Creation } from "../bridge/model";
+import { Creation, ModelError } from "../bridge/model";
 import {
   type Entity,
   type Library,
@@ -47,6 +47,14 @@ export function dropDrafts() {
   for (const { model } of ready.values()) model.dispose();
   ready.clear();
 }
+export class ArtLoadError extends Error {
+  constructor(
+    readonly id: string,
+    error: ModelError,
+  ) {
+    super(error.message);
+  }
+}
 export async function preloadArt(
   lib: Library,
   w: World,
@@ -57,15 +65,20 @@ export async function preloadArt(
   const generation = draftGeneration;
   const created = w.entities.filter((e) => !!lib[visual(e)].source && ids.includes(e.id));
   const todo = created.slice();
+  const batch = new AbortController();
+  const loading = AbortSignal.any([signal, batch.signal]);
   try {
     await Promise.all(
       [0, 1].map(async () => {
-        while (todo.length && !signal.aborted) {
+        while (todo.length && !loading.aborted) {
           const e = todo.shift()!,
             s = lib[visual(e)],
             code = program(s, e);
-          const model = await new Creation().load(code, signal);
-          if (signal.aborted || generation !== draftGeneration) {
+          const model = await new Creation().load(code, loading).catch((error) => {
+            if (error instanceof ModelError) throw new ArtLoadError(e.id, error);
+            throw error;
+          });
+          if (loading.aborted || generation !== draftGeneration) {
             model.dispose();
             continue;
           }
@@ -80,6 +93,7 @@ export async function preloadArt(
       }),
     );
   } catch (err) {
+    batch.abort();
     dropDrafts();
     throw err;
   }
@@ -109,9 +123,9 @@ function dynamic(
       model.dispose();
       return;
     }
-    model.onFailure = (msg) => {
+    model.onFailure = (msg, modelError) => {
       failure = msg;
-      onError("「" + e.name + "」动画暂停了 · " + msg, { t: model.time, dt: model.frame });
+      onError("「" + e.name + "」动画暂停了 · " + msg, { t: model.time, dt: model.frame, modelError });
     };
     instance = model;
     root.add(model.root);

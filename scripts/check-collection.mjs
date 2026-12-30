@@ -1,4 +1,5 @@
 // Exercise the actual creation, revision, QuickJS and simulation paths without a model or user save.
+import { checkAutomatic } from "./check-automatic.mjs";
 import { checkPool } from "./check-model-pool.mjs";
 import { checkSleep } from "./check-model-sleep.mjs";
 import { checkBatches } from "./check-batches.mjs";
@@ -49,6 +50,7 @@ try {
   const mod = await newQuickJSWASMModuleFromVariant(variant);
   await checkSleep(use, mod);
   await checkPool(use, mod);
+  await checkAutomatic(use, mod);
   // Synthetic factories exercise the same guest wrapper as model-generated assets.
   function renderFactory(source) {
     const scene = openScene(mod, program({ source, defaults: {} }, { data: {} }));

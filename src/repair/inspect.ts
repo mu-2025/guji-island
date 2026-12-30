@@ -1,5 +1,5 @@
 import type { Evidence, Trial, Update } from "./types";
-// No worker, WASM instantiation or geometry queries before the explicit click.
+// All probes use a disposable worker, independent of the playable scene.
 export function inspect(trial: Trial, signal: AbortSignal, update: Update) {
   signal.throwIfAborted();
   return new Promise<Evidence>((resolve, reject) => {

@@ -1,6 +1,8 @@
 import { ModelChannel } from "./model-pool";
 import type { Material } from "three";
 import { Shape, type Packet } from "./shape";
+// Distinguish invalid guest output from a broken Worker or a cancelled load.
+export class ModelError extends Error {}
 export class Creation extends Shape {
   private channel?: ModelChannel;
   frame: Record<string, unknown> = {};
@@ -38,7 +40,7 @@ export class Creation extends Shape {
     return true;
   }
 
-  onFailure: (m: string) => void = () => {};
+  onFailure: (m: string, modelError: boolean) => void = () => {};
   private paintDone?: () => void;
   painted() {
     if (this.pending && !this.closed)
@@ -64,7 +66,7 @@ export class Creation extends Shape {
       };
       if (signal.aborted) return abort();
       signal.addEventListener("abort", abort, { once: true });
-      const fail = (m: string) => {
+      const fail = (m: string, modelError = false) => {
         if (this.closed || this.fixed) return;
         this.pending = false;
         this.releaseWorker();
@@ -73,8 +75,8 @@ export class Creation extends Shape {
         signal.removeEventListener("abort", abort);
         if (!this.ticking) {
           this.dispose();
-          reject(Error(m));
-        } else this.onFailure(m);
+          reject(modelError ? new ModelError(m) : Error(m));
+        } else this.onFailure(m, modelError);
       };
       const receive = (data: Packet) => {
         if (this.closed || this.fixed) return;
@@ -99,7 +101,7 @@ export class Creation extends Shape {
             resolve(this);
           }
         } catch (e) {
-          fail((e instanceof Error ? e.message : String(e)).slice(0, 240));
+          fail((e instanceof Error ? e.message : String(e)).slice(0, 240), true);
         }
       };
       this.channel = new ModelChannel(source, receive, fail);

@@ -38,7 +38,7 @@ try {
   assert.equal((await readSetting("phrases"))[0].text, "hello");
   await writeSetting("chinese", false);
   assert.equal(await readSetting("chinese"), false);
-  const { browserTurn, parse } = await server.ssrLoadModule("/src/bridge/protocol.ts");
+  const { browserTurn, parse, requestModelFix } = await server.ssrLoadModule("/src/bridge/protocol.ts");
   const { start, native } = await server.ssrLoadModule("/src/engine/library.ts");
   const world = start("private-world", "island", 42);
   world.history.push({ title: "private-event" });
@@ -96,6 +96,7 @@ try {
   assert(!permitted(1));
   await configure("https://second.invalid/v1", "sample", "", false);
   await assert.rejects(turn());
+  await assert.rejects(requestModelFix(1, "Repair", { models: [] }, new AbortController().signal));
   assert.equal(calls, 1);
   const { providers } = await server.ssrLoadModule("/src/bridge/aiProviders.ts");
   for (const [index, provider] of providers.entries()) {

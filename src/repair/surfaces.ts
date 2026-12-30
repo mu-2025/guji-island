@@ -65,6 +65,10 @@ export function inspectModels(mod: QuickJSWASMModule, trial: Trial, facts: Evide
     if (!e || !trial.library[visual(e)]?.source) continue;
     let model: ReturnType<typeof modelAt> | undefined;
     let phase = "载入";
+    const fault = (error: string) => {
+      (facts.modelFaults ??= []).push({ id, error });
+      facts.faults.push(e.name + " · " + error);
+    };
     try {
       model = modelAt(mod, trial, id, facts);
       if (trial.frame) {
@@ -86,10 +90,10 @@ export function inspectModels(mod: QuickJSWASMModule, trial: Trial, facts: Evide
         if (prev && prev !== matrices) changed = true;
         prev = matrices;
       }
-      if (!seen && visible(e)) facts.faults.push(e.name + " 在抽查的动画帧中没有可见部件。");
+      if (!seen && visible(e)) fault("在抽查的动画帧中没有可见部件。");
       if (!changed) facts.notes.push(e.name + " 在抽查时没有部件位姿变化。");
     } catch (err) {
-      facts.faults.push(e.name + " · " + phase + " · " + message(err));
+      fault(phase + " · " + message(err));
     } finally {
       model?.close();
     }

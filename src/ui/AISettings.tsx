@@ -82,6 +82,9 @@ export function AISettings({
       </button>
       {open && (
         <Sheet key={provider?.name} title="AI 配置" close={close}>
+          <p>
+            新造型显示失败时，咕叽会把出错的造型代码和诊断发回同一模型。每次创作最多自动修复一次，可能额外计费。
+          </p>
           {!provider ? (
             <>
               <div className="ai-selection">

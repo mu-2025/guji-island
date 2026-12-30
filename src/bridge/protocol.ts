@@ -310,15 +310,34 @@ export async function requestRaw(
         (item) => selected && item.targets.includes(selected),
       );
   }
+  return streamCreation(text, { ...scene, repair, replyTo }, signal, progress, audio);
+}
+
+// A follow-up must stay on the original connection. Only the failed factories
+// and diagnostics belong in this request, never the recording or a fresh world.
+export function requestModelFix(
+  id: number | undefined,
+  text: string,
+  repair: object,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  if (lite) return complete(id!, text, { repair }, signal);
+  return streamCreation(text, { repair }, signal, () => {});
+}
+
+async function streamCreation(
+  text: string,
+  world: object,
+  signal: AbortSignal,
+  progress: (n: number, h: string, preview: string) => void,
+  audio?: string,
+) {
   const r = await fetch("/imagine", {
     method: "POST",
     headers: { "X-Genesis": "world-v1", "Content-Type": "application/json" },
     signal,
-    body: JSON.stringify({
-      text,
-      world: { ...scene, repair, replyTo },
-      audio,
-    }),
+    body: JSON.stringify({ text, world, audio }),
   });
   if (!r.ok || !r.body)
     throw Error(

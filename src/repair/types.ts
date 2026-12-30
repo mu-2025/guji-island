@@ -12,7 +12,7 @@ export type Draft = {
   recording?: string;
   stamp: number;
 };
-export type FailedFrame = { t: number; dt: Record<string, unknown> };
+export type FailedFrame = { t: number; dt: Record<string, unknown>; modelError?: boolean };
 export type Issue =
   | Draft
   | (({ kind: "law" } | { kind: "art"; version: string }) & {
@@ -39,6 +39,7 @@ export type Evidence = {
   fired: string[];
   changed: boolean;
   faults: string[];
+  modelFaults?: { id: string; error: string }[];
   notes: string[];
   tracks: {
     id: string;

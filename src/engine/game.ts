@@ -905,6 +905,7 @@ export class Game {
 
   private work = new CreationQueue(this);
   enqueue = this.work.enqueue;
+  artFailure = this.work.artFailure;
   retry = this.work.retry;
   cancel = this.work.cancel;
   abortAll = () => {

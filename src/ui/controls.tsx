@@ -130,7 +130,7 @@ export function Scene({ g }: { g: Game }) {
         onDrag: g.dragState,
         onDrop: g.place,
         hint: g.toast,
-        onError: (msg, id, frame) => (id ? g.repair.artFailure(id, msg, frame) : g.warn(msg)),
+        onError: (msg, id, frame) => (id ? g.artFailure(id, msg, frame) : g.warn(msg)),
         onTap: (id, point) => {
           // Keep the current panel and exit control in place while the HUD is hidden.
           if (!g.hidden || g.moving) g.tap(id, point);

@@ -33,9 +33,9 @@ export class RepairDesk {
   get running() {
     return !!this.job;
   }
-  private show(issue: Issue) {
+  private show(issue: Issue, summary?: string) {
     this.notice = issue;
-    this.g.error = notice(issue);
+    this.g.error = summary || notice(issue);
     this.g.notify();
   }
   keep(
@@ -46,6 +46,7 @@ export class RepairDesk {
     pcm: string | undefined,
     source = this.g.w,
     keepClip = true,
+    summary?: string,
   ) {
     const recording = keepClip ? this.g.newRecording(pcm) : undefined;
     const d: Draft = {
@@ -61,7 +62,7 @@ export class RepairDesk {
     };
     this.g.book.unfinished = [d, ...this.others(request, selected)].slice(0, 3);
     this.g.persist({ recording });
-    this.show(d);
+    this.show(d, summary);
   }
   absent(item: World["archive"][number]) {
     if (!item.replyOnly || this.g.w.archive.at(-1) !== item) return;
