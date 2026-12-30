@@ -20,9 +20,14 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: mode === "lite" ? "dist-lite" : "dist",
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: { three: ["three"], ui: ["react", "react-dom"] },
+        codeSplitting: {
+          groups: [
+            { name: "three", test: /[\\/]node_modules[\\/]three[\\/]/ },
+            { name: "ui", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+          ],
+        },
       },
     },
   },

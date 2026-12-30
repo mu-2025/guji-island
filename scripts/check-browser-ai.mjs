@@ -15,7 +15,7 @@ Object.defineProperty(globalThis, "localStorage", {
 });
 const server = await createServer({
   mode: "lite",
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   appType: "custom",
   optimizeDeps: { noDiscovery: true },
 });

@@ -120,7 +120,7 @@ export class Stage {
       preserveDrawingBuffer: true,
     }));
     gl.shadowMap.enabled = true;
-    gl.shadowMap.type = T.PCFSoftShadowMap;
+    gl.shadowMap.type = T.PCFShadowMap;
     gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     this.scene.add(this.sun, this.hemi, this.rim, this.light, this.clouds);
     this.sun.position.set(-5, 10, 5);
