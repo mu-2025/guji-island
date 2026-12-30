@@ -1,11 +1,25 @@
 // Optional single-clause shortcuts. Never consume the first half of a creative request.
+import { canHunt, predator, smallFish } from "../engine/living/hunt";
 import { blueprint } from "../engine/living/blueprint";
 import { mobileDesign } from "../engine/living/body-plan";
 import { travelMode } from "../engine/living/groups";
 import { collection, designs } from "../collection";
 import { capacity, native } from "../engine/library";
 import { elevation } from "../engine/position";
-import { type Change, clock, type Library, num, one, skies, visual, type World } from "../engine/types";
+import {
+  attr,
+  distance,
+  visible,
+  type Change,
+  type Entity,
+  clock,
+  type Library,
+  num,
+  one,
+  skies,
+  visual,
+  type World,
+} from "../engine/types";
 import { blank } from "./protocol";
 const colors: Record<string, string> = {
   red: "#eb6251",
@@ -83,9 +97,53 @@ function target(w: World, lib: Library, selected: string | undefined, raw: strin
   if (/s$/.test(t)) return;
   return hits.find((e) => e.id === selected);
 }
+// Destructive actions accept only an entire affirmative command. In particular,
+// "chase", questions, conditional rules and negations keep their normal routes.
+export function mealCommand(w: World, text: string, selected?: string) {
+  if (/[?？]/.test(text)) return;
+  const s = norm(text.trim())
+    .replace(/^(?:please |hey guji |guji, )+/, "")
+    .replace(/(?: right now| now| please| for me)+$/, "");
+  const parts = s.match(
+    /^(?:(?:make|let|have|i want) )?(?:the |my |a |an )?(?:(?:lagoon|silver reef) )?(crocodile|alligator|shark),? (?:to )?(?:go (?:and |to )?)?(?:eat|eating|swallow) (?:a |the |one )?(?:(?:small|little) )?(?:(sky blue|mint green|[a-z]+) )?(?:(?:small|little|reef) )?(?:fish|minnow)$/,
+  );
+  if (!parts) return;
+  const kind = parts[1] === "alligator" ? "crocodile" : parts[1];
+  const shade = parts[2];
+  if (shade && shade !== "reef" && (!Object.hasOwn(colors, shade) || !colors[shade])) return;
+  const hunters = w.entities.filter((e) => predator(e) === kind && visible(e));
+  if (!hunters.length) return;
+  const h = hunters.length === 1 ? hunters[0] : hunters.find((e) => e.id === selected);
+  if (!h) return blank("Which one? Select it first.", "有好几只，请先选中要喂的那一只。");
+  const fish = w.entities.filter(
+    (e) =>
+      smallFish(e) &&
+      visible(e) &&
+      (!shade ||
+        shade === "reef" ||
+        String(attr(e, "tint") || attr(e, "color")).toLowerCase() === colors[shade]),
+  );
+  const picked = fish.find((e) => e.id === selected);
+  const available = (e: Entity) =>
+    canHunt(h, e) && !w.entities.some((q) => q !== h && q.hunt?.target === e.id);
+  const nearest = fish.filter(available).sort((a, b) => distance(h, a) - distance(h, b))[0];
+  // Repeating an order should not reserve another fish while the first is moving.
+  const f = picked ?? fish.find((e) => e.id === h.hunt?.target) ?? nearest;
+  if (!f || !available(f))
+    return blank(
+      "I can't start that hunt.",
+      fish.length ? "暂时不能捕食，请检查位置锁、目标和可食状态。" : "找不到符合要求的可见小鱼。",
+    );
+  return blank(h.name + " will try to catch " + f.name + ".", h.name + " 准备捕食 " + f.name, [
+    { op: "hunt", id: h.id, target: f.id },
+  ]);
+}
+
 export type Fast =
   ReturnType<typeof blank> | "pause" | "play" | "faster" | "slower" | "undo" | "tomorrow" | undefined;
 export function quick(w: World, lib: Library, text: string, selected?: string): Fast {
+  const meal = mealCommand(w, text, selected);
+  if (meal) return meal;
   const calls = w.laws
     .filter((l) => l.on)
     .flatMap(

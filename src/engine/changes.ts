@@ -1,3 +1,4 @@
+import { startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
 import { groupSites, poseFor, travelMode } from "./living/groups";
 import { checkLimit, install, detach, replayOverlays } from "./living/programs";
@@ -222,7 +223,11 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
   if (!e) throw Error("这个实体已经不在当前世界里了。");
   checkChange(e, op, d);
   delete d.movable;
+  if (op.op === "place" || op.op === "move" || op.op === "mobility" || op.x != null || op.z != null)
+    delete e.hunt;
   switch (op.op) {
+    case "hunt":
+      return [e.id, startHunt(w, e, op.target)];
     case "mobility":
       setMobility(w, e, op.movable!);
       break;
@@ -284,6 +289,7 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
       break;
     case "remove":
       if (e.id === "guji") throw Error("咕叽是这个世界的居民，不能移除。");
+      for (const other of w.entities) if (other.hunt?.target === e.id) delete other.hunt;
       detach(w, e.id);
       w.entities = w.entities.filter((q) => q !== e);
       for (const q of w.entities)

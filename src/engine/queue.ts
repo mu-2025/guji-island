@@ -8,7 +8,7 @@ import { capacity } from "./library";
 import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
-import { quick } from "../bridge/fast";
+import { mealCommand, quick } from "../bridge/fast";
 import { blank, browserTurn, hear, requestRaw, parse } from "../bridge/protocol";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
 import { message, type FailedFrame } from "../repair/types";
@@ -368,6 +368,17 @@ export class CreationQueue {
         return;
       }
       if (j.audio && !work.heard && !j.heard) throw Error("没有听清原话，世界保持不变。请再说一次。");
+      // A direct/voice turn can bypass quick(). A verbal claim or a generated
+      // animation must not decide the target or report a successful catch.
+      if (modeling) {
+        const meal = !j.replyTo && mealCommand(snapshot, title, j.selected);
+        if (meal) {
+          meal.coach = shortForm(meal, snapshot, this.game.library, title);
+          work = meal;
+        } else if (work.ops.some((op) => op.op === "hunt")) {
+          throw Error("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
+        }
+      }
       work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
       if (!modeling) {
         await installDesigns(work, this.game.library, snapshot);
@@ -395,6 +406,8 @@ export class CreationQueue {
       const validate = () => {
         if (j.recovery && this.game.w !== j.recovery.world) throw Error("世界已改变。");
         for (const op of work.ops) {
+          if (op.op === "hunt" && !same(one(snapshot, op.target), one(this.game.w, op.target)))
+            throw Error("要捕食的小鱼刚刚变了，请重新选择。");
           if (op.control) {
             const paths = [op.control.to, ...(op.control.when || []).map((c) => c.read)];
             for (const path of paths) {

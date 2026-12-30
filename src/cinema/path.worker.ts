@@ -1,3 +1,4 @@
+import { huntLimit } from "../engine/living/hunt";
 import { lawVM } from "../bridge/law-vm";
 import { boot } from "../bridge/quick";
 import { advance, jobs } from "../engine/rules";
@@ -21,7 +22,8 @@ self.onmessage = async ({ data }: { data: { take: Take; lib: Library } }) => {
       pending: Frame[] = [];
     const touched = new Set<string>();
     const affects = take.rules.length > 0;
-    const max = affects ? 1440 : 24;
+    const hunting = take.targets.filter((id) => one(w, id)?.hunt);
+    const max = affects ? 1440 : hunting.length ? huntLimit + 2 : 24;
     let fault: string | undefined;
     for (let step = 0; step < max; step++) {
       const origin = new Map(w.entities.map((e) => [e.id, { x: e.x, z: e.z }]));
@@ -52,6 +54,7 @@ self.onmessage = async ({ data }: { data: { take: Take; lib: Library } }) => {
       }
       if (first === step && step > 23) frames.splice(0, frames.length, ...pending);
       frames.push(sample());
+      if (hunting.length && !affects && step >= 23 && hunting.every((id) => !one(w, id)?.hunt)) break;
       if (first >= 0 && step - first >= 95) break;
     }
     const result: Path = {

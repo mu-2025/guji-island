@@ -1,3 +1,4 @@
+import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
 import { physics } from "./living/physics";
 import { schedule, settle } from "./living/programs";
@@ -36,7 +37,7 @@ export function describe(e: Entity) {
     z: e.z,
     born: e.born,
     touched: e.touched,
-    focus: e.focus,
+    focus: e.hunt?.target ?? e.focus,
     action: e.action,
     d: { ...e.data, ...e.fx },
     base: e.data,
@@ -84,7 +85,7 @@ function safeEffects(items: Effect[], w: World, lib: Library): Effect[] {
     };
     if (["show", "set", "go", "remove"].includes(item.op) && !one(w, p.id)) continue;
     const subject = one(w, p.id);
-    if (p.op === "go" && subject && !movable(subject)) continue;
+    if (p.op === "go" && subject && (!movable(subject) || subject.hunt)) continue;
     if (item.op === "remove" && p.id === "guji") throw Error("无法移除咕叽");
     if (item.op === "go" || item.op === "spawn") {
       if (!coord(item.x) || !coord(item.z)) throw Error("无法到达这个位置。");
@@ -318,6 +319,13 @@ export function advance(
   const assisted = applyReports(w, lib, reports, false, failed);
   settle(w, pending);
   physics(w, lib, assisted, habitat);
+  const hunters: Entity[] = [];
+  for (const h of w.entities) {
+    if (!h.hunt) continue;
+    hunters.push(h);
+    assisted.add(h.id);
+    if (h.hunt.bite) assisted.add(h.hunt.target);
+  }
   ecology(w, lib, assisted, habitat);
   for (const e of [...w.entities]) {
     if (
@@ -329,5 +337,25 @@ export function advance(
       applyOp(w, lib, { op: "remove", id: e.id });
   }
   attach(w, lib);
+  let outcome;
+  for (const h of hunters) {
+    const a = h.hunt;
+    if (!a) continue;
+    const fish = one(w, a.target);
+    const result = fish ? huntStep(w, h, fish, a) : "lost";
+    if (result !== "caught" && result !== "lost") continue;
+    delete h.hunt;
+    const caught = result === "caught" && fish;
+    if (caught) applyOp(w, lib, { op: "remove", id: caught.id });
+    outcome = trace(w, {
+      source: "nature",
+      actors: [h.id, a.target],
+      parents: [h.cause, fish?.cause].filter((v): v is number => v != null),
+      title: caught ? h.name + " 吃掉了 " + caught.name : h.name + " 停止了追逐",
+      en: caught ? h.name + " ate " + caught.name + "." : h.name + " couldn't catch the fish.",
+      why: caught ? "追到小鱼并合上嘴，岛上少了一条鱼。" : "目标不可达或状态已改变，没有吃掉小鱼。",
+    });
+  }
   w.minute++;
+  return outcome;
 }

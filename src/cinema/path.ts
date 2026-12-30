@@ -131,7 +131,9 @@ export function planFor(take: Take, path: Path, lib: Library, options: Options):
   }
   const chosen = options.peak != null ? cap(options.peak, first, last) : peak;
   const from = 0;
-  const to = Math.min(end, Math.max(chosen + Math.max(9, Math.min(36, chosen)), 18));
+  const to = take.targets.some((id) => one(take.after, id)?.hunt)
+    ? end
+    : Math.min(end, Math.max(chosen + Math.max(9, Math.min(36, chosen)), 18));
   return {
     focus,
     peak: chosen,

@@ -752,7 +752,11 @@ export class Game {
           this.repair.running
         )
           break;
-        advance(w, this.library, reports, this.repair.lawFailure);
+        const meal = advance(w, this.library, reports, this.repair.lawFailure);
+        if (meal && !this.stepTo) {
+          if (this.selected && !one(w, this.selected)) this.select();
+          this.say(meal.en, meal.title, meal.no);
+        }
         if (w.minute % 1440 === 0) this.pin("新的一天 · 第 " + dayNo(w.minute) + " 天");
         if (this.stepTo && w.minute >= this.stepTo) {
           this.pause();
@@ -946,6 +950,8 @@ export class Game {
     }
     if (work.origin !== "control") this.say(work.en, work.cn);
     else this.notify();
+    if (!this.speed && work.ops.some((o) => o.op === "hunt"))
+      this.toast("已选好目标，点击播放开始追鱼。");
     if (!this.speed && work.ops.some((o) => o.op === "signal"))
       this.toast("口令已收到，点击播放让法则运行。");
     if (!this.speed && work.laws.length) this.toast("已写入世界法典。点击播放让法则运行。");

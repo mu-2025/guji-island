@@ -1,3 +1,4 @@
+import { validateHunts } from "./living/hunt";
 import { validatePrograms } from "./living/programs";
 import { validateMind } from "./living/brain";
 import { uuid } from "./storage";
@@ -132,6 +133,7 @@ function validateWorld(world: World, lib: Library) {
         layer.values = data(layer.values);
       }
     }
+  validateHunts(world);
   validatePrograms(world);
   check(typeof world.traits === "object" && !!world.traits);
 }

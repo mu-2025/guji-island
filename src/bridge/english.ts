@@ -131,6 +131,8 @@ export function shortForm(work: Work, w: World, lib: Library, text: string): Coa
   function card(natural: string, key: string, meaning: string) {
     return coaching({ natural, chunks: [{ text: key, meaning }] });
   }
+  if (op?.op === "hunt")
+    return card("Let " + subject + " eat the fish.", "eat the fish", "吃掉这条鱼");
   if (op?.op === "create" && shape) {
     const what = text
       .trim()

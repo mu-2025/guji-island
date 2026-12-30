@@ -29,6 +29,7 @@ export interface Point {
   z: number;
 }
 export interface Entity extends Point {
+  hunt?: import("./living/hunt").Hunt;
   mind?: import("./living/brain").Mind;
   movable?: boolean;
   fixedY?: number;
@@ -156,6 +157,7 @@ export type Change = {
     | "place"
     | "mobility"
     | "revise"
+    | "hunt"
     | "signal"
     | "create"
     | "change"
@@ -166,6 +168,7 @@ export type Change = {
     | "forget"
     | "move";
   id?: string;
+  target?: string;
   placement?: "fixed";
   control?: import("./living/programs").Control;
   kind?: string;
