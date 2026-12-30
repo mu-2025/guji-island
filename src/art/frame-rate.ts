@@ -10,7 +10,7 @@ export class FrameRate {
     this.frames = this.slow = 0;
   };
 
-  sample(now: number, notify: () => boolean) {
+  sample(now: number, notify: () => boolean, report?: (fps: number) => void) {
     if (this.warned) return;
     if (this.start === undefined) {
       this.start = now;
@@ -19,9 +19,11 @@ export class FrameRate {
     this.frames++;
     const elapsed = now - this.start;
     if (elapsed < 2000) return;
-    this.slow = this.frames * 1000 < 24 * elapsed ? this.slow + 1 : 0;
+    const fps = (this.frames * 1000) / elapsed;
+    this.slow = fps < 24 ? this.slow + 1 : 0;
     this.start = now;
     this.frames = 0;
+    report?.(fps);
     if (this.slow >= 3) this.warned = notify();
   }
 }

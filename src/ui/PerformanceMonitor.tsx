@@ -19,10 +19,12 @@ function snapshot(g: Game, fps?: number) {
   const { counts, alerts } = summarizeModels(g);
   const slow = alerts.length - counts.failed;
   const selected = g.selected && stage.actors.get(g.selected)?.figure.status?.();
+  const level = stage.qualityLevel === "low" ? "低" : "高";
   return {
     calls,
     triangles,
     fps,
+    quality: g.quality === "auto" ? "自动 · " + level : level,
     heap,
     workers: modelWorkerCount(),
     counts,
@@ -62,7 +64,7 @@ export const PerformanceMonitor = memo(function PerformanceMonitor({ g }: { g: G
     };
   }, [g]);
   if (!data) return null;
-  const { fps, workers, heap, calls, triangles, counts, slow, loadMs } = data;
+  const { fps, quality, workers, heap, calls, triangles, counts, slow, loadMs } = data;
   return (
     <aside className="performance-monitor" aria-label="性能监测" aria-live="off">
       <div className="perf-fps" data-low={fps != null && fps < 24}>
@@ -71,6 +73,9 @@ export const PerformanceMonitor = memo(function PerformanceMonitor({ g }: { g: G
       </div>
       <div>
         JS 堆 <b>{heap}</b>
+      </div>
+      <div>
+        画质 <b>{quality}</b>
       </div>
       <div>
         造物 Worker <b>{workers}</b>

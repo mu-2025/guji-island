@@ -355,6 +355,29 @@ export function Worlds({ g }: { g: Game }) {
         <>
           {section("画面")}
           <div className="split world-translation">
+            <b>画质</b>
+          </div>
+          <div className="options" role="group" aria-label="画质" aria-describedby="quality-hint">
+            {(
+              [
+                ["auto", "自动"],
+                ["high", "高"],
+                ["low", "低"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                aria-pressed={g.quality === value}
+                onClick={() => g.setQuality(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p id="quality-hint">
+            自动模式在持续卡顿时降低分辨率与阴影精度，帧率恢复后再尝试恢复；高画质保留完整分辨率与实时阴影，低画质适合较旧设备。
+          </p>
+          <div className="split world-translation">
             <b>性能监测</b>
             <button
               className="switch"

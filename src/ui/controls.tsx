@@ -130,6 +130,8 @@ export function Scene({ g, editing }: { g: Game; editing: boolean }) {
           g.toast("画面持续卡顿。你可以继续创造，或在「万物」里移除不需要的造物。");
           return true;
         },
+        quality: () => g.quality,
+        onQuality: g.qualityAdapted,
         catalog: () => g.library,
         selected: () => g.selected,
         highlight: () => g.highlighted?.id,

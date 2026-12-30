@@ -3,7 +3,8 @@ import { wav } from "../bridge/pcm";
 import { remember, type Line } from "../cinema/memory";
 import { savedPhrases, type Saved } from "../bridge/english";
 import { siteSpace, type Scan } from "./maintenance";
-import { readSetting, writeSetting } from "./settings";
+import { readSetting, writeSetting, type Quality } from "./settings";
+import { isQuality, type QualityLevel } from "../art/quality";
 import { restoreTone, silence } from "../bridge/reader";
 import type { Stage } from "../art/stage";
 import { blank } from "../bridge/protocol";
@@ -92,6 +93,19 @@ export class Game {
       this.toast("性能监测设置只在本次有效。"),
     );
     this.notify();
+  };
+  quality: Quality = "auto";
+  setQuality = (quality: Quality) => {
+    if (this.quality === quality) return;
+    this.quality = quality;
+    this.stage?.setQuality(quality);
+    void writeSetting("quality", quality).catch(() => this.toast("画质设置只在本次有效。"));
+    this.notify();
+  };
+  qualityAdapted = (level: QualityLevel) => {
+    if (level !== "low" || this.hidden || this.note || this.error || this.switching || this.repair.notice)
+      return;
+    this.toast("帧率偏低，已自动降低画质。");
   };
   toggleChinese = () => {
     this.cn = !this.cn;
@@ -244,14 +258,17 @@ export class Game {
   private lastPersist = 0;
 
   private async loadPreferences() {
-    const [cn, keepVoice, tone, phrases, performanceMonitor] = await Promise.all([
+    const [cn, keepVoice, tone, phrases, performanceMonitor, quality] = await Promise.all([
       readSetting("chinese"),
       readSetting("keepVoice"),
       readSetting("tone"),
       readSetting("phrases"),
       readSetting("performanceMonitor"),
+      readSetting("quality"),
     ]);
     this.performanceMonitor = performanceMonitor === true;
+    this.quality = isQuality(quality) ? quality : "auto";
+    this.stage?.setQuality(this.quality);
     this.cn = cn === true;
     this.keepVoice = keepVoice === true;
     restoreTone(tone);

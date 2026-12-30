@@ -1,6 +1,8 @@
 import * as T from "three";
 import { IslandBatches } from "./batches";
 import { FrameRate } from "./frame-rate";
+import { AdaptiveQuality, pixelRatioFor, QUALITY_PRESETS, type QualityLevel } from "./quality";
+import type { Quality } from "../engine/settings";
 import { overview } from "./framing";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
@@ -39,6 +41,8 @@ type Bindings = DragBindings & {
   waitingForSound?: () => boolean;
   onFirstScene?: (complete: boolean) => void;
   onSlow: () => boolean;
+  quality: () => Quality;
+  onQuality?: (level: QualityLevel) => void;
   selected: () => string | undefined;
   speed: () => number;
   onError: (s: string, id?: string, frame?: import("../repair/types").FailedFrame) => void;
@@ -71,6 +75,9 @@ export class Stage {
   private arrival: "initial" | "loading" | "draw" | "done" = "initial";
   private batches = new IslandBatches();
   private rate = new FrameRate();
+  private quality: Quality = "auto";
+  private level: QualityLevel = "high";
+  private adaptive = new AdaptiveQuality();
   private prev = 0;
   private anim = 0;
   private boot = 0;
@@ -121,14 +128,12 @@ export class Stage {
     }));
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = T.PCFShadowMap;
-    gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
     this.scene.background = new T.Color("#43bad1");
     this.scene.add(this.sun, this.hemi, this.rim, this.light, this.clouds);
     this.sun.position.set(-5, 10, 5);
     this.rim.position.set(4.3, 4.8, -7);
     this.sun.castShadow = true;
     const shadow = this.sun.shadow;
-    shadow.mapSize.set(1536, 1536);
     Object.assign(shadow.camera, {
       left: -8,
       right: 8,
@@ -141,6 +146,7 @@ export class Stage {
     shadow.bias = -0.00032;
     shadow.normalBias = 0.018;
     shadow.radius = 2.2;
+    this.setQuality(this.ui.quality());
     this.camera.position.set(0.75, 12.26, 16.5);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.target.set(0, 0.78, 0);
@@ -230,6 +236,37 @@ export class Stage {
     document.addEventListener("visibilitychange", this.visibility);
     this.visibility();
   }
+  get qualityLevel() {
+    return this.level;
+  }
+  setQuality(quality: Quality) {
+    this.quality = quality;
+    this.level = quality === "low" ? "low" : "high";
+    this.adaptive.reset(this.level);
+    this.applyQuality();
+  }
+  private applyQuality() {
+    const preset = QUALITY_PRESETS[this.level];
+    const ratio = pixelRatioFor(this.level, window.devicePixelRatio);
+    if (this.gl.getPixelRatio() !== ratio) {
+      this.gl.setPixelRatio(ratio);
+      this.gl.setSize(this.width, this.height, false);
+    }
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x !== preset.shadowMap) {
+      shadow.mapSize.set(preset.shadowMap, preset.shadowMap);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+  }
+  private autoQuality = (fps: number) => {
+    if (this.quality !== "auto") return;
+    const next = this.adaptive.sample(fps);
+    if (!next || next === this.level) return;
+    this.level = next;
+    this.applyQuality();
+    this.ui.onQuality?.(next);
+  };
   private dust(a: Float32Array, size: number, color: string, opacity: number) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(a, 3));
@@ -640,6 +677,7 @@ export class Stage {
   private visibility = () => {
     cancelAnimationFrame(this.frame);
     this.rate.reset();
+    this.adaptive.clear();
     this.prev = performance.now();
     if (!document.hidden) this.frame = requestAnimationFrame(this.tick);
   };
@@ -750,8 +788,10 @@ export class Stage {
       u.camWorld.value.copy(this.camera.matrixWorld);
     }
     this.batches.render(this.gl, this.scene, this.camera, this.actors);
-    if (init || !speed) this.rate.reset();
-    else this.rate.sample(performance.now(), this.ui.onSlow);
+    if (init || !speed) {
+      this.rate.reset();
+      this.adaptive.clear();
+    } else this.rate.sample(performance.now(), this.ui.onSlow, this.autoQuality);
     if (this.ui.onFirstScene && this.arrival === "initial") {
       this.arrival = "loading";
       const loads = Array.from(this.actors.values(), (actor) => actor.figure.loaded);
