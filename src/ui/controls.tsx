@@ -3,6 +3,7 @@ import { SoundButton } from "./Sound";
 import { lite } from "../edition";
 import {
   type LucideIcon,
+  Camera,
   Check,
   Move,
   MoveVertical,
@@ -31,7 +32,8 @@ import {
   Sun,
   Undo2,
 } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { PhotoDialog } from "./Photo";
 import { Stage } from "../art/stage";
 import { type Game, type Tab } from "../engine/game";
 import { lift, MAX_LIFT } from "../engine/position";
@@ -401,6 +403,20 @@ export function Tools({
 }
 
 export function ViewTools({ g }: { g: Game }) {
+  const [shot, setShot] = useState<HTMLCanvasElement>();
+  const photo = () => {
+    const copy = g.stage?.snapshot();
+    if (!copy) return g.toast("画面还没有准备好，请稍候再试。");
+    setShot(copy);
+  };
+  const photoButton = (
+    <Btn
+      icon={Camera}
+      label="拍照"
+      fire={photo}
+      off={g.recording || g.switching || g.arriving}
+    />
+  );
   return (
     <>
       <Btn
@@ -413,7 +429,7 @@ export function ViewTools({ g }: { g: Game }) {
           g.notify();
         }}
       />
-      {!g.hidden && (
+      {!g.hidden ? (
         <div className="views shell" role="group" aria-label="编辑与视角">
           <Btn icon={Undo2} label="撤销" fire={g.undo} off={!g.history.length} />
           <Btn icon={Redo2} label="重做" fire={g.redo} off={!g.future.length} />
@@ -421,8 +437,15 @@ export function ViewTools({ g }: { g: Game }) {
           <Btn icon={Minus} label="缩小" fire={() => g.stage?.zoom(0.77)} />
           <Btn icon={Plus} label="放大" fire={() => g.stage?.zoom(1.3)} />
           <Btn icon={Focus} label="回到全景" fire={() => g.stage?.home()} />
+          <span className="divider" />
+          {photoButton}
+        </div>
+      ) : (
+        <div className="views shell" role="group" aria-label="拍照">
+          {photoButton}
         </div>
       )}
+      {shot && <PhotoDialog g={g} source={shot} close={() => setShot(undefined)} />}
     </>
   );
 }

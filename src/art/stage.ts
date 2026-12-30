@@ -240,6 +240,17 @@ export class Stage {
   get qualityLevel() {
     return this.level;
   }
+  snapshot() {
+    if (this.hidden || !this.canvas.dataset.painted || !this.canvas.width || !this.canvas.height)
+      return;
+    const copy = document.createElement("canvas");
+    copy.width = this.canvas.width;
+    copy.height = this.canvas.height;
+    const ctx = copy.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(this.canvas, 0, 0);
+    return copy;
+  }
   setQuality(quality: Quality) {
     this.quality = quality;
     this.level = quality === "low" ? "low" : "high";
