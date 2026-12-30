@@ -140,6 +140,94 @@ try {
     for (let i = 0; i < 10; i++) step(w);
     assert(!h.hunt && !h.data.lastMeal && one(w, f.id));
   }
+  // Follow three successive meals through the input queue, including a
+  // dictated imperative. The final fish is not a special case of capacity.
+  {
+    const { CreationQueue } = await use("engine/queue");
+    const { w, h, f, n } = fixture();
+    const third = make(w, reef, -1, 4, { id: "teal", data: { color: "#508bef" } });
+    const g = {
+      w,
+      library: lib,
+      selected: h.id,
+      repair: {},
+      queue: [],
+      retain() {},
+      notify() {},
+      draftText() {},
+      toast() {},
+      warn(message) {
+        throw Error(message);
+      },
+      commit(work, label) {
+        const [id] = edit(w, lib, work, label);
+        if (id) this.selected = id;
+      },
+    };
+    const queue = new CreationQueue(g);
+    for (const [text, target] of [
+      ["Make the crocodile eat a blue fish.", third],
+      ["Let the crocodile eat the red fish.", f],
+      ["Please eat a yellow fish now!", n],
+    ]) {
+      queue.enqueue(text, undefined, false, undefined, undefined, { dictated: target === n });
+      assert.equal(h.hunt?.target, target.id);
+      assert.equal(w.archive.at(-1).via, "本机即时");
+      for (let i = 0; i < 120 && h.hunt; i++) step(w);
+      assert(!one(w, target.id));
+      assert.equal(h.data.lastMeal, target.name);
+    }
+    assert.match(w.archive.at(-1).coach.natural, /yellow fish/);
+    assert.equal(w.history.filter((x) => x.en.includes(" ate ")).length, 3);
+    queue.enqueue("Eat a fish.");
+    assert.match(w.archive.at(-1).answer, /can't see/);
+    assert(!h.hunt);
+
+    // An old AI proposal cannot authorize a different catch or install a law.
+    make(w, reef, 1, 4, { id: "newcomer" });
+    const old = {
+      request: "Eat a blue fish.",
+      answer: "Should I chase a red one?",
+      replyOnly: { selected: h.id },
+    };
+    w.archive.push(old);
+    queue.enqueue("Yes.");
+    assert.match(w.archive.at(-1).answer, /No hunt started/);
+    const quote = { original: old.request, request: old.request, answer: old.answer, selected: h.id };
+    g.replyTo = quote;
+    queue.enqueue("OK", undefined, false, undefined, quote);
+    assert(!g.replyTo && !h.hunt && !w.laws.length);
+    assert.match(w.archive.at(-1).answer, /No hunt started/);
+    g.replyTo = quote;
+    queue.enqueue("Eat a fish.", undefined, false, undefined, quote);
+    assert.equal(h.hunt?.target, "newcomer");
+    assert(!g.replyTo);
+  }
+  {
+    const { w, h, f, n } = fixture();
+    const second = make(w, croc, 1, 1);
+    const other = make(w, shark, 3, 1);
+    for (const selected of [second.id, other.id]) {
+      const [op] = quick(w, lib, "Swallow the yellow fish.", selected).ops;
+      assert.equal(op.id, selected);
+      assert.equal(op.target, n.id);
+      assert.equal(quick(w, lib, "Eat the fish.", selected).ops[0].id, selected);
+    }
+    for (const selected of [undefined, "guji", f.id, "missing"])
+      assert.equal(quick(w, lib, "Eat a fish.", selected).ops.length, 0);
+    for (const text of [
+      "Don't eat fish.",
+      "Eat a fish?",
+      "Eat fish and jump.",
+      "Eating fish",
+      "Yes",
+      "Just chase the fish.",
+    ])
+      assert.notEqual(quick(w, lib, text, h.id)?.ops?.[0]?.op, "hunt");
+    assert.equal(quick(w, lib, "Eat a blue fish.", h.id).ops.length, 0);
+    h.movable = false;
+    assert.equal(quick(w, lib, "Eat a fish.", h.id).ops.length, 0);
+  }
   console.log(
     "Hunt: intent, legacy cues, bite, reload, schooling, cancellation and single consumption passed",
   );

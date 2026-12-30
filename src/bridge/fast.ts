@@ -14,6 +14,7 @@ import {
   type Entity,
   clock,
   type Library,
+  type ReplyTo,
   num,
   one,
   skies,
@@ -97,31 +98,52 @@ function target(w: World, lib: Library, selected: string | undefined, raw: strin
   if (/s$/.test(t)) return;
   return hits.find((e) => e.id === selected);
 }
-// Destructive actions accept only an entire affirmative command. In particular,
-// "chase", questions, conditional rules and negations keep their normal routes.
-export function mealCommand(w: World, text: string, selected?: string) {
+// An omitted subject requires an explicit selection. Match the whole order so
+// questions, negations and requests to merely chase never authorize a meal.
+function parseMeal(text: string) {
   if (/[?？]/.test(text)) return;
   const s = norm(text.trim())
     .replace(/^(?:please |hey guji |guji, )+/, "")
     .replace(/(?: right now| now| please| for me)+$/, "");
-  const parts = s.match(
-    /^(?:(?:make|let|have|i want) )?(?:the |my |a |an )?(?:(?:lagoon|silver reef) )?(crocodile|alligator|shark),? (?:to )?(?:go (?:and |to )?)?(?:eat|eating|swallow) (?:a |the |one )?(?:(?:small|little) )?(?:(sky blue|mint green|[a-z]+) )?(?:(?:small|little|reef) )?(?:fish|minnow)$/,
+  const named = s.match(
+    /^(?:(?:make|let|have|i want) )?(?:the |my |a |an )?(?:lagoon |silver reef )?(crocodile|alligator|shark),? (?:to )?/,
   );
-  if (!parts) return;
-  const kind = parts[1] === "alligator" ? "crocodile" : parts[1];
-  const shade = parts[2];
-  if (shade && shade !== "reef" && (!Object.hasOwn(colors, shade) || !colors[shade])) return;
-  const hunters = w.entities.filter((e) => predator(e) === kind && visible(e));
-  if (!hunters.length) return;
-  const h = hunters.length === 1 ? hunters[0] : hunters.find((e) => e.id === selected);
-  if (!h) return blank("Which one? Select it first.", "有好几只，请先选中要喂的那一只。");
+  const rest = s.slice(named?.[0].length ?? 0);
+  const action = rest.match(
+    /^(?:go (?:and |to )?)?(?:chase and )?(eat|eating|swallow) (?:a |the |one )?(?:small |little )?(?:(sky blue|mint green|[a-z]+) )?(?:small |little |reef )?(?:fish|minnow)$/,
+  );
+  if (!action || (!named && action[1] === "eating")) return;
+  const shade = action[2] === "reef" ? undefined : action[2];
+  if (shade && (!Object.hasOwn(colors, shade) || !colors[shade])) return;
+  return { kind: named?.[1] === "alligator" ? "crocodile" : named?.[1], shade };
+}
+
+export function mealCommand(w: World, text: string, selected?: string, reply?: ReplyTo) {
+  if (/^(?:yes(?:,? please)?|ok|okay|sure|go ahead)[.!]*$/i.test(text.trim())) {
+    const last = w.archive.at(-1);
+    const prior = reply?.original ?? (last?.replyOnly && (last.replyOnly.original || last.request));
+    // Old replies can describe an already eaten fish. Neither prose nor an
+    // unbound "yes" identifies a live target, even when only one fish remains.
+    if (prior && parseMeal(prior))
+      return blank(
+        "No hunt started. Select the hunter and tell me which fish to eat.",
+        "还没有开始捕食。请点选鳄鱼或鲨鱼，再说要吃哪条鱼。",
+      );
+    return;
+  }
+  const order = parseMeal(text);
+  if (!order) return;
+  const { kind, shade } = order;
+  const matching = w.entities.filter((e) => (kind ? predator(e) === kind : !!predator(e)));
+  if (!matching.length) return;
+  const hunters = matching.filter(visible);
+  const h = kind && hunters.length === 1 ? hunters[0] : hunters.find((e) => e.id === selected);
+  if (!h) return blank("Select the crocodile or shark first.", "请先点选要捕食的鳄鱼或鲨鱼，再下指令。");
   const fish = w.entities.filter(
     (e) =>
       smallFish(e) &&
       visible(e) &&
-      (!shade ||
-        shade === "reef" ||
-        String(attr(e, "tint") || attr(e, "color")).toLowerCase() === colors[shade]),
+      (!shade || String(attr(e, "tint") || attr(e, "color")).toLowerCase() === colors[shade]),
   );
   const picked = fish.find((e) => e.id === selected);
   const available = (e: Entity) =>
@@ -129,14 +151,22 @@ export function mealCommand(w: World, text: string, selected?: string) {
   const nearest = fish.filter(available).sort((a, b) => distance(h, a) - distance(h, b))[0];
   // Repeating an order should not reserve another fish while the first is moving.
   const f = picked ?? fish.find((e) => e.id === h.hunt?.target) ?? nearest;
-  if (!f || !available(f))
+  if (!fish.length)
     return blank(
-      "I can't start that hunt.",
-      fish.length ? "暂时不能捕食，请检查位置锁、目标和可食状态。" : "找不到符合要求的可见小鱼。",
+      "I can't see any " + (shade ? shade + " " : "") + "fish to catch.",
+      "找不到符合要求的可见小鱼，没有开始捕食。",
     );
-  return blank(h.name + " will try to catch " + f.name + ".", h.name + " 准备捕食 " + f.name, [
+  if (!f || !available(f))
+    return blank("I can't start that hunt.", "暂时不能捕食，请检查位置锁、目标和可食状态。");
+  const meal = blank(h.name + " will try to catch " + f.name + ".", h.name + " 准备捕食 " + f.name, [
     { op: "hunt", id: h.id, target: f.id },
   ]);
+  const phrase = "eat the " + (shade ? shade + " " : "") + "fish";
+  meal.coach = {
+    natural: "Let the " + predator(h) + " " + phrase + ".",
+    chunks: [{ text: phrase, meaning: "吃掉这条鱼" }],
+  };
+  return meal;
 }
 
 export type Fast =
