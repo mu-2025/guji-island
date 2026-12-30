@@ -31,9 +31,25 @@ function spec(
     radius,
     height,
     tags: tags.split(","),
+    aliases: synonyms[kind] ?? [],
     defaults,
   };
 }
+// Names safe for creation and editing are narrower than the search index.
+// For example, a fruit tree can be found by "fruit" but isn't a piece of fruit.
+const synonyms: Record<string, string[]> = {
+  guji: ["cat", "kitten"],
+  cottage: ["home", "house", "cabin", "hut", "cottage"],
+  grove: ["tree"],
+  petals: ["flower", "bloom", "blossom"],
+  mushroom: ["fungus", "toadstool"],
+  puff: ["bunny", "rabbit", "hare"],
+  sprite: ["butterfly", "fairy"],
+  pool: ["pond", "pool"],
+  gem: ["crystal", "gem"],
+  isle: ["islet", "island"],
+  rock: ["stone", "rock", "boulder"],
+};
 export const native: Library = Object.fromEntries(
   [
     spec("guji", "咕叽", "Guji", "companion", 0.44, 1.48, "cat,kitten,friend,partner", {
@@ -127,6 +143,8 @@ export const moods: Record<string, string> = {
   explore: "探索",
   follow: "跟随",
   moving: "赶路",
+  swim: "游泳",
+  fly: "飞行",
   rule: "遵循法则",
   dance: "欢舞",
   jump: "跳跃",

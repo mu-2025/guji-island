@@ -16,6 +16,8 @@ const commands = [
   ["Add a sky whale.", "召唤星空鲸"],
   ["Add an elephant.", "请小象上岛"],
   ["Make it rain.", "下一场雨"],
+  ["Add a school of fish.", "让小鱼结群游动"],
+  ["Add a flock of birds.", "让飞鸟结伴飞行"],
   ["Make it sunny.", "让天放晴"],
   ["Make it night.", "看看岛上的夜晚"],
   ["Next day.", "推演到明天早上"],

@@ -13,6 +13,15 @@ import {
 } from "../types";
 import { inland } from "../library";
 import factory from "./parts.js?raw";
+import finned from "./finned.js?raw";
+import winged from "./winged.js?raw";
+// A generic script may move only on a specific event. Its idle pose says
+// nothing about that action, even if it has the same names as a built-in rig.
+export function rigChecks(source?: string) {
+  if (source === finned) return { parts: ["body", "dorsal", "pectoral fin"], moving: ["tail fin"] };
+  if (source === winged) return { parts: ["breast", "head", "tail"], moving: ["wing"] };
+}
+
 export type Triple = [number, number, number];
 export type Part = {
   tilt?: number;
@@ -30,7 +39,7 @@ export type Part = {
   arm?: number;
   script?: string;
 };
-type Blueprint = {
+export type Blueprint = {
   kind: string;
   title: string;
   en: string;
@@ -38,6 +47,7 @@ type Blueprint = {
   color?: string;
   blades?: number;
   anatomy?: Anatomy;
+  aliases?: string[];
   defaults?: Data;
   role?: Species["role"];
   parts?: Part[];
@@ -106,6 +116,40 @@ export function blueprint(b: Blueprint): Species {
   if (!b || !key(b.kind) || (b.parts != null && (!Array.isArray(b.parts) || b.parts.length > 80)))
     return bad();
   if (b.anatomy != null && (typeof b.anatomy !== "object" || Array.isArray(b.anatomy))) return bad();
+  const plan = b.anatomy?.plan;
+  if (plan != null && (b.template !== "animal" || !["legs", "fins", "wings"].includes(plan)))
+    throw Error("这个身体结构需要自定义造型，不能直接使用现有蓝图。");
+  if (plan === "fins" || plan === "wings") {
+    if (b.parts?.length) throw Error("带额外部件的游鱼或飞鸟需要自定义造型。");
+    const swim = plan === "fins";
+    const defaults = data({
+      color: b.color ?? (swim ? "#ff9345" : "#6798e3"),
+      size: swim ? 0.62 : 0.68,
+      speed: swim ? 0.115 : 0.145,
+      ...(swim ? { longBody: b.anatomy?.build === "long" } : { y: 3.2 }),
+      ...(b.anatomy?.belly ? { belly: b.anatomy.belly } : {}),
+      ...b.defaults,
+      habitat: swim ? "water" : "air",
+      locomotion: swim ? "swim" : "fly",
+      autonomy: false,
+      solid: false,
+    });
+    return {
+      kind: b.kind,
+      title: clean(b.title, 26) || b.kind,
+      en: clean(b.en, 40) || b.kind,
+      role: "object",
+      aliases: b.aliases,
+      tags: [plan, String(defaults.habitat)],
+      height: swim ? 0.64 : 1,
+      radius: swim ? 0.7 : 0.78,
+      defaults,
+      source: swim ? finned : winged,
+      desc: swim
+        ? "Blueprint v2 · fins · +Z forward, finColor, belly, longBody"
+        : "Blueprint v2 · wings · +Z forward, wingColor, beakColor, belly",
+    };
+  }
   const parts = pieces(b),
     points = new Map<string, { r: number; y: number; orbit: number }>();
   let height = 0,
@@ -223,6 +267,7 @@ export function blueprint(b: Blueprint): Species {
     en: clean(b.en, 48) || b.kind,
     role: safeRole(b.role, b.template === "animal" ? "walker" : "object"),
     tags: [b.template ?? "model"],
+    aliases: b.aliases,
     radius: Math.max(0.1, radius),
     height,
     defaults,

@@ -2,6 +2,12 @@
 
 [首次构建与运行](../README.md) · [贡献指南](../CONTRIBUTING.md) · [接入 Agent 或 API](providers.md) · [主线构建与发布](releases.md)
 
+## 核对正在运行的版本
+
+打开「我的世界 → 设置」查看当前页面加载的造物引擎和游戏构建号。在完整 Git 仓库中，引擎号取最近修改造物相关文件的提交，游戏构建号取当前提交。末尾的 `+` 表示构建时有未提交的修改。浅克隆只能追溯到可见的历史，无 Git 信息时使用打包入口文件的指纹。Actions 构建还会显示运行号。
+
+进入设置或点击「检查版本」时，游戏跳过浏览器缓存，向当前地址请求一次首页并比对版本与资源路径。「本机最新版」和「本站最新版」仅表示与相应地址提供的构建一致。检查不会访问代码仓库、调用模型或刷新页面。
+
 ## 一条指令如何改变世界
 
 1. [Composer](../src/ui/Composer.tsx) 收集文字或用户主动录制的语音。[请求队列](../src/engine/queue.ts) 先尝试匹配已有口令和[本机短句](../src/bridge/fast.ts)。点击星光会跳过这一步。
@@ -133,3 +139,11 @@ playwright-cli -s=guji-lifecycle close
 - 轻量版使用 `src/audio/prompts.mp3` 和对应采样表。准备好本机 Kokoro、NumPy 与 ffmpeg 后，在获准合成时运行 `python3 -m scripts.prompt_voice`。只收录明确列出的公开提示，去除首尾静音，试听、核对元数据后再更新公开检查脚本中的摘要。配乐 cove、grove、dusk 和环境声 rain、wind、snow、waves、bolt、thunder 为本项目用 Sound 生成并剪辑的原创素材。
 - `pnpm build:lite` 运行 Worker 模拟测试，验证请求来源、总量、每日重置、限流和故障处理。部署时从同一提交取出 `deploy/speech.mjs`，不向前端注入凭据。[云端朗读](cloudflare.md#云端朗读与费用)说明授权与额度。
 - 在独立端口服务 dist-lite，每项测试分别使用新的临时 Chrome 档案打开首页。运行 `playwright-cli run-code --filename=scripts/check-island-audio.js` 检查内置提示、切换天气、静音和重载。运行 `playwright-cli run-code --filename=scripts/check-audio-loading.js` 检查声音失败重试、拒绝授权、云端预合成复用、限额降级和音量持久化。接口使用模拟响应，不消耗云端推理额度。
+
+### 造型、行为和意图
+
+- `tags` 供搜索和上下文排序使用。快捷指令优先匹配标识与名称，再看 `aliases`。旧自创造物没有别名时，标签还必须与英文名称结尾吻合才能作为简称。存在歧义时交还完整创作流程。
+- 身体和运动分别声明。`@@blueprint` 的 `template:"animal"` 可用 `anatomy.plan` 选择 `legs`、`fins` 或 `wings`。其他轮廓使用 `@@asset`。仅对内置游鱼和飞鸟造型抽查指定部件和相对动作。自定义脚本沿用渲染和动画复验，避免把需要事件触发的动作误判为静止。
+- 游动和飞行可用于自定义造型。模型以本地 +Z 朝前，角色为 `object`，声明 `habitat:"water", locomotion:"swim"` 或 `habitat:"air", locomotion:"fly", y:3.2`。同一次 `create` 的 `count` 个成员共用一组，仍可分别改色、隐藏或锁定位置。世界按模拟分钟更新每个成员的位置，暂停时停止推进。指令、法则、锚点和动力学优先。
+- 可离线试用 `Add a school of fish.`、`Add a flock of birds.`。旧世界不会自动重写。若已知游鱼或飞鸟使用了陆行动物蓝图，在「万物」点开后可选择本机改造。同批成员依据创作记录识别，不按名字或同一分钟推断。改造保留实体标识与原始造型版本，可以撤销。
+- `pnpm check:collection` 运行合成数据的名称匹配、部件抽查、旧造型改造和群体运动测试。几何与位姿检查无法判断任意作品的美感或完整语义，仍需在独立测试岛核对实际效果。

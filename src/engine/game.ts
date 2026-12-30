@@ -880,7 +880,8 @@ export class Game {
       this.selected = focus;
       if (this.tab === "detail") this.tab = undefined;
       const pos = one(snapshot, focus)!;
-      if (Math.hypot(pos.x, pos.z) > 5.6) this.stage?.focus(focus, false);
+      if (pos.data.groupId && pos.data.locomotion) this.stage?.focus(focus);
+      else if (Math.hypot(pos.x, pos.z) > 5.6) this.stage?.focus(focus, false);
     }
     for (const id of affected.slice(0, 4)) this.stage?.flash(id);
     this.error = "";

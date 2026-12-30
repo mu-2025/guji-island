@@ -1,5 +1,6 @@
 import { offers } from "./living/semantics";
 import { live, type Habitat } from "./living/brain";
+import { moveGroups } from "./living/groups";
 import { inland, make, spot } from "./library";
 import { waypoint } from "./navigation";
 import {
@@ -481,6 +482,7 @@ export function ecology(w: World, lib: Library, assisted: Set<string>, habitat?:
       assisted.add(e.id);
     }
   }
+  moveGroups(w,lib,assisted);
   live(w, lib, assisted, habitat);
   for (const e of [...w.entities]) {
     if (e.role === "walker" && attr(e, "autonomy") === true) {

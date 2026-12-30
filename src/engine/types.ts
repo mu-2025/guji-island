@@ -16,6 +16,8 @@ export interface Species {
   en: string;
   role: Role;
   tags: string[];
+  // Tags are for discovery. Only explicit synonyms can trigger a command.
+  aliases?: string[];
   radius: number;
   height: number;
   defaults: Data;

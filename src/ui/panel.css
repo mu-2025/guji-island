@@ -605,6 +605,54 @@ pre {
 .world-translation {
   padding: 8px 12px;
 }
+.engine-version {
+  container-type: inline-size;
+  padding: 12px 12px 8px;
+  border: 1px solid #d6e8db;
+  border-radius: 16px;
+  background: #edf7ee;
+}
+.engine-version .split {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.engine-version .split > b {
+  flex: 1 0 auto;
+}
+.engine-version code {
+  margin-left: 4px;
+  font: 650 14px ui-monospace, monospace;
+  user-select: all;
+}
+.engine-version [role="status"],
+.engine-version button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--teal);
+}
+.engine-version .unknown,
+.engine-version .checking {
+  color: var(--dim);
+}
+.engine-version .changed,
+.engine-version > small {
+  color: #93521c;
+}
+.shelf .engine-version button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  margin: 0 -6px 0 auto;
+  font-size: 12px;
+}
+@container (width < 245px) {
+  .engine-version button span,
+  .engine-version [role="status"] svg {
+    display: none;
+  }
+}
 .shelf .world-home {
   justify-content: center;
   margin-top: 16px;

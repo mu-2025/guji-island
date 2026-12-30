@@ -145,6 +145,13 @@ export async function checkAutomatic(use, mod) {
     assert.equal(g.library[edited.visual].source, mesh);
     assert.equal(g.w.entities[2].visual, undefined);
     assert.equal(g.library.toy.source, good);
+    // A custom action may stay idle until a player triggers it. Do not charge
+    // a repair for a motion claim that our built-in rig samples cannot test.
+    const conditional = mesh + "m.name='jaw';return {update(t,n,d){m.rotation.x=d.bite?1:0}};";
+    setup(draw(conditional).replace('"radius":0.3', '"checks":{"moving":["jaw"]},"radius":0.3'));
+    await submit();
+    assert.equal(calls.length, 1);
+    assert.equal(commits.length, 1);
     setup(draw(good));
     await submit();
     q.artFailure("first", "worker transport", { ...frame, modelError: false });

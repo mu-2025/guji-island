@@ -1,4 +1,5 @@
-import { blueprint } from "../engine/living/blueprint";
+import { compileBlueprint } from "../engine/living/body-plan";
+import type { Blueprint } from "../engine/living/blueprint";
 import { complete } from "./browserAI";
 import { lite } from "../edition";
 import { coaching } from "../engine/english";
@@ -68,6 +69,7 @@ export function parse(text: string): Work {
     .trim()
     .split("\n");
   const out = blank("", "");
+  const plans: Blueprint[] = [];
   let world = false;
   let onlyBlueprints = true;
   for (let i = 0; i < lines.length;) {
@@ -95,7 +97,7 @@ export function parse(text: string): Work {
       continue;
     }
     if (type === "@@blueprint") {
-      out.species.push(blueprint(meta));
+      plans.push(meta);
       continue;
     }
     if (type === "@@reuse") {
@@ -115,6 +117,9 @@ export function parse(text: string): Work {
     else throw Error("不支持的创作格式。");
     i = end;
   }
+  // Placements and movement can be declared on the instance as well as the
+  // blueprint. Resolve the body only after the operations have arrived.
+  for (const b of plans) out.species.push(compileBlueprint(b, Array.isArray(out.ops) ? out.ops : []));
   // Only supply the missing spoken acknowledgement for complete, create-only
   // blueprints. Never infer a missing operation, repair code or accept an edit here.
   if (

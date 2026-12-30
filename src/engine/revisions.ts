@@ -155,6 +155,7 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
       en: clean(u.en, 40) || base.en,
       title: clean(u.title, 26) || base.title,
       tags: Array.isArray(u.tags) ? [...new Set([...base.tags, ...u.tags])] : base.tags,
+      aliases: u.aliases ?? base.aliases,
       height: u.height ?? base.height,
       radius: u.radius ?? base.radius,
     };

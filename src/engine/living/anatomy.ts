@@ -3,6 +3,7 @@ import type { Part, Triple } from "./blueprint";
 // The same socket tree works for fictional creatures. No species lookup:
 // proportions, silhouette and articulation are independent choices.
 export type Anatomy = {
+  plan?: "legs" | "fins" | "wings";
   stance?: "upright" | "four";
   build?: "round" | "long" | "low";
   ears?: "round" | "pointed" | "lop" | "tall" | "small" | "none";

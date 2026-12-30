@@ -1,4 +1,5 @@
 import { findSite } from "./living/blueprint";
+import { groupSites, poseFor, travelMode } from "./living/groups";
 import { checkLimit, install, detach, replayOverlays } from "./living/programs";
 import { checkChange, setMobility, clearPath, place, PositionLocked } from "./position";
 import { movable } from "./types";
@@ -20,6 +21,17 @@ import {
 } from "./types";
 import { clean, key, coord, safeRole, climate, data } from "./properties";
 export { clean, key, coord, climate, data } from "./properties";
+function labels(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(
+      value
+        .slice(0, 12)
+        .map((v) => clean(v, 48))
+        .filter(Boolean),
+    ),
+  ];
+}
 export function validateSpecies(s: Species, lib: Library): Species {
   if (!key(s.kind) || lib[s.kind])
     throw Error("这个造型未能安全保存。请选择要修改的对象，或给新物种起一个不同的名字。");
@@ -36,6 +48,7 @@ export function validateSpecies(s: Species, lib: Library): Species {
     height: cap(+s.height || 1, 0.1, 6),
     radius: cap(+s.radius || 0.46, 0.08, 3),
     tags: Array.isArray(s.tags) ? s.tags.slice(0, 24).map((a) => clean(a, 34)) : [],
+    ...(s.aliases ? { aliases: labels(s.aliases) } : {}),
     defaults: data(s.defaults),
     source: s.source,
     desc: clean(s.desc, 720),
@@ -94,19 +107,33 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
     if (!Number.isInteger(count) || count > 24 || count < 1)
       throw Error("一次可以创造 1 到 24 个同类。");
     const ids: string[] = [];
+    const pos = op.x != null && op.z != null ? { x: op.x, z: op.z } : undefined;
+    const footprint = s.radius * cap(Number(d.size ?? s.defaults.size ?? 1), 0.08, 5);
+    const body = { ...s.defaults, ...d };
+    const mode = travelMode(body);
+    const sites =
+      mode && !body.anchor && body.body !== "dynamic" && !body.still && (op.role ?? s.role) === "object"
+        ? groupSites(
+            w,
+            lib,
+            mode,
+            count,
+            footprint,
+            pos,
+            typeof body.groupId === "string" ? body.groupId : undefined,
+          )
+        : undefined;
     for (let i = 0; i < count; i++) {
       const id = op.id ? (i === 0 ? op.id : op.id + "_" + (i + 1)) : unique(w, "e");
       if (!key(id) || one(w, id)) throw Error("无法区分同名对象，已保留原来的世界。请换个名字再试。");
-      const pos = op.x != null && op.z != null ? { x: op.x, z: op.z } : undefined;
-      const footprint = s.radius * cap(Number(d.size ?? s.defaults.size ?? 1), 0.08, 5);
       let fit: number | undefined;
-      const body = { ...s.defaults, ...d };
       const water =
         s.kind === "isle" || (w.mode === "island" && body.habitat === "water" && !body.anchor);
-      let p = pos && i === 0 ? pos : spot(w, lib, footprint, pos, water);
+      let p = sites?.[i] ?? (pos && i === 0 ? pos : spot(w, lib, footprint, pos, water));
       // Only authored ground models use the new siting pass. Rule spawns,
       // manual placements, attachments and curated scenes keep their own coordinates.
       const ground =
+        !sites &&
         !body.anchor &&
         body.altitude == null &&
         !body.y &&
@@ -153,6 +180,7 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
         role: safeRole(op.role, s.role),
         data: {
           ...((op.role ?? s.role) === "walker" && s.defaults.autonomy == null ? { autonomy: true } : {}),
+          ...(sites ? poseFor(p, id, String(body.groupId || ids[0] || id)) : {}),
           ...d,
           ...(fit == null ? {} : { size: fit }),
         },

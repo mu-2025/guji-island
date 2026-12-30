@@ -1,4 +1,5 @@
 import { StorageSettings } from "./StorageSettings";
+import { EngineVersion } from "./EngineVersion";
 import { VoicePrivacy } from "./VoiceTracks";
 import { AISettings } from "./AISettings";
 import { lite } from "../edition";
@@ -353,6 +354,7 @@ export function Worlds({ g }: { g: Game }) {
         <NewWorld g={g} />
       ) : (
         <>
+          <EngineVersion />
           {section("画面")}
           <div className="split world-translation">
             <b>画质</b>

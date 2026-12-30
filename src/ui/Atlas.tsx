@@ -1,5 +1,7 @@
 import { ModelHealth } from "./ModelHealth";
 import { semanticView } from "../engine/living/semantics";
+import { refit, refitOffer } from "../engine/living/refit";
+import { travelMode } from "../engine/living/groups";
 import { lite } from "../edition";
 import {
   ArrowLeft,
@@ -73,7 +75,8 @@ export const gotoInput = (g: Game, draft: string, item?: World["archive"][number
   g.draftText(draft);
   requestAnimationFrame(() => {
     const node = document.querySelector<HTMLTextAreaElement>(".compose textarea");
-    if (node) {
+    // Do not collapse an active selection when the player is already replacing the example.
+    if (node && node !== document.activeElement && g.draft === draft) {
       node.focus();
       node.setSelectionRange(node.value.length, node.value.length);
     }
@@ -251,8 +254,17 @@ const prop: Record<string, string> = {
   spin: "转速",
   bounce: "起伏",
   color: "颜色",
+  locomotion: "移动方式",
+  habitat: "活动范围",
+  finColor: "鱼鳍颜色",
+  wingColor: "翅膀颜色",
+  beakColor: "喙的颜色",
 };
 function display(key: string, v: Scalar) {
+  if (key === "habitat" && v === "water") return "水域";
+  if (key === "habitat" && v === "air") return "空中";
+  if (key === "locomotion" && v === "swim") return "游泳";
+  if (key === "locomotion" && v === "fly") return "飞行";
   if (typeof v === "boolean") return v ? "是" : "否";
   if (typeof v === "string") return v;
   return ["growth", "nectar"].includes(key)
@@ -283,6 +295,14 @@ export function Detail({ g }: { g: Game }) {
   const { offered } = semanticView(e);
   const s = g.library[e.visual ?? e.kind],
     phases = g.w.laws.filter((l) => l.affected.includes(e.id));
+  const offer = refitOffer(g.w, g.library, e);
+  const mode = travelMode(e.data);
+  const peers =
+    mode && e.data.groupId
+      ? g.w.entities.filter(
+          (q) => q.data.groupId === e.data.groupId && visible(q) && travelMode(q.data) === mode,
+        ).length
+      : 0;
   const events = g.w.history
     .filter((i) => i.actors.includes(e.id))
     .slice(-5)
@@ -310,7 +330,7 @@ export function Detail({ g }: { g: Game }) {
         <div>
           <h3>{e.name}</h3>
           <small>
-            {s.title} · {roles[e.role]}
+            {s.title} · {mode === "swim" ? "水中伙伴" : mode === "fly" ? "空中伙伴" : roles[e.role]}
           </small>
         </div>
         <Btn icon={Focus} label={"定位 " + e.name} cls="ghost" fire={() => g.stage?.focus(e.id)} />
@@ -327,6 +347,48 @@ export function Detail({ g }: { g: Game }) {
         <ArrowRight size={16} />
       </button>
       {s.source && <ModelHealth g={g} id={e.id} />}
+      {offer && (
+        <div className="paper">
+          <b>{offer.plan === "fins" ? "这批小鱼用了陆地动物的身体" : "这批飞鸟用了陆地动物的身体"}</b>
+          <p>
+            可以在本机换上{offer.plan === "fins" ? "鱼鳍和尾鳍" : "翅膀"}
+            ，把同批伙伴聚在一起。保留名字和颜色，可撤销。
+          </p>
+          <button
+            className="action wide"
+            disabled={!!g.active || !!g.queue.length || g.switching || g.repair.running}
+            onClick={() => {
+              try {
+                const work = refit(g.w, g.library, e);
+                g.panel();
+                g.enqueue(work.cn, undefined, false, work);
+              } catch (error) {
+                g.toast(error instanceof Error ? error.message : "暂时无法调整这批造物。");
+              }
+            }}
+          >
+            <Wrench size={17} />
+            {offer.plan === "fins" ? "改成游鱼" : "改成飞鸟"} · {offer.members.length}{" "}
+            {offer.plan === "fins" ? "条" : "只"}
+          </button>
+        </div>
+      )}
+      {peers > 1 && (
+        <button
+          className="action wide pale"
+          onClick={() => {
+            g.panel();
+            g.stage?.focus(e.id);
+          }}
+        >
+          <Focus size={16} />
+          {s.tags.includes("fins")
+            ? "跟随鱼群"
+            : s.tags.includes("wings")
+              ? "跟随鸟群"
+              : "跟随同伴"} · {peers} {s.tags.includes("fins") ? "条" : "只"}
+        </button>
+      )}
       {offered.size > 0 && (
         <p>
           可提供 · {[...offered].map((t) => offerLabels.get(t) ?? t.replace(/^food_/, "")).join(" / ")}
@@ -476,7 +538,24 @@ export function Detail({ g }: { g: Game }) {
       {section("此刻的状态", <small>{clockLabel(e)}</small>)}
       <dl className="values">
         {Object.entries(d)
-          .filter(([k]) => !["color", "size", "yaw", "visible", "y", "altitude", "movable"].includes(k))
+          .filter(
+            ([k]) =>
+              ![
+                "color",
+                "size",
+                "yaw",
+                "visible",
+                "y",
+                "altitude",
+                "movable",
+                "groupId",
+                "beatPhase",
+              ].includes(k) &&
+              !(
+                mode &&
+                ["energy", "hunger", "growth", "nectar", "fruit", "autonomy", "longBody"].includes(k)
+              ),
+          )
           .map(([k, v]) => (
             <div key={k}>
               <dt>{prop[k] || k}</dt>

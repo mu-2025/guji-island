@@ -19,6 +19,7 @@ import {
 } from "../engine/types";
 import { Drag, type DragBindings } from "./drag";
 import { floorAt, lift, worldY } from "../engine/position";
+import { travelMode } from "../engine/living/groups";
 import { movable } from "../engine/types";
 import { Actor, dropDrafts } from "./figures";
 import { bake, blur, dispose, releaseRenderer, glow, hoop, oval, part, TAU } from "./forms";
@@ -340,6 +341,18 @@ export class Stage {
     this.target = v(e.x, level, e.z);
     if (close) {
       this.followId = id;
+      if (travelMode(e.data) && e.data.groupId) {
+        const count = this.ui
+          .world()
+          .entities.filter((q) => q.data.groupId === e.data.groupId && visible(q)).length;
+        this.nextZoom = cap(
+          Math.min(this.camera.right * 2, this.camera.top * 3) /
+            Math.max(6.65, Math.sqrt(count) * size(e) * 4.1),
+          0.8,
+          3.2,
+        );
+        return;
+      }
       // Prefer a readable face and a clear line of sight through the canopy.
       const creatures = ["companion", "walker", "wing"].includes(e.role);
       const front = heading(e);
@@ -734,7 +747,23 @@ export class Stage {
       e = one(w, id),
       a = e ? this.actors.get(e.id) : undefined;
     if (this.followId && id !== this.followId) this.stopFollow();
-    if (this.followId && a && e) this.target = v(a.x, a.y + lib[visual(e)].height * a.s * 0.51, a.z);
+    if (this.followId && a && e) {
+      this.target = v(a.x, a.y + lib[visual(e)].height * a.s * 0.51, a.z);
+      if (travelMode(e.data) && e.data.groupId) {
+        // Track a nearby group from broadside. Follow the interpolated actors,
+        // not their next simulation positions or a member dragged far away.
+        let count = 1;
+        for (const q of w.entities) {
+          if (q === e || q.data.groupId !== e.data.groupId || !visible(q)) continue;
+          const peer = this.actors.get(q.id);
+          if (!peer || Math.hypot(peer.x - a.x, peer.z - a.z) > 5.5) continue;
+          this.target.add(v(peer.x, peer.y + lib[visual(q)].height * peer.s * 0.51, peer.z));
+          count++;
+        }
+        this.target.divideScalar(count);
+        this.azimuth = Math.atan2(this.target.x, this.target.z);
+      }
+    }
     if (this.azimuth !== undefined) {
       const off = this.camera.position.clone().sub(this.controls.target);
       const az = Math.atan2(off.x, off.z),
@@ -817,6 +846,17 @@ export class Stage {
         if (piece) top = Math.max(top, piece.y + lib[piece.kind].height * piece.s);
       }
       const p = v(pin.x, top + 0.1, pin.z).project(this.camera);
+      if (this.followId && e?.data.groupId && travelMode(e.data) && !this.drag.active) {
+        for (const q of w.entities) {
+          if (q.data.groupId !== e.data.groupId || !visible(q)) continue;
+          const peer = this.actors.get(q.id);
+          if (!peer || Math.hypot(peer.x - pin.x, peer.z - pin.z) > 5.5) continue;
+          const above = v(peer.x, peer.y + peer.s * lib[peer.kind].height + 0.14, peer.z).project(
+            this.camera,
+          );
+          if (Math.abs(above.x - p.x) * this.width < 360) p.y = Math.max(p.y, above.y);
+        }
+      }
       const floor = v(pin.x, pin.y, pin.z).project(this.camera);
       this.ui.project({
         id: pin.key,

@@ -15,9 +15,40 @@ async (page) => {
   await button("暂停").click();
   const monitor = page.locator(".performance-monitor");
   const toggle = page.getByRole("switch", { name: "性能监测" });
+  async function checkVersion() {
+    const card = page.locator(".engine-version");
+    const status = card.getByRole("status");
+    const loaded = await page.locator('meta[name="guji-engine"]').getAttribute("content");
+    await status.filter({ hasText: "本站最新版" }).waitFor({ timeout: 4000 });
+    const shown = await card.locator("code").innerText();
+    if (!shown || (loaded && shown !== loaded)) throw Error("Wrong engine version");
+    // Simulate the host changing while this tab is still running the old build.
+    const next = shown === "123abcd" ? "234bcde" : "123abcd";
+    await page.route(
+      base,
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replace(
+          /(name="guji-engine" content=")[^"]*"/,
+          (_, prefix) => prefix + next + '"',
+        );
+        await route.fulfill({ response, body });
+      },
+      { times: 1 },
+    );
+    await button("检查版本").click();
+    await card.getByText(new RegExp("可用引擎 " + next)).waitFor({ timeout: 4000 });
+    if ((await card.locator("code").innerText()) !== shown) throw Error("Replaced the loaded version");
+    await page.route(base, (route) => route.fulfill({ status: 503, body: "offline" }), { times: 1 });
+    await button("检查版本").click();
+    await status.filter({ hasText: "暂时无法核对" }).waitFor({ timeout: 4000 });
+    await button("检查版本").click();
+    await status.filter({ hasText: "本站最新版" }).waitFor({ timeout: 4000 });
+  }
   async function setMonitor(enabled) {
     await button("我的世界").click();
     await button("设置").click();
+    if (enabled) await checkVersion();
     if ((await toggle.getAttribute("aria-checked")) !== String(!enabled))
       throw Error("Unexpected performance preference");
     await toggle.click();

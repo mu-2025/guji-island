@@ -30,8 +30,8 @@ export async function correctedSources(
     if (!targets.has(kind)) targets.set(kind, error.slice(0, 240));
   }
   const models = [...targets].map(([kind, error]) => {
-    const { source, defaults, desc } = library[kind];
-    return { kind, source, defaults, desc, error, time };
+    const { source, defaults, desc, en } = library[kind];
+    return { kind, en, source, defaults, desc, error, time };
   });
   checkConnection(connectionId);
   const raw = await requestModelFix(connectionId, prompt, { models }, signal);

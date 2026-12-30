@@ -1,6 +1,7 @@
 import { permitted } from "../bridge/browserAI";
 import { lite } from "../edition";
 import { dropDrafts, preloadArt } from "../art/figures";
+import { rigChecks } from "./living/blueprint";
 import { prepare } from "./revisions";
 import { designs, installDesigns } from "../collection";
 import { capacity } from "./library";
@@ -466,12 +467,13 @@ export class CreationQueue {
       );
       signal.throwIfAborted();
       let repaired = !!j.recovery;
-      if ((modeling && models.length) || j.recovery) {
+      const checkRig = models.some((e) => rigChecks(lib[visual(e)].source));
+      if ((modeling && models.length) || j.recovery || checkRig) {
         status(repaired ? "正在复验动画" : "检查造型和动作");
         const faults = await verifyModels(preview, lib, models, preload, signal, j.recovery?.frame);
         if (faults.length) {
           failure = faults[0].error;
-          if (repaired) throw Error(failure);
+          if (repaired || !modeling) throw Error(failure);
           validate();
           status("正在调整造型");
           const fixes = await correctedSources(preview, lib, faults, j.connectionId, signal);
@@ -486,7 +488,7 @@ export class CreationQueue {
           if (remaining.length) throw Error(remaining[0].error);
           repaired = true;
         }
-        checkConnection(j.connectionId);
+        if (modeling || j.recovery) checkConnection(j.connectionId);
       } else await preloadArt(lib, preview, preload, signal);
       signal.throwIfAborted();
       validate();
