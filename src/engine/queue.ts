@@ -88,7 +88,9 @@ export class CreationQueue {
     void this.drain();
   };
   private shortcuts(text: string, job: Task): boolean {
-    const result = quick(this.game.w, this.game.library, text, job.selected);
+    const result = job.replyTo
+      ? mealCommand(this.game.w, text, job.selected, job.replyTo)
+      : quick(this.game.w, this.game.library, text, job.selected);
     if (!result) return false;
     if (typeof result === "string") {
       switch (result) {
@@ -120,7 +122,7 @@ export class CreationQueue {
       )
     )
       return false;
-    result.coach = shortForm(result, this.game.w, this.game.library, text);
+    result.coach ??= shortForm(result, this.game.w, this.game.library, text);
     result.via = "本机即时";
     result.origin = job.voice ? "voice" : "typed";
     this.game.commit(result, text, this.game.library, true, job.keepClip ? job.audio : undefined);
@@ -134,7 +136,7 @@ export class CreationQueue {
     replyTo?: ReplyTo,
     source?: { connectionId?: number; dictated?: boolean },
   ) => {
-    // Replies must reach the model, even if the answer matches a local shortcut.
+    // Keep replies on the original connection except for self-contained meal orders and stale confirmations.
     if (replyTo) direct = true;
     if (this.game.repair.running) return this.game.toast("请先结束修复。");
     text = text.trim();
@@ -177,7 +179,12 @@ export class CreationQueue {
     };
     try {
       const previous = this.game.note;
-      if (!direct && !work && !audio && this.shortcuts(text, job)) {
+      if ((!direct || replyTo) && !work && !audio && this.shortcuts(text, job)) {
+        if (replyTo && this.game.replyTo === replyTo) {
+          this.game.replyTo = undefined;
+          this.game.retain("");
+          this.game.notify();
+        }
         // Keep specific feedback from shortcuts such as undo.
         if (!job.voice && this.game.note === previous && !this.game.error)
           this.game.toast("已发送", text);
@@ -371,9 +378,8 @@ export class CreationQueue {
       // A direct/voice turn can bypass quick(). A verbal claim or a generated
       // animation must not decide the target or report a successful catch.
       if (modeling) {
-        const meal = !j.replyTo && mealCommand(snapshot, title, j.selected);
+        const meal = mealCommand(snapshot, title, j.selected, j.replyTo);
         if (meal) {
-          meal.coach = shortForm(meal, snapshot, this.game.library, title);
           work = meal;
         } else if (work.ops.some((op) => op.op === "hunt")) {
           throw Error("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
