@@ -1,7 +1,7 @@
 import { RelationEditor } from "./RelationEditor";
 import { Programs } from "./Programs";
 import { lite } from "../edition";
-import { ArrowRight, Feather, Pencil, Trash2, Wrench } from "lucide-react";
+import { ArrowRight, BookOpen, Footprints, Feather, Pencil, Trash2, Wrench } from "lucide-react";
 import { explain } from "../repair/explain";
 import { StudyEntry } from "./Learning";
 import { useState } from "react";
@@ -243,21 +243,22 @@ export function Chat({ g }: { g: Game }) {
           ))}
         </>
       ) : null}
-      {lite && (
-        <button className="action wide pale" onClick={() => g.panel("english")}>
-          打开英语助手 <ArrowRight size={16} />
+      <div className="study-links chat-section">
+        <button aria-label="打开英语助手" onClick={() => g.panel("english")}>
+          <BookOpen size={17} /> 英语助手
         </button>
-      )}
-      <div className="split chat-section">
-        <h3>最近对话</h3>
-        <button className="link" onClick={() => g.panel("events", true)}>
-          操作记录 <ArrowRight size={15} />
+        <button onClick={() => g.panel("events", true)}>
+          <Footprints size={17} /> 操作记录
         </button>
       </div>
       {!g.w.archive.length && (
-        <p>
-          试着用英语描述你想看见的事物、制定一条法则，或者问问咕叽。{!lite && "点开语音对话可以听原声。"}
-        </p>
+        <div className="study-empty">
+          <img src="/guji.png" alt="" />
+          <h3>还没有对话</h3>
+          <p>
+            试试说一句 <em>Make it rain.</em>
+          </p>
+        </div>
       )}
       {g.w.archive
         .slice()
@@ -346,9 +347,7 @@ export function Help({ g }: { g: Game }) {
       </p>
       <p>鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。</p>
       {section("英语助手")}
-      <p>
-        点输入栏旁的英语助手，查看灵感或把中文翻成英语。中文不能直接控制世界。点「跟着说」，把提示放在麦克风旁边。游戏会听你自己说出的内容。
-      </p>
+      <p>打开英语助手，点耳机练习听读，或把中文翻译成英语。点「跟着说」会显示提词，等你自己开口。</p>
       <p>
         对话记录保留你的原话或语音转写、自然说法和关键搭配。点词组旁的书签收藏。朗读在本机合成，开始录音时会自动停下。
       </p>

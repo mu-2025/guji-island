@@ -104,6 +104,7 @@ async (page) => {
   await button("对它下指令").click();
   if (!(await input.isVisible()) || !(await target.isVisible())) throw Error("Missing mobile input");
   await button("英语助手").click();
+  await page.locator(".more-commands > summary").click();
   await page.getByText("Make it bigger.", { exact: true }).click();
   if ((await input.inputValue()) !== "Make it bigger.") throw Error("Missing targeted example");
   await button("发送").click();

@@ -1,5 +1,6 @@
 import { lite } from "../edition";
 import { useConnection } from "../bridge/browserAI";
+import { silence, useReader } from "../bridge/reader";
 import { AISettings } from "./AISettings";
 import { basicExamples, Commands } from "./Lite";
 import { Programs } from "./Programs";
@@ -10,10 +11,12 @@ import {
   ChevronDown,
   ChevronUp,
   MessageCircle,
-  ArrowRight,
   Mic,
   Languages,
-  BookOpen,
+  History,
+  Headphones,
+  ArrowUpRight,
+  List,
   RotateCw,
   LoaderCircle,
   Lightbulb,
@@ -50,15 +53,11 @@ function SetupHint({ g, children }: { g: Game; children: ReactNode }) {
   );
 }
 
-function Rehearse({ g, line, short = false }: { g: Game; line: string; short?: boolean }) {
+function Rehearse({ g, line }: { g: Game; line: string }) {
   return (
     <div className="listen-row">
-      <Listen g={g} text={line} label="听正常语速">
-        {short ? undefined : "听一遍"}
-      </Listen>
-      <Listen g={g} text={line} slow label="听慢速">
-        {short ? undefined : "慢速"}
-      </Listen>
+      <Listen g={g} text={line} label="听正常语速" />
+      <Listen g={g} text={line} slow label="听慢速" />
       <button
         className="rehearse"
         onClick={() => {
@@ -73,22 +72,54 @@ function Rehearse({ g, line, short = false }: { g: Game; line: string; short?: b
     </div>
   );
 }
-function ExampleCard({ g, item }: { g: Game; item: Example }) {
+function Examples({ g, items }: { g: Game; items: (Example & { art?: ReactNode })[] }) {
+  const [open, choose] = useState(0);
+  const reader = useReader();
+  const toggle = (index: number) => {
+    if (reader.text === items[open]?.en) silence();
+    choose(open === index ? -1 : index);
+  };
   return (
-    <article className="word-card">
-      {lite ? (
-        <button className="example-fill" data-tip="填入输入框" onClick={() => gotoInput(g, item.en)}>
-          <b lang="en">{item.en}</b>
-          <ArrowRight size={16} />
-        </button>
-      ) : (
-        <b lang="en">{item.en}</b>
-      )}
-      <p>{item.cn}</p>
-      <Rehearse g={g} line={item.en} short />
-    </article>
+    <div className="examples">
+      {items.map((item, i) => {
+        const active = open === i;
+        const sentence = (
+          <>
+            {item.art}
+            <span>
+              <b lang="en">{item.en}</b>
+              <small>{item.cn}</small>
+            </span>
+          </>
+        );
+        return (
+          <article key={i} className="word-card example" data-open={active}>
+            <div className="example-title">
+              <button
+                className="example-fill"
+                data-tip="填入输入框"
+                onClick={() => gotoInput(g, item.en)}
+              >
+                {sentence}
+              </button>
+              <button
+                className="practice-toggle"
+                aria-expanded={active}
+                aria-label={(active ? "收起练习 " : "展开练习 ") + item.en}
+                data-tip={active ? "收起练习" : "听读练习"}
+                onClick={() => toggle(i)}
+              >
+                {active ? <ChevronUp size={18} /> : <Headphones size={18} />}
+              </button>
+            </div>
+            {active && <Rehearse g={g} line={item.en} />}
+          </article>
+        );
+      })}
+    </div>
   );
 }
+
 function Save({ g, part, line }: { g: Game; part: Chunk; line: string }) {
   const on = g.saved.some((s) => s.text.toLowerCase() === part.text.toLowerCase());
   return (
@@ -235,7 +266,7 @@ export function StudyEntry({ g, item, index }: { g: Game; item: Entry; index: nu
   }
   return (
     <div className="paper study">
-      <div className="split">
+      <div className="split turn-tools">
         <button
           className="link collapse-turn"
           aria-expanded="true"
@@ -254,14 +285,18 @@ export function StudyEntry({ g, item, index }: { g: Game; item: Entry; index: nu
         </button>
         {replay}
         {study && (
-          <button className="link" onClick={() => gotoInput(g, item.request)}>
-            <Pencil size={13} />
-            再编辑
+          <button
+            className="edit-turn"
+            aria-label="再编辑"
+            data-tip="再编辑"
+            onClick={() => gotoInput(g, item.request)}
+          >
+            <Pencil size={16} />
           </button>
         )}
       </div>
       <div className="small-label">
-        {!study ? "世界操作" : item.origin === "voice" ? "你的原话 · 语音转写" : "你的原话"}
+        {!study ? "世界操作" : item.origin === "voice" ? "语音转写" : "你的原话"}
       </div>
       <p className="original">{item.request}</p>
       {!lite && item.recording && <SavedVoice g={g} id={item.recording} />}
@@ -269,11 +304,13 @@ export function StudyEntry({ g, item, index }: { g: Game; item: Entry; index: nu
         (item.coach ? (
           <Contrast g={g} coaching={item.coach} />
         ) : lite && !connection ? (
-          <SetupHint g={g}>启用模型后可整理这句话的自然说法。</SetupHint>
+          <SetupHint g={g}>AI 润色</SetupHint>
         ) : (
           <>
-            {lite && <small>将这句原话和咕叽的回复发给 {connection?.model}，可能计费。</small>}
-            <button onClick={go} className="link" disabled={busy}>
+            {lite && (
+              <small className="study-notice">本轮对话将发给 {connection?.model}，可能计费</small>
+            )}
+            <button onClick={go} className="link coach-action" disabled={busy}>
               {busy ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={15} />}
               {busy ? "正在整理…" : "整理自然说法"}
             </button>
@@ -346,11 +383,11 @@ export function English({ g }: { g: Game }) {
     }
   }
   const name = one(g.w, selected)?.name;
+  const tasks = g.w.programs?.filter((p) => p.kind === "task").length ?? 0;
   const examples = extra ?? (!ready ? basicExamples(!!name) : knownPhrases(g.w, g.library, selected));
   return (
     <div className="learning">
-      {!lite && <Programs g={g} />}
-      <div className="options lang-tabs">
+      <div className="options lang-tabs" role="group" aria-label="英语学习">
         {(
           [
             ["suggest", "灵感", Lightbulb],
@@ -366,53 +403,62 @@ export function English({ g }: { g: Game }) {
       </div>
       {current === "translate" ? (
         <>
-          <h3>你想怎么说？</h3>
-          <p>翻译只供参考，不会执行指令。</p>
-          {!ready && <SetupHint g={g}>启用模型后可翻译。</SetupHint>}
-          <textarea
-            className="field thought"
-            rows={3}
-            maxLength={460}
-            aria-label="中文想法"
-            value={g.zhDraft}
-            placeholder="先用中文写下你的想法…"
-            onChange={(e) => {
-              warn("");
-              g.zhDraft = e.currentTarget.value;
-              g.translation = "";
-              g.notify();
-              if (busy) {
-                active.current?.abort();
-                set(false);
-              }
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && g.zhDraft.trim()) {
-                e.preventDefault();
-                void ask();
-              }
-            }}
-          />
+          <div className="translation-input">
+            <textarea
+              className="field thought"
+              rows={3}
+              maxLength={460}
+              aria-label="中文想法"
+              value={g.zhDraft}
+              placeholder="输入中文想法…"
+              onChange={(e) => {
+                warn("");
+                g.zhDraft = e.currentTarget.value;
+                g.translation = "";
+                g.notify();
+                if (busy) {
+                  active.current?.abort();
+                  set(false);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && g.zhDraft.trim()) {
+                  e.preventDefault();
+                  void ask();
+                }
+              }}
+            />
+            <small className="char-count">{g.zhDraft.length} / 460</small>
+          </div>
+          {!ready && <SetupHint g={g}>中译英需启用 AI</SetupHint>}
           {lite && connection && (
-            <small className="study-notice">仅将上面的文字发给 {connection.model}，可能计费。</small>
+            <small className="study-notice">中文将发给 {connection.model}，可能计费</small>
           )}
-          <button
-            className="action wide"
-            disabled={!ready || !g.zhDraft.trim() || busy}
-            onClick={() => void ask()}
-          >
-            {busy ? <LoaderCircle size={16} className="spin" /> : <Languages size={17} />}
-            {busy ? "正在翻译…" : "译成英语"}
-          </button>
+          {ready && (
+            <button
+              className="action wide translate-action"
+              disabled={!g.zhDraft.trim() || busy}
+              onClick={() => void ask()}
+            >
+              {busy ? <LoaderCircle size={16} className="spin" /> : <Languages size={17} />}
+              {busy ? "正在翻译…" : "译成英语"}
+            </button>
+          )}
           {g.translation && (
             <article ref={translation} className="word-card translation" aria-live="polite">
-              <div className="kicker">英文参考</div>
+              <div className="translation-heading">
+                <div className="kicker">英文参考</div>
+                {lite && (
+                  <button
+                    className="fill-translation"
+                    aria-label="填入输入框"
+                    onClick={() => gotoInput(g, g.translation)}
+                  >
+                    填入 <ArrowUpRight size={15} />
+                  </button>
+                )}
+              </div>
               <b lang="en">{g.translation}</b>
-              {lite && (
-                <button className="link fill-translation" onClick={() => gotoInput(g, g.translation)}>
-                  填入输入框 <ArrowRight size={14} />
-                </button>
-              )}
               <Rehearse g={g} line={g.translation} />
             </article>
           )}
@@ -420,40 +466,51 @@ export function English({ g }: { g: Game }) {
       ) : current === "suggest" ? (
         <>
           {section(
-            name ? "关于 " + name : "从一个想法开始",
-            ready && (
-              <button className="link" disabled={busy} onClick={() => void ask()}>
+            name ? "关于 " + name : "试试这样说",
+            ready ? (
+              <button className="refresh-examples" disabled={busy} onClick={() => void ask()}>
                 {busy ? <LoaderCircle size={14} className="spin" /> : <RotateCw size={14} />}
                 {busy ? "正在想…" : "换一组"}
               </button>
+            ) : (
+              <AISettings g={g} learning />
             ),
           )}
-          {!ready && <SetupHint g={g}>例句可直接用。启用模型可获取更多灵感。</SetupHint>}
           {lite && connection && (
-            <small className="study-notice">
-              换一组会把物体信息、时间和天气发给 {connection.model}，可能计费。
-            </small>
+            <small className="study-notice">物体、时间和天气将发给 {connection.model}，可能计费</small>
           )}
           {err && (
             <p className="warn-text" role="alert">
               {err}
             </p>
           )}
-          {examples.map((q, i) => (
-            <ExampleCard g={g} key={i} item={q} />
-          ))}
-          {!name && <p>先点选岛上的物体，再打开这里，可以看到关于它的例句。</p>}
-          {lite && <Commands g={g} basic={!ready} />}
+          <Examples key={examples[0]?.en} g={g} items={examples} />
+          <details className="more-commands">
+            <summary>
+              <List size={17} /> 更多指令
+              {tasks > 0 && <small>{tasks} 条进行中</small>}
+              <ChevronDown size={17} />
+            </summary>
+            <Programs g={g} />
+            {lite && <Commands g={g} basic={!ready} />}
+          </details>
         </>
       ) : (
         <>
-          {section("我的词组", <small>{g.saved.length} 条</small>)}
-          {!g.saved.length && <p>在对话记录中点词组旁的小书签，下次就能在这里找到它。</p>}
+          {g.saved.length ? (
+            section("我的词组", <small>{g.saved.length} 条</small>)
+          ) : (
+            <div className="study-empty">
+              <img src="/guji.png" alt="" />
+              <h3>还没有收藏</h3>
+              <p>在对话里点书签，收藏喜欢的词组。</p>
+            </div>
+          )}
           {g.saved.map((s) => (
             <article key={s.text} className="word-card saved-entry">
               <Phrase g={g} part={s} line={s.line} />
               <b lang="en">{marked(s.line, [s])}</b>
-              <Rehearse g={g} line={s.line} short />
+              <Rehearse g={g} line={s.line} />
             </article>
           ))}
         </>
@@ -464,13 +521,13 @@ export function English({ g }: { g: Game }) {
         </p>
       )}
       {!lite && <Voices g={g} />}
-      {lite && <Programs g={g} />}
-      <SoundOptions />
-      <button className="action wide pale" onClick={() => g.panel("log")}>
-        <BookOpen size={16} />
-        查看原话和自然说法
-        <ArrowRight size={16} />
-      </button>
+      <div className="study-links">
+        <SoundOptions />
+        <button data-tip="查看原话和自然说法" onClick={() => g.panel("log")}>
+          <History size={17} />
+          对话复盘
+        </button>
+      </div>
     </div>
   );
 }

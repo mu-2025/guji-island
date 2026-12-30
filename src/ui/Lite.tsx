@@ -1,11 +1,20 @@
+import { picture } from "../collection";
 import { SoundOptions } from "./Sound";
-import { ArrowRight, ExternalLink, Shapes } from "lucide-react";
+import {
+  ArrowRight,
+  CloudRain,
+  ExternalLink,
+  Maximize2,
+  Minimize2,
+  PaintBucket,
+  Shapes,
+} from "lucide-react";
 import type { Game } from "../engine/game";
 import { gotoInput, section } from "./Atlas";
 
 const commands = [
-  ["Add a sky whale.", "让星空鲸游到岛上空"],
-  ["Add an elephant.", "请一只小象上岛"],
+  ["Add a sky whale.", "召唤星空鲸"],
+  ["Add an elephant.", "请小象上岛"],
   ["Make it rain.", "下一场雨"],
   ["Make it sunny.", "让天放晴"],
   ["Make it night.", "看看岛上的夜晚"],
@@ -19,7 +28,18 @@ const targeted = [
 ];
 
 export function basicExamples(selected: boolean) {
-  return (selected ? targeted : commands.slice(0, 3)).map(([en, cn]) => ({ en, cn }));
+  const icons = selected
+    ? [<Maximize2 />, <Minimize2 />, <PaintBucket />]
+    : [<img src={picture("whale")} alt="" />, <img src={picture("elephant")} alt="" />, <CloudRain />];
+  return (selected ? targeted : commands.slice(0, 3)).map(([en, cn], i) => ({
+    en,
+    cn,
+    art: (
+      <i className="phrase-art" aria-hidden="true">
+        {icons[i]}
+      </i>
+    ),
+  }));
 }
 
 export function Commands({ g, basic }: { g: Game; basic: boolean }) {
@@ -30,7 +50,6 @@ export function Commands({ g, basic }: { g: Game; basic: boolean }) {
       : commands;
   return (
     <>
-      {section("常用指令")}
       {rows.map(([en, cn]) => (
         <button key={en} className="row" onClick={() => gotoInput(g, en)}>
           <div>
@@ -60,8 +79,8 @@ export function LiteHelp({ g }: { g: Game }) {
       </button>
       <p>鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。</p>
       <p>
-        在「灵感」点例句填入输入框，或点「跟着说」练习。打开对话可查看自然说法，点书签收藏词组。启用自己的
-        AI 模型后，还能翻译中文、换一组灵感和整理表达。
+        点例句填入输入框，点耳机展开听读练习。打开对话可查看自然说法，点书签收藏词组。启用自己的 AI
+        模型后，还能翻译中文、换一组灵感和整理表达。
       </p>
       {section("岛上的声音")}
       <SoundOptions />

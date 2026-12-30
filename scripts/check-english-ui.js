@@ -4,6 +4,7 @@ async (page) => {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(base) || base.endsWith(":4397/"))
     throw Error("Use a separate lite test port.");
   const provider = "https://example.invalid/v1/chat/completions";
+  const long = "Could you give it a " + "bright ".repeat(13) + "scarf?";
   const calls = [],
     unexpected = [],
     errors = [];
@@ -21,7 +22,12 @@ async (page) => {
     const answer = input.text
       ? { natural: "Make it blue." }
       : input.selected
-        ? { ideas: [{ en: "Can it jump?", cn: "它会跳吗？" }] }
+        ? {
+            ideas: [
+              { en: "Can it jump?", cn: "它会跳吗？" },
+              { en: long, cn: "给它一条亮色围巾。" },
+            ],
+          }
         : { natural: "Could you make it windy?", chunks: [{ text: "Could you", meaning: "你能否" }] };
     return route.fulfill({
       json: { choices: [{ finish_reason: "stop", message: { content: JSON.stringify(answer) } }] },
@@ -46,11 +52,38 @@ async (page) => {
   await assistant.click();
   await b("配置助手模型").waitFor();
   if (await b("换一组").count()) throw Error("Missing model");
+  const checkLayout = async () => {
+    await page.locator(".shelf-body").evaluate((el) => {
+      if (el.scrollWidth > el.clientWidth + 1) throw Error("Horizontal overflow at " + innerWidth);
+      for (const row of el.querySelectorAll(
+        ".study-links,.listen-row,.phrase,.translation-heading,.example-title,.turn-tools",
+      )) {
+        const controls = [...row.querySelectorAll(":scope > button")].filter(
+          (b) => b.getClientRects().length,
+        );
+        for (const [i, button] of controls.entries()) {
+          const a = button.getBoundingClientRect();
+          for (const next of controls.slice(i + 1)) {
+            const b = next.getBoundingClientRect();
+            if (Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom) < 7)
+              throw Error("Controls too close in " + row.className + " at " + innerWidth);
+          }
+        }
+      }
+    });
+  };
+  const practice = page.locator(".examples .listen-row");
+  await b("展开练习 Make it smaller.").click();
+  if ((await practice.count()) !== 1 || !(await b("收起练习 Make it smaller.").isVisible()))
+    throw Error("Competing practice controls");
+  await checkLayout();
+  await b("收起练习 Make it smaller.").click();
+  if (await practice.count()) throw Error("Failed to close practice");
   await page.getByText("Make it bigger.", { exact: true }).click();
   if ((await cmd.inputValue()) !== "Make it bigger.") throw Error("Offline examples");
   await enter("让它变成蓝色");
   await b("中译英").waitFor();
-  if (await b("译成英语").isEnabled()) throw Error("No AI should be available");
+  if (await b("译成英语").count()) throw Error("No AI should be available");
   await page.getByRole("textbox", { name: "中文想法" }).press("Enter");
   await b("配置助手模型").click();
   await page.getByRole("button", { name: /自定义接口/ }).click();
@@ -62,6 +95,8 @@ async (page) => {
   await b("启用 AI").click();
   if (calls.length) throw Error("Automatic model call");
   await b("译成英语").click();
+  await b("填入输入框").waitFor();
+  await checkLayout();
   await b("填入输入框").click();
   if ((await cmd.inputValue()) !== "Make it blue." || (await b("撤销").isEnabled()))
     throw Error("Translation should only fill a draft");
@@ -69,6 +104,11 @@ async (page) => {
   await b("灵感").click();
   await b("换一组").click();
   await page.getByText("Can it jump?", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await b("展开练习 " + long).click();
+  await checkLayout();
+  await b("展开练习 Can it jump?").click();
+  await page.setViewportSize({ width: 1200, height: 760 });
   await page
     .locator(".word-card")
     .filter({ hasText: "Can it jump?" })
@@ -79,6 +119,7 @@ async (page) => {
   await enter("Make it windy.");
   await b("对照").click();
   await b("整理自然说法").click();
+  await checkLayout();
   await b("收藏 Could you").click();
   await b("取消收藏 Could you").waitFor();
   if (
@@ -104,13 +145,14 @@ async (page) => {
       await b(tab).click();
       const shelf = page.locator(".shelf-body");
       await shelf.locator("button").last().scrollIntoViewIfNeeded();
-      if (await shelf.evaluate((el) => el.scrollWidth > el.clientWidth + 1))
-        throw Error("Overflow " + width + " " + tab);
+      if (tab !== "灵感" && (await shelf.locator(".more-commands").count()))
+        throw Error("Unrelated commands");
+      await checkLayout();
     }
   }
   await b("取消收藏 Could you").click();
-  await page.getByText("我的词组").waitFor();
-  await b("查看原话和自然说法").click();
+  await page.getByText("还没有收藏").waitFor();
+  await b("对话复盘").click();
   await page.locator(".turn-preview").first().click();
   await b("收藏 Could you").waitFor();
   if (errors.length || unexpected.length || calls.length !== 3)

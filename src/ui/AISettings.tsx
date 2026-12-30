@@ -78,7 +78,7 @@ export function AISettings({
                 ? "home-config"
                 : "tool ai-config") + (current ? " connected" : "")
         }
-        data-tip={current ? "AI 设置" : learning ? "为英语助手启用模型" : "配置 AI，自由创作"}
+        data-tip={current ? "AI 设置" : learning ? "启用翻译、灵感和表达整理" : "配置 AI，自由创作"}
         aria-label={learning ? "配置助手模型" : "AI 配置"}
         disabled={g.recording}
         onClick={() => set(true)}
@@ -91,11 +91,9 @@ export function AISettings({
       {open && (
         <Sheet key={provider?.name} title="AI 配置" close={close}>
           <p>
-            新造型显示失败时，咕叽会把出错的造型代码和诊断发回同一模型。每次创作最多自动修复一次，可能额外计费。
+            造型出错时，代码和诊断会发回原模型。每次创作最多自动修复一次，可能额外计费。
           </p>
-          <p>
-            仅在你请求英语帮助时，所选模型会收到待翻译的文字、要复盘的一轮对话，或生成灵感所需的物体信息、时间和天气。可能消耗额度。
-          </p>
+          <p>英语助手按需发送待译文字、单轮对话，或物体、时间和天气信息。</p>
           {!provider ? (
             <>
               <div className="ai-selection">
