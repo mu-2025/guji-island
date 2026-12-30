@@ -1,0 +1,114 @@
+// Run with playwright-cli run-code --filename=scripts/check-targeting.js on a separate lite home page.
+async (page) => {
+  const base = page.url();
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(base) || base.endsWith(":4397/"))
+    throw Error("Use a separate lite test port.");
+  const requests = [];
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (request.url().startsWith(base)) return route.continue();
+    if (request.url() !== "https://example.invalid/v1/chat/completions") return route.abort();
+    const message = request.postDataJSON().messages.at(-1).content;
+    const world = JSON.parse(message.split("\n")[1]);
+    const target = world.entities.find((e) => e.id === world.selected);
+    requests.push({ name: target?.name, reply: !!world.replyTo });
+    const content = '@@reply {"en":"Which color?","cn":"什么颜色？"}\n@@world\n[]';
+    await route.fulfill({ json: { choices: [{ finish_reason: "stop", message: { content } }] } });
+  });
+  await page.addInitScript(() => {
+    const profile = new URLSearchParams(location.search).get("profile");
+    if (!/^ui-\d+$/.test(profile)) return;
+    localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+    window.SpeechRecognition = class {
+      start() {
+        this.onresult({ results: [{ 0: { transcript: "Name it Plum." }, isFinal: true }] });
+      }
+      abort() {}
+    };
+  });
+  await page.setViewportSize({ width: 1200, height: 760 });
+  await page.goto(base + "?profile=ui-" + Date.now() + "#play");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const target = page.locator(".target-name b");
+  const input = page.locator(".compose textarea");
+  const send = async (text) => {
+    await input.fill(text);
+    await button("发送").click();
+  };
+  await page.locator("canvas[data-painted=yes]").waitFor();
+  await button("暂停").click();
+  // The seeded garden can be mirrored. Pick a real mesh on the canvas in either case.
+  const pick = async () => {
+    for (const [x, y] of [
+      [600, 395],
+      [370, 260],
+      [830, 260],
+      [600, 420],
+    ]) {
+      await page.mouse.click(x, y);
+      if (await target.isVisible()) return [x, y];
+    }
+    throw Error("Could not pick an object on the canvas");
+  };
+  const [x, y] = await pick();
+  const drag = async (x, y) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 44, y - 18, { steps: 4 });
+    await page.mouse.up();
+  };
+  if (await page.locator(".shelf,.lift-grip").count()) throw Error("Selection opened editor");
+  await drag(x, y);
+  await page.keyboard.down("Shift");
+  await drag(x, y);
+  await page.keyboard.up("Shift");
+  if (await button("撤销").isEnabled()) throw Error("Accidental move in play mode");
+  await button("编辑画布").click();
+  const handle = page.locator(".lift-grip");
+  await handle.waitFor();
+  const box = await page.locator(".tag-name").boundingBox();
+  await drag(box.x + box.width / 2, box.y + box.height / 2);
+  if (!(await button("撤销").isEnabled())) throw Error("Edit did not move the object");
+  await button("完成编辑").click();
+  if (await handle.count()) throw Error("Height handle remained active");
+  await page.mouse.click(90, 300);
+  if (await target.count()) throw Error("Empty tap retained target");
+  await pick();
+  await send("Name it Peachy.");
+  await target.filter({ hasText: "Peachy" }).waitFor();
+  await button("用英语听写").click();
+  await button("同意并开始听写").click();
+  await page.mouse.click(90, 300);
+  await button("结束并发送").click();
+  await target.filter({ hasText: "Plum" }).waitFor();
+  await button("AI 配置").click();
+  await page.getByRole("button", { name: /自定义接口/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("[name=endpoint]").fill("https://example.invalid/v1");
+  await dialog.locator("[name=model]").fill("test-only");
+  await dialog.locator("[name=remember]").uncheck();
+  await dialog.locator("input[type=checkbox][required]").check();
+  await button("启用 AI").click();
+  await send("Give it a scarf.");
+  await button("回复").click();
+  await send("Purple, please.");
+  await button("回复").click();
+  await page.mouse.click(90, 300);
+  if (await page.locator(".reply-context,.command-target").count()) throw Error("Stale reply");
+  if (requests.length !== 2 || requests.some((q, i) => q.name !== "Plum" || q.reply !== !!i))
+    throw Error(JSON.stringify(requests));
+  await button("万物").click();
+  await page.locator(".entity-line .row").filter({ hasText: "Pip" }).first().click();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator(".shelf-body .values").scrollIntoViewIfNeeded();
+  await button("对它下指令").click();
+  if (!(await input.isVisible()) || !(await target.isVisible())) throw Error("Missing mobile input");
+  await button("英语指令示例").click();
+  await page.getByText("Make it bigger.", { exact: true }).click();
+  if ((await input.inputValue()) !== "Make it bigger.") throw Error("Missing targeted example");
+  await button("发送").click();
+  if (requests.length !== 2) throw Error("Local edit sent to provider");
+  await button("取消选择").click();
+  if (await target.count()) throw Error("Clear selection failed");
+  return { requests, offline: true, drag: true };
+}

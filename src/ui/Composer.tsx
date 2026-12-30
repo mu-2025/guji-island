@@ -5,6 +5,9 @@ import { lite } from "../edition";
 import {
   ArrowUp,
   Check,
+  ChevronRight,
+  Crosshair,
+  MousePointer2,
   Reply,
   Languages,
   LoaderCircle,
@@ -88,6 +91,7 @@ function Answers({ g }: { g: Game }) {
 }
 function JobLine({ g, j }: { g: Game; j: Task }) {
   const [s, time] = useState(0);
+  const target = one(g.w, j.selected);
   useEffect(() => {
     const id = window.setInterval(() => time(Math.floor((performance.now() - j.start) / 1000)), 750);
     return () => clearInterval(id);
@@ -99,7 +103,10 @@ function JobLine({ g, j }: { g: Game; j: Task }) {
         <b>
           {j.label} · {s} 秒{g.queue.length ? " · 等待 " + g.queue.length : ""}
         </b>
-        <span>{j.heard || j.text || "原声创作"}</span>
+        <span>
+          {target && target.name + " · "}
+          {j.heard || j.text || "原声创作"}
+        </span>
       </button>
       <button onClick={() => g.cancel(j)} className="cancel-creation">
         取消
@@ -133,6 +140,25 @@ export function Composer({ g }: { g: Game }) {
     level = useRef<HTMLDivElement>(null),
     alive = useRef(true),
     rootId = useRef(g.book.id);
+  // A previous creation may finish and take focus while the microphone is open.
+  const speakingTo = useRef<string | undefined>(undefined);
+  const captureTarget = () => {
+    speakingTo.current = g.replyTo ? g.replyTo.selected : g.selected;
+  };
+  const restoreTarget = (id?: string) => {
+    if (id && !one(g.w, id)) {
+      g.toast("原来的对象已不在岛上，请重新选择。");
+      return false;
+    }
+    if (g.selected !== id) {
+      g.selected = id;
+      g.notify();
+    }
+    return true;
+  };
+  const retry = (editOnly = false) => {
+    if (g.failed && restoreTarget(g.failed.selected)) g.retry(editOnly);
+  };
   const send = () => {
     if (g.draft.trim()) {
       if (g.recording) return;
@@ -155,6 +181,7 @@ export function Composer({ g }: { g: Game }) {
       g.toast("没听到完整的话，再试一次吧。");
       return;
     }
+    if (!restoreTarget(speakingTo.current)) return;
     g.enqueue("", clip, direct, undefined, g.replyTo);
     force(false);
   };
@@ -225,6 +252,7 @@ export function Composer({ g }: { g: Game }) {
         session();
         return;
       }
+      captureTarget();
       audio.current = session;
       g.recording = true;
       g.notify();
@@ -235,8 +263,8 @@ export function Composer({ g }: { g: Game }) {
       setArmed(false);
     }
   };
-  const name = one(g.w, g.selected)?.name;
   const reply = g.replyTo;
+  const target = one(g.w, rec ? speakingTo.current : reply ? reply.selected : g.selected);
   const removalQuestion =
     reply &&
     /[?？]/.test(reply.answer) &&
@@ -258,7 +286,7 @@ export function Composer({ g }: { g: Game }) {
       </div>
       {g.moving ? (
         <div className="moving shell">
-          点击画面放置 {name}
+          点击画面放置 {one(g.w, g.selected)?.name}
           <button
             onClick={() => {
               g.moving = false;
@@ -273,8 +301,8 @@ export function Composer({ g }: { g: Game }) {
           <span>{g.error}</span>
           {!lite && g.failed && (!g.repair.notice || g.repair.notice.kind === "draft") && (
             <>
-              <button onClick={() => g.retry(true)}>改写</button>
-              {!g.repair.notice && <button onClick={() => g.retry()}>重试</button>}
+              <button onClick={() => retry(true)}>改写</button>
+              {!g.repair.notice && <button onClick={() => retry()}>重试</button>}
             </>
           )}
           {!lite && g.repair.notice && (
@@ -326,9 +354,38 @@ export function Composer({ g }: { g: Game }) {
       ) : rec ? null : (
         g.showHint && <Answers g={g} />
       )}
+      {target && !g.moving && (
+        <div className="command-target shell" aria-live="polite">
+          <button
+            className="target-name"
+            aria-label={"查看详情 " + target.name}
+            data-tip="查看详情"
+            disabled={rec}
+            onClick={() => g.select(target.id)}
+          >
+            <Crosshair size={16} />
+            <span>{reply ? "回复对象" : "已选中"}</span>
+            <b>{target.name}</b>
+            {!rec && <ChevronRight size={15} />}
+          </button>
+          {!rec && !reply && (
+            <>
+              <button aria-label={"轻触 " + target.name} onClick={() => g.touch(target.id)}>
+                <MousePointer2 size={14} />
+                轻触
+              </button>
+              <Btn icon={X} label="取消选择" size={16} fire={() => g.select()} />
+            </>
+          )}
+        </div>
+      )}
       <div className={"compose shell" + (rec ? " recording" : "")}>
         {lite ? (
-          <Dictation g={g} />
+          <Dictation
+            g={g}
+            captureTarget={captureTarget}
+            restoreTarget={() => restoreTarget(speakingTo.current)}
+          />
         ) : (
           <button
             className="mic"
@@ -388,21 +445,15 @@ export function Composer({ g }: { g: Game }) {
                 }
               }}
               placeholder={
-                lite
-                  ? reply
-                    ? "回复咕叽…"
-                    : connection
-                      ? "用英语创造…"
-                      : "试试 Make it rain."
-                  : reply
-                    ? "用英语回复…"
+                reply
+                  ? "用英语回复…"
+                  : target
+                    ? "Make it bigger."
                     : g.active
                       ? "继续说，下一个想法是…"
-                      : name
-                        ? "对 " + name + " 说…"
-                        : offline
-                          ? "试试 Make it rain."
-                          : "用英语创造，或问咕叽…"
+                      : offline && !connection
+                        ? "试试 Make it rain."
+                        : "说出想法，或先点选物体…"
               }
             />
             <button

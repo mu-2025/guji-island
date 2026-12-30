@@ -65,6 +65,7 @@ export const gotoInput = (g: Game, draft: string, item?: World["archive"][number
   }
   g.replyTo = item ? g.quote(item) : undefined;
   if (item) {
+    g.selected = one(g.w, g.replyTo?.selected)?.id;
     g.rehearsal = "";
     g.dismiss();
   }
@@ -320,6 +321,11 @@ export function Detail({ g }: { g: Game }) {
         {!visible(e) && <span>已隐身</span>}
         {e.origin && <span>来自 {one(g.w, e.origin)?.name || e.origin}</span>}
       </div>
+      <button className="action wide" onClick={() => gotoInput(g, g.draft)}>
+        <AudioLines size={17} />
+        对它下指令
+        <ArrowRight size={16} />
+      </button>
       {s.source && <ModelHealth g={g} id={e.id} />}
       {offered.size > 0 && (
         <p>
@@ -374,7 +380,7 @@ export function Detail({ g }: { g: Game }) {
       </div>
       <div className="position-settings">
         <div className="split">
-          <b>{free ? "可移动" : "位置已锁定"}</b>
+          <b>{free ? "位置未锁定" : "位置已锁定"}</b>
           <button
             className={"lock-toggle " + (free ? "" : "on")}
             aria-label={free ? "锁定位置" : "解锁位置"}
@@ -422,7 +428,7 @@ export function Detail({ g }: { g: Game }) {
                 />
               </div>
             </div>
-            <p>拖动物体或名字平移，拖 ↕ 升降。</p>
+            <p>开启「编辑」后，拖动物体或名字平移，拖 ↕ 升降。</p>
           </>
         ) : (
           <p>已固定在原地，法则也不能移动它。</p>
@@ -461,11 +467,6 @@ export function Detail({ g }: { g: Game }) {
           ))}
         </div>
       </div>
-      <button className="action wide" onClick={() => gotoInput(g, lite ? "Make it bigger." : "")}>
-        <AudioLines size={17} />
-        {lite ? "试试让它变大" : "选中它，继续用英语描述"}
-        <ArrowRight size={16} />
-      </button>
       {!lite && s.source && (
         <button className="link repair-detail" onClick={() => g.repair.target("art", e.id)}>
           <Wrench size={14} />

@@ -130,7 +130,7 @@ export class Drag {
       e = one(w, p.id);
     if (!e || !visible(e) || !movable(e)) {
       p.blocked = true;
-      if (e && !movable(e)) this.ui.hint(e.name + " 已锁定位置，点选它可以解锁。");
+      if (e && !movable(e)) this.ui.hint(e.name + " 已锁定位置，点名字可在详情中解锁。");
       return;
     }
     this.source = w;
@@ -181,12 +181,11 @@ export class Drag {
         event.target === this.canvas &&
         !event.buttons &&
         event.pointerType === "mouse" &&
-        this.ui.allowDrag() &&
         event.timeStamp > this.lastHover + 65
       ) {
         this.lastHover = event.timeStamp;
         const e = one(this.ui.world(), this.pick(x, y));
-        this.canvas.dataset.hit = e ? (movable(e) ? "free" : "fixed") : "";
+        this.canvas.dataset.hit = e ? (this.ui.allowDrag() && movable(e) ? "free" : "fixed") : "";
       }
       return;
     }
