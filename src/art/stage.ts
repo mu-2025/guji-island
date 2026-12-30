@@ -122,6 +122,7 @@ export class Stage {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = T.PCFShadowMap;
     gl.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+    this.scene.background = new T.Color("#43bad1");
     this.scene.add(this.sun, this.hemi, this.rim, this.light, this.clouds);
     this.sun.position.set(-5, 10, 5);
     this.rim.position.set(4.3, 4.8, -7);
@@ -444,6 +445,10 @@ export class Stage {
         .normalize();
       u.light.value = 1 - n * 0.72 - over * 0.1;
       u.time.value = this.anim;
+      // 缩小时海面外的区域与远处海水同色，避免露出黑色清屏色。
+      (this.scene.background as T.Color).copy(u.farColor.value).lerp(u.nearColor.value, 0.15);
+    } else {
+      mix(this.scene.background as T.Color, n, dusk, "#fff6e2", "#ffd9b0", "#272c61");
     }
     const fog = air.weather === "fog" ? 0.43 : over * 0.23;
     if (fog > 0.01) {
@@ -737,6 +742,12 @@ export class Stage {
         this.guide.position.set(a.x, floor, a.z);
         this.guide.scale.y = a.y - floor;
       }
+    }
+    if (this.water) {
+      this.camera.updateMatrixWorld();
+      const u = this.water.uniforms;
+      u.invProj.value.copy(this.camera.projectionMatrixInverse);
+      u.camWorld.value.copy(this.camera.matrixWorld);
     }
     this.batches.render(this.gl, this.scene, this.camera, this.actors);
     if (init || !speed) this.rate.reset();

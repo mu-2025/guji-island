@@ -232,6 +232,9 @@ export class FilmScene {
       u.light.value = air;
       u.mist.value.copy(horizon);
       u.eye.value.set(this.camera.position.x - focus.x, this.camera.position.z - focus.z).normalize();
+      this.camera.updateMatrixWorld();
+      u.invProj.value.copy(this.camera.projectionMatrixInverse);
+      u.camWorld.value.copy(this.camera.matrixWorld);
     }
     this.cloud.rotation.y = t * 0.006;
     this.cloud.children.forEach(

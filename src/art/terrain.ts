@@ -217,13 +217,25 @@ export function sea(seed: number) {
     light: { value: 1 },
     mist: { value: new T.Color() },
     eye: { value: new T.Vector2() },
+    invProj: { value: new T.Matrix4() },
+    camWorld: { value: new T.Matrix4() },
   };
   const shader = new T.ShaderMaterial({
     uniforms,
-    vertexShader: `varying vec3 vPos;
- void main(){vPos=(modelMatrix*vec4(position,1.)).xyz;
- gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);}`,
-    fragmentShader: `varying vec3 vPos;
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `varying vec3 vOrigin;
+ varying vec3 vFar;
+ uniform mat4 invProj,camWorld;
+ void main(){
+  vec4 a=invProj*vec4(position.xy,-1.,1.),b=invProj*vec4(position.xy,1.,1.);
+  a/=a.w;b/=b.w;
+  vOrigin=(camWorld*vec4(a.xyz,1.)).xyz;
+  vFar=(camWorld*vec4(b.xyz,1.)).xyz;
+  gl_Position=vec4(position.xy,1.,1.);
+ }`,
+    fragmentShader: `varying vec3 vOrigin;
+ varying vec3 vFar;
  uniform float time,shift,light;
  uniform vec3 nearColor,farColor,mist;
  uniform vec2 eye;
@@ -233,7 +245,9 @@ export function sea(seed: number) {
   return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
  }
  void main(){
-  vec2 p=vPos.xz;
+  vec3 dir=normalize(vFar-vOrigin);
+  float hit=-vOrigin.y/min(dir.y,-1e-4);
+  vec2 p=(vOrigin+dir*hit).xz;
   float a=atan(p.y,p.x),r=length(p);
   float d=r-(5.08+.28*sin(3.*a+shift)+.19*cos(5.*a-shift*.5)+.11*sin(a*8.+1.9)+.07*sin(a*12.+shift));
   float wave=noise(p*.92+time*.13)*.27+.062*cos(a*24.+time*1.03)+.045*sin(time*1.5+p.y);
@@ -262,7 +276,9 @@ export function sea(seed: number) {
   #include <colorspace_fragment>
  }`,
   });
-  const plane = new T.Mesh(new T.PlaneGeometry(170, 170), shader);
-  plane.rotation.x = -Math.PI / 2;
+  // 全屏海面：逐像素与 y=0 平面求交，正交相机缩小时也不会露出平面边缘。
+  const plane = new T.Mesh(new T.PlaneGeometry(2, 2), shader);
+  plane.frustumCulled = false;
+  plane.renderOrder = -1;
   return { plane, uniforms };
 }
