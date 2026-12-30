@@ -79,9 +79,6 @@
   header .actions .tool {
     width: 28px;
   }
-  .playfield .rail button {
-    width: 42px;
-  }
 }
 @media (max-width: 430px) {
   .home-links :is(button, a) {

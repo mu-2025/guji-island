@@ -8,7 +8,15 @@ import { lite } from "./edition";
 import { Commands, LocalHistory, LiteHelp } from "./ui/Lite";
 import { WorldMap } from "./ui/WorldMap";
 import { ArrowLeft, Pause, Sunrise, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { Game, type Tab, type Task } from "./engine/game";
 import { lock } from "./engine/storage";
@@ -114,6 +122,19 @@ function ConfirmRemoval({ job }: { job: Task }) {
 }
 function App() {
   useSyncExternalStore(g.subscribe, g.value);
+  const [editing, setEditing] = useState(false);
+  const canEdit =
+    !g.hidden &&
+    !g.switching &&
+    !g.reel &&
+    !g.moving &&
+    !g.tab &&
+    !g.repair.issue &&
+    !g.replyTo &&
+    !g.recording;
+  useLayoutEffect(() => {
+    if (!canEdit) setEditing(false);
+  }, [canEdit]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
@@ -133,6 +154,7 @@ function App() {
         }
         if (g.error) g.dismiss();
         else if (g.tab || g.moving) g.panel();
+        else if (editing) setEditing(false);
         else if (g.replyTo) g.cancelReply();
         else g.select();
         g.notify();
@@ -159,7 +181,7 @@ function App() {
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, []);
+  }, [editing]);
   if (g.status !== "ready")
     return (
       <div className="landing">
@@ -186,7 +208,7 @@ function App() {
         (g.hidden ? "clean" : "")
       }
     >
-      <Scene g={g} />
+      <Scene g={g} editing={editing && canEdit} />
       <IslandAudio g={g} />
       <Tooltip />
       <div className="playfield">
@@ -197,7 +219,17 @@ function App() {
         {!g.hidden && (
           <>
             <Top g={g} />
-            <Tools g={g} />
+            <Tools
+              g={g}
+              editing={editing}
+              toggleEdit={() => {
+                if (!editing) {
+                  g.panel();
+                  g.toast("拖动物体或名字平移，拖 ↕ 调高度。");
+                }
+                setEditing(!editing);
+              }}
+            />
             <Composer g={g} />
             {g.stepTo > 0 && (
               <button className="toast jump" onClick={g.pause}>

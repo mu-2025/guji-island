@@ -226,10 +226,10 @@ html[data-layout] .rehearsal.reply-context > div {
 .tag-name {
   touch-action: none;
 }
-.tag-name:not(:has(svg)) {
+.scene[data-editing="true"] .tag-name:not(:has(svg)) {
   cursor: grab;
 }
-.dragging .tag-name {
+.dragging .scene .tag-name {
   cursor: grabbing;
 }
 .object-tag .tag-name output {
@@ -372,4 +372,52 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
 .recording .seconds span {
   color: var(--dim);
   font-weight: 500;
+}
+
+.rail .edit-canvas svg {
+  color: var(--teal);
+}
+.rail .edit-canvas[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+}
+.rail .edit-canvas[aria-pressed="true"] svg {
+  color: inherit;
+}
+.command-target {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  padding: 3px 5px;
+  background: var(--cream);
+  border-radius: 24px;
+  color: var(--teal);
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.command-target button {
+  border-radius: 18px;
+  height: 32px;
+  padding: 0 9px;
+  gap: 5px;
+}
+.command-target .target-name {
+  flex-shrink: 1;
+  min-width: 0;
+  background: #dcf3e6;
+  color: #146151;
+}
+.target-name span {
+  white-space: nowrap;
+}
+.target-name b {
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-target .tool {
+  width: 32px;
+  padding: 0;
 }

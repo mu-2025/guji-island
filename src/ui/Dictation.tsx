@@ -34,7 +34,15 @@ const errors: Record<string, string> = {
 };
 let consent = false;
 
-export function Dictation({ g }: { g: Game }) {
+export function Dictation({
+  g,
+  captureTarget,
+  restoreTarget,
+}: {
+  g: Game;
+  captureTarget: () => void;
+  restoreTarget: () => boolean;
+}) {
   const [ask, show] = useState(false);
   const [phase, setPhase] = useState<"listening" | "ready" | "waiting">("listening");
   const [transcript, setTranscript] = useState("");
@@ -78,6 +86,7 @@ export function Dictation({ g }: { g: Game }) {
     recognition.interimResults = true;
     const book = g.book.id;
     const reply = g.replyTo;
+    captureTarget();
     let words = "";
     let requested = false;
     let ended = false;
@@ -103,6 +112,7 @@ export function Dictation({ g }: { g: Game }) {
       if (ended || !requested || !words) return;
       release();
       if (document.hidden || g.atHome || g.book.id !== book || g.replyTo !== reply) return;
+      if (!restoreTarget()) return;
       g.enqueue(words, undefined, false, undefined, reply, {
         connectionId: connection?.id,
         dictated: true,

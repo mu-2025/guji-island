@@ -4,7 +4,7 @@ import { Listen } from "./Reader";
 import { useConnection } from "../bridge/browserAI";
 import { ArrowRight, BookOpen, ExternalLink, Shapes } from "lucide-react";
 import type { Game } from "../engine/game";
-import { stamp } from "../engine/types";
+import { one, stamp } from "../engine/types";
 import { gotoInput, section } from "./Atlas";
 
 const commands = [
@@ -16,24 +16,42 @@ const commands = [
   ["Next day.", "推演到明天早上"],
 ];
 
+const targeted = [
+  ["Make it bigger.", "让它变大"],
+  ["Make it smaller.", "让它变小"],
+  ["Make it blue.", "把它变成蓝色"],
+];
+
 export function Commands({ g }: { g: Game }) {
+  const selected = one(g.w, g.selected);
+  const rows = (items: string[][]) =>
+    items.map(([en, cn]) => (
+      <button key={en} className="row" onClick={() => gotoInput(g, en)}>
+        <div>
+          <b lang="en">{en}</b>
+          <small>{cn}</small>
+        </div>
+        <ArrowRight size={16} />
+      </button>
+    ));
   return (
     <>
+      {selected && (
+        <>
+          {section("已选中 " + selected.name)}
+          <p>点一句填入输入框，按回车或点箭头执行。</p>
+          {rows(targeted)}
+          {section("整个世界")}
+        </>
+      )}
       <Programs g={g} />
-      <p>点一句填入输入框，按回车或点箭头执行。也可以把物种换成造物库里的英文名。</p>
-      {commands.map(([en, cn]) => (
-        <button key={en} className="row" onClick={() => gotoInput(g, en)}>
-          <div>
-            <b lang="en">{en}</b>
-            <small>{cn}</small>
-          </div>
-          <ArrowRight size={16} />
-        </button>
-      ))}
-      {section("先选中岛上的物体")}
-      <p>
-        输入 <em>Make it bigger.</em> 放大它，或用 <em>Make it blue.</em> 把它变成蓝色。
-      </p>
+      <p>点一句填入输入框，也可以把物种换成造物库里的英文名。</p>
+      {rows(commands)}
+      {!selected && (
+        <p>
+          先点选岛上的物体，再说 <em>Make it bigger.</em> 就能把它变大。
+        </p>
+      )}
       <button className="action wide" onClick={() => g.panel("species")}>
         <Shapes size={17} />
         打开造物库
@@ -106,7 +124,12 @@ export function LiteHelp({ g }: { g: Game }) {
         从造物库添加」，在「组合」中选「小象晚安」。点时钟切到夜晚，看看小象会去哪里。你可以在「法则」暂停或移除这条规则。
       </p>
       <p>
-        拖空白处旋转，滚轮或双指缩放。拖动物体可以移动它，选中后拖名字旁的箭头调高度。「时光」可以从过去的时刻分出新世界。
+        点一下植物、动物、房子或浮洲，看到「已选中」就能说 <em>Make it bigger.</em>。
+        点名字看详情，再点一次物体触发轻触。点空白处或 × 取消选择。
+      </p>
+      <p>
+        拖动旋转视角，滚轮或双指缩放。点「编辑」后才能拖动物体或名字，拖 ↕ 调高度，点「完成」退出。
+        「时光」可以从过去的时刻分出新世界。
       </p>
       {section("世界保存在这里")}
       <p>

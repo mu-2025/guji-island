@@ -3,6 +3,8 @@ import { SoundButton } from "./Sound";
 import { lite } from "../edition";
 import {
   type LucideIcon,
+  Check,
+  Move,
   MoveVertical,
   LockKeyhole,
   BookOpen,
@@ -101,7 +103,13 @@ export function Weather({ g, size = 26 }: { g: Game; size?: number }) {
     </i>
   );
 }
-export function Scene({ g }: { g: Game }) {
+export function Scene({ g, editing }: { g: Game; editing: boolean }) {
+  // Stage lives across renders. Changing modes must not reset the camera.
+  const editMode = useRef(false);
+  useLayoutEffect(() => {
+    editMode.current = editing;
+    g.stage?.drag.cancel();
+  }, [g, editing]);
   const canvas = useRef<HTMLCanvasElement>(null),
     pin = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -126,15 +134,29 @@ export function Scene({ g }: { g: Game }) {
         selected: () => g.selected,
         highlight: () => g.highlighted?.id,
         speed: () => (g.tab === "map" || g.repair.running || g.dragging ? 0 : g.speed),
-        allowDrag: () => !g.moving && !g.recording && !g.switching && !g.repair.issue,
+        allowDrag: () =>
+          editMode.current && !g.hidden && !g.moving && !g.recording && !g.switching && !g.repair.issue,
         onDrag: g.dragState,
         onDrop: g.place,
         hint: g.toast,
         onError: (msg, id, frame) => (id ? g.artFailure(id, msg, frame) : g.warn(msg)),
         onTap: (id, point) => {
-          // Keep the current panel and exit control in place while the HUD is hidden.
-          if (!g.hidden || g.moving) g.tap(id, point);
-          else if (id) g.touch(id);
+          if (g.recording || g.switching) return;
+          if (g.moving) return g.tap(id, point);
+          if (g.hidden) {
+            if (id) g.touch(id);
+            return;
+          }
+          // A new target starts a fresh command, never a reply about a different object.
+          if (g.replyTo && g.replyTo.selected !== id) g.cancelReply();
+          if (id && !one(g.w, id)) return;
+          const repeat = id === g.selected;
+          g.selected = id;
+          g.panel();
+          if (id) {
+            if (repeat) g.touch(id);
+            else g.stage?.flash(id);
+          }
         },
         onInspect: (id) => {
           if (!g.hidden) g.select(id);
@@ -171,10 +193,18 @@ export function Scene({ g }: { g: Game }) {
     };
   }, [g]);
   const e = one(g.w, g.selected),
-    hot = g.highlighted;
+    hot = g.highlighted,
+    draggable = editing && e && movable(e);
   return (
-    <div className="scene">
-      <canvas aria-label="三维世界，拖动物体移动，拖空白处旋转，滚轮缩放，点击查看" ref={canvas} />
+    <div className="scene" data-editing={editing}>
+      <canvas
+        aria-label={
+          editing
+            ? "编辑画布，拖动物体移动，拖空白处旋转，滚轮缩放"
+            : "三维世界，点选物体下指令，拖动旋转，滚轮缩放"
+        }
+        ref={canvas}
+      />
       {!g.hidden && (
         <div ref={pin} className={"pin " + (g.tab === "detail" ? "picked" : "")} hidden>
           {e ? (
@@ -182,20 +212,20 @@ export function Scene({ g }: { g: Game }) {
               <button
                 className="tag-name"
                 aria-label={"查看 " + e.name}
-                data-tip={movable(e) ? "拖动平移" : "查看 " + e.name}
+                data-tip={draggable ? "拖动平移，点击查看" : "查看 " + e.name}
                 onPointerDown={(ev) => {
-                  if (!ev.isPrimary || ev.button !== 0) return;
+                  if (!draggable || !ev.isPrimary || ev.button !== 0) return;
                   ev.currentTarget.setPointerCapture(ev.pointerId);
                   g.stage?.drag.handle(ev.nativeEvent, e.id, "ground");
                 }}
                 onClick={(ev) => {
-                  if (!ev.detail) g.select(e.id);
+                  if (!draggable || !ev.detail) g.select(e.id);
                 }}
               >
                 {!movable(e) && <LockKeyhole size={13} />}
                 {g.dragging ? <output /> : <b>{e.name}</b>}
               </button>
-              {movable(e) && !g.moving && (
+              {draggable && (
                 <button
                   type="button"
                   className="lift-grip"
@@ -314,7 +344,15 @@ export function Top({ g }: { g: Game }) {
     </header>
   );
 }
-export function Tools({ g }: { g: Game }) {
+export function Tools({
+  g,
+  editing,
+  toggleEdit,
+}: {
+  g: Game;
+  editing: boolean;
+  toggleEdit: () => void;
+}) {
   const tools: [Tab, string, LucideIcon][] = [
     ["objects", "万物", Sprout],
     ["laws", "法则", BookOpen],
@@ -344,6 +382,18 @@ export function Tools({ g }: { g: Game }) {
           </Btn>
         );
       })}
+      <Btn
+        icon={editing ? Check : Move}
+        label={editing ? "完成编辑" : "编辑画布"}
+        tip={editing ? "完成编辑，关闭拖动" : "编辑画布，开启拖动"}
+        cls="edit-canvas"
+        size={22}
+        pressed={editing}
+        off={g.recording || g.switching || g.moving || !!g.replyTo}
+        fire={toggleEdit}
+      >
+        {editing ? "完成" : "编辑"}
+      </Btn>
     </nav>
   );
 }

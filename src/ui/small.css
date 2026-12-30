@@ -199,7 +199,7 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
     padding: 2px 4px 4px;
   }
   .rail button {
-    width: 46px;
+    width: clamp(34px, 20cqw - 31px, 46px);
     height: 50px;
     font-size: 12px;
     gap: 3px;
@@ -334,7 +334,8 @@ html[data-layout="landscape"] .inspecting .playfield {
     height: 43px;
   }
   html[data-layout="landscape"] .rail {
-    top: 50%;
+    /* Center the five tools between the header and view controls, including safe areas. */
+    top: calc((100% + var(--top) - var(--bottom)) / 2 + 4px);
     transform: translateY(-50%);
     flex-direction: column;
     padding: 4px;
@@ -343,7 +344,7 @@ html[data-layout="landscape"] .inspecting .playfield {
   }
   html[data-layout="landscape"] .rail button {
     width: 43px;
-    height: 44px;
+    height: clamp(32px, (100dvh - var(--top) - var(--bottom) - 126px) / 5, 44px);
     font-size: 12px;
     gap: 1px;
   }
@@ -452,10 +453,4 @@ html[data-layout="landscape"] .inspecting .playfield {
   html[data-layout="landscape"] .toast {
     top: calc(var(--top) + 59px);
   }
-}
-html[data-layout="landscape"][data-viewport-short="true"] .rail button {
-  height: 39px;
-}
-html[data-layout="landscape"][data-viewport-short="true"] .rail {
-  top: 52%;
 }
