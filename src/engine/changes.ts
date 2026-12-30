@@ -100,10 +100,12 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
       const pos = op.x != null && op.z != null ? { x: op.x, z: op.z } : undefined;
       const footprint = s.radius * cap(Number(d.size ?? s.defaults.size ?? 1), 0.08, 5);
       let fit: number | undefined;
-      let p = pos && i === 0 ? pos : spot(w, lib, footprint, pos, s.kind === "isle");
+      const body = { ...s.defaults, ...d };
+      const water =
+        s.kind === "isle" || (w.mode === "island" && body.habitat === "water" && !body.anchor);
+      let p = pos && i === 0 ? pos : spot(w, lib, footprint, pos, water);
       // Only authored ground models use the new siting pass. Rule spawns,
       // manual placements, attachments and curated scenes keep their own coordinates.
-      const body = { ...s.defaults, ...d };
       const ground =
         !body.anchor &&
         body.altitude == null &&

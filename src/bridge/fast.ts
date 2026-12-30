@@ -1,8 +1,9 @@
 // Optional single-clause shortcuts. Never consume the first half of a creative request.
 import { blueprint } from "../engine/living/blueprint";
 import { collection, designs } from "../collection";
-import { native } from "../engine/library";
-import { type Change, clock, type Library, num, one, skies, type World } from "../engine/types";
+import { capacity, native } from "../engine/library";
+import { elevation } from "../engine/position";
+import { type Change, clock, type Library, num, one, skies, visual, type World } from "../engine/types";
 import { blank } from "./protocol";
 const colors: Record<string, string> = {
   red: "#eb6251",
@@ -194,19 +195,30 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
     ]);
   }
   const add = s.match(
-    /^(?:create|add|plant|grow|give me|make|build|i want|put) (a|an|one|two|three|four|five|six|seven|eight|nine|ten|[1-9]) (.+)$/,
+    /^(?:create|add|plant|grow|give me|make|build|i want|put) (?:(a|an|one|two|three|four|five|six|seven|eight|nine|ten|[1-9]) )?(?:(more) )?(.+)$/,
   );
-  if (add) {
-    const shade = Object.keys(colors).find((c) => colors[c] && add[2].startsWith(c + " "));
-    const noun = shade ? add[2].slice(shade.length + 1) : add[2];
+  if (add && (add[1] || add[2])) {
+    const [, quantity, more, description] = add;
+    if (more && (quantity === "a" || quantity === "an")) return;
+    const shade = Object.keys(colors).find((c) => colors[c] && description.startsWith(c + " "));
+    const noun = shade ? description.slice(shade.length + 1) : description;
+    // Reuse a single matching design in this world, including a revised appearance.
+    // A tag shared by multiple designs is insufficient to choose between them.
+    const present = more
+      ? w.entities.filter((e) => e.kind !== "guji" && match(noun, visual(e), lib))
+      : [];
     // Only literal object types are short-circuited. Descriptions, composite commands and novel entities go to the configured provider.
-    const kinds = Object.keys(lib).filter((k) => {
-      const a = lib[k];
-      return (
-        k !== "guji" &&
-        [a.kind, a.title, a.en, ...(native[k] ? a.tags : [])].some((n) => forms(norm(n)).includes(noun))
-      );
-    });
+    const kinds = present.length
+      ? [...new Set(present.map(visual))]
+      : Object.keys(lib).filter((k) => {
+          const a = lib[k];
+          return (
+            k !== "guji" &&
+            [a.kind, a.title, a.en, ...(native[k] ? a.tags : [])].some((n) =>
+              forms(norm(n)).includes(noun),
+            )
+          );
+        });
     if (!kinds.length) {
       for (const item of collection) {
         if ([item.en, ...item.tags].some((n) => forms(norm(n)).includes(noun))) kinds.push(item.kind);
@@ -214,9 +226,25 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
     }
     if (kinds.length === 1) {
       const kind = kinds[0],
-        spec = lib[kind] ?? designs.get(kind)!,
-        count = counts[add[1]] || +add[1],
-        data = shade ? { color: colors[shade] } : undefined;
+        spec = lib[kind] ?? designs.get(kind)!;
+      let data: Change["data"] = shade ? { color: colors[shade] } : undefined;
+      // Older water models can have only explicit sea coordinates, without habitat metadata.
+      if (
+        present.length &&
+        lib[kind]?.source &&
+        spec.role === "object" &&
+        !spec.defaults.habitat &&
+        present.every((e) => elevation(w, e.x, e.z) === 0)
+      ) {
+        data = { ...data, habitat: "water" };
+      }
+      let count = 3;
+      if (!quantity) {
+        const slots = capacity(w);
+        count = Math.min(count, slots.maxTotal - slots.total);
+        if (!native[kind]) count = Math.min(count, slots.maxCustom - slots.custom);
+        if (count <= 0) return;
+      } else count = counts[quantity] || +quantity;
       return blank(
         count === 1
           ? "Meet our new " + spec.en.toLowerCase() + "!"

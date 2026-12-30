@@ -99,7 +99,7 @@ export class Creation extends Shape {
             resolve(this);
           }
         } catch (e) {
-          fail(String(e).slice(0, 240));
+          fail((e instanceof Error ? e.message : String(e)).slice(0, 240));
         }
       };
       this.channel = new ModelChannel(source, receive, fail);

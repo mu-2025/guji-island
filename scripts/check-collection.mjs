@@ -65,6 +65,15 @@ try {
     }
   }
   const mesh = "new THREE.Mesh(new RoundedBoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())";
+  // The initial pose is sampled before the first movement report from the stage.
+  assert.deepEqual(
+    renderFactory(`const fin = ${mesh}; root.add(fin);
+      return {update(t, night, d) { fin.rotation.y = Math.sin(t + d.travel) * (1 + d.moving) }};`),
+    [true],
+  );
+  for (const value of ["NaN", "Infinity", "10001"]) {
+    assert.throws(() => renderFactory(`root.add(${mesh}); root.position.x = ${value};`), /超出范围/);
+  }
   for (const name of ["model", "root"]) {
     assert.deepEqual(
       renderFactory(`
@@ -117,12 +126,43 @@ try {
   }
   console.log(collection.length + " designs rendered");
   {
+    const world = start("Reef", "island", 17);
+    const before = world.entities.length;
+    const school = quick(world, native, "Please add more fish!");
+    assert.equal(school.ops[0].count, 3);
+    const lib = await apply(world, school);
+    const again = quick(world, lib, "I want two more blue fish.");
+    assert.equal(again.ops[0].kind, school.ops[0].kind);
+    await apply(world, again, lib);
+    assert.equal(again.species.length, 0);
+    const fish = world.entities.slice(before);
+    assert.equal(fish.length, 5);
+    assert.equal(new Set(fish.map((e) => e.id)).size, 5);
+    assert(fish.every((e) => Math.hypot(e.x, e.z) >= 6.5));
+    assert.equal(fish.at(-1).data.color, "#508bef");
+    assert.notEqual(fish[0].data.color, fish.at(-1).data.color);
+    assert.equal(quick(world, lib, "Add more fish and a boat"), undefined);
+    assert.equal(quick(world, lib, "Add more fish with wings"), undefined);
+    assert.equal(quick(world, lib, "I want more trees.").ops[0].kind, "grove");
+
+    const other = start("Lagoon", "island", 20);
+    const koi = { ...lib[fish[0].kind], kind: "koi", en: "Koi", defaults: {} };
+    make(other, koi, 7, 0);
+    const local = { ...lib, koi };
+    const reuse = quick(other, local, "Give me more fish.");
+    assert.equal(reuse.ops[0].kind, "koi");
+    assert.equal(reuse.ops[0].data.habitat, "water");
+    make(other, lib[fish[0].kind], -7, 0);
+    assert.equal(quick(other, local, "Give me more fish."), undefined);
+  }
+  {
     const world = start("Capacity", "blank", 42);
     const add = () => quick(world, native, "Add a " + collection[0].en + ".");
     const lib = await apply(world, add());
     world.entities.at(-1).data.hidden = true;
     const spec = lib[collection[0].kind];
     while (world.entities.length < 120) make(world, spec, 0, 0);
+    assert.equal(quick(world, lib, "Add more fish").ops[0].count, 1);
     await apply(world, add(), lib);
     const slots = capacity(world);
     assert.equal(slots.custom, 120);

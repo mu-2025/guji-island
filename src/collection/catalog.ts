@@ -78,6 +78,17 @@ const entries: Entry[] = [
     },
   },
   {
+    slug: "fish",
+    group: "伙伴",
+    title: "橘纹小鱼",
+    en: "Reef fish",
+    tags: ["fish", "clownfish"],
+    role: "object",
+    height: 0.61,
+    radius: 0.69,
+    defaults: { color: "#ff842d", habitat: "water", swimRate: 1 },
+  },
+  {
     slug: "shark",
     group: "伙伴",
     title: "银礁鲨",
