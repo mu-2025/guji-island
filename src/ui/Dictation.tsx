@@ -44,10 +44,14 @@ export function Dictation({
   restoreTarget: () => boolean;
 }) {
   const [ask, show] = useState(false);
-  const [phase, setPhase] = useState<"listening" | "ready" | "waiting">("listening");
+  const [phase, setPhase] = useState<"listening" | "ready" | "waiting" | "review">("listening");
   const [transcript, setTranscript] = useState("");
   const connection = useConnection();
-  const session = useRef<{ stop: () => void; cancel: () => void } | undefined>(undefined);
+  const session = useRef<{
+    stop: () => void;
+    cancel: () => void;
+    confirm: (text: string) => void;
+  } | undefined>(undefined);
   useEffect(() => {
     const cancel = () => session.current?.cancel();
     const hide = () => {
@@ -82,12 +86,14 @@ export function Dictation({
       return g.toast("此浏览器无法启动语音识别，请用键盘。");
     }
     recognition.lang = "en-US";
-    recognition.continuous = false;
+    recognition.continuous = true;
     recognition.interimResults = true;
     const book = g.book.id;
     const reply = g.replyTo;
     captureTarget();
     let words = "";
+    let interimStart = -1;
+    let disconnected = false;
     let requested = false;
     let ended = false;
     const finish = (message?: string) => {
@@ -96,68 +102,85 @@ export function Dictation({
       clearTimeout(timer);
       session.current = undefined;
       setTranscript("");
+      setPhase("listening");
       g.recording = false;
       if (message) g.toast(message);
       g.notify();
     };
-    const release = () => {
-      finish();
+    const abort = () => {
       try {
         recognition.abort();
       } catch {}
     };
-    // The browser may finish a phrase before the player taps stop, or deliver
-    // the final result after stop(). Only an explicit stop can submit it.
-    const submit = () => {
-      if (ended || !requested || !words) return;
+    const release = () => {
+      finish();
+      abort();
+    };
+    const submit = (text: string) => {
+      if (ended || !requested || !text.trim()) return;
       release();
       if (document.hidden || g.atHome || g.book.id !== book || g.replyTo !== reply) return;
       if (!restoreTarget()) return;
-      g.enqueue(words, undefined, false, undefined, reply, {
+      g.enqueue(text, undefined, false, undefined, reply, {
         connectionId: connection?.id,
         dictated: true,
       });
     };
+    const sendOrReview = () => {
+      clearTimeout(timer);
+      if (interimStart < 0) return submit(words);
+      // Keep an unfinished transcript separate from the keyboard draft.
+      setPhase("review");
+    };
+    const endRecognition = (failure?: string) => {
+      if (ended || disconnected) return;
+      disconnected = true;
+      if (!words) return finish(failure || "没有识别到英文，请重新说一次。");
+      if (failure) interimStart = 0; // An interrupted command always needs review.
+      if (requested) sendOrReview();
+      else setPhase("ready");
+    };
     const stop = () => {
       if (ended || requested) return;
       requested = true;
-      if (words) return submit();
+      if (disconnected) return sendOrReview();
+      // A final segment can be followed by more words, even after stop().
+      // Wait for end so that a pause in the middle doesn't truncate the command.
       setPhase("waiting");
       clearTimeout(timer);
       timer = window.setTimeout(() => {
-        release();
-        g.toast("识别超时，请再试一次。");
+        endRecognition("识别超时，请再试一次。");
+        abort();
       }, 4500);
       try {
         recognition.stop();
       } catch {
-        release();
-        g.toast("无法结束听写，请重试。");
+        endRecognition("无法结束听写，请重试。");
+        abort();
       }
     };
     let timer = window.setTimeout(() => {
       release();
       g.toast("听写超时，未发送。");
     }, 30000);
-    session.current = { stop, cancel: release };
+    session.current = { stop, cancel: release, confirm: submit };
     recognition.onresult = ({ results }) => {
-      if (ended || document.hidden || g.book.id !== book) return;
-      // Each event replaces the provisional tail. Never submit a partial guess.
-      const current = Array.from(results);
-      const text = current
-        .map((r) => r[0].transcript.trim())
-        .filter(Boolean)
-        .join(" ");
-      setTranscript(text);
-      words = current.every((r) => r.isFinal) ? text : "";
-      if (!words) return;
-      if (requested) submit();
-      else setPhase("ready");
+      if (ended || disconnected || document.hidden || g.book.id !== book) return;
+      // Each event contains all final segments and replaces the provisional tail.
+      const current = Array.from(results).filter((r) => r[0].transcript.trim());
+      // Some browsers retract the entire interim tail before end. Keep it for
+      // review instead of silently sending just the previously finalized prefix.
+      if (current.length === interimStart) return;
+      interimStart = current.findIndex((r) => !r.isFinal);
+      words = current.map((r) => r[0].transcript.trim()).join(" ");
+      setTranscript(words);
     };
-    recognition.onerror = ({ error }) => finish(errors[error] || "识别中断，请重试或打字。");
-    recognition.onend = () => {
-      if (!words) finish("没有识别到英文，请重新说一次。");
+    recognition.onerror = ({ error }) => {
+      if (disconnected) return;
+      if (error === "network" || error === "no-speech") return endRecognition(errors[error]);
+      finish(errors[error] || "识别中断，请重试或打字。");
     };
+    recognition.onend = () => endRecognition();
     setPhase("listening");
     g.recording = true;
     g.notify();
@@ -202,6 +225,25 @@ export function Dictation({
           <Mic size={24} />
         </button>
       )}
+      {phase === "review" && (
+        <Sheet title="核对听写" close={() => session.current?.cancel()}>
+          <p>浏览器没有返回完整结果。请检查这句话再发送。</p>
+          <label>
+            英语指令
+            <input lang="en" value={transcript} onChange={(e) => setTranscript(e.target.value)} />
+          </label>
+          <button
+            className="sheet-action"
+            disabled={!transcript.trim()}
+            onClick={() => session.current?.confirm(transcript)}
+          >
+            确认发送
+          </button>
+          <button className="sheet-skip" onClick={() => session.current?.cancel()}>
+            放弃听写
+          </button>
+        </Sheet>
+      )}
       {ask && (
         <Sheet title="使用浏览器听写" close={() => show(false)}>
           <p>
@@ -209,8 +251,8 @@ export function Dictation({
             AI。请不要说出隐私信息。
           </p>
           <p>
-            一次说一句英语。点方块结束并发送，点 × 取消。已启用 AI 时，非内置指令和回复会发给所选 AI
-            服务。
+            一次说一条英语指令，最长 30 秒。点方块结束并发送，点 × 取消。
+            已启用 AI 时，非内置指令和回复会发给所选 AI 服务。
           </p>
           <button
             className="sheet-action"

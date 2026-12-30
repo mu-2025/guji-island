@@ -23,6 +23,9 @@ async (page) => {
       start() {
         this.onresult({ results: [{ 0: { transcript: "Name it Plum." }, isFinal: true }] });
       }
+      stop() {
+        this.onend();
+      }
       abort() {}
     };
   });
