@@ -93,10 +93,56 @@ try {
   assert.deepEqual(await store.getWorld(branch.id), branch);
   assert.deepEqual(await store.getSnapshots(branch.id), [bookmark]);
   assert.equal((await store.open())[0], branch.id);
+  // Deleting a world removes its records and snapshots, sweeps exclusive media,
+  // and keeps media still referenced by other worlds, snapshots or live roots.
+  const doomedTake = id();
+  const doomedRec = id();
+  const doomed = {
+    id: id(),
+    world: world([
+      { take: doomedTake, recording: doomedRec },
+      { take: shared, recording: draft },
+    ]),
+  };
+  const doomedBookmark = store.capture(doomed, "书签");
+  await store.write(doomed, {
+    pin: doomedBookmark,
+    imported: [{ key: doomedTake }],
+    recording: { key: doomedRec, blob: audio },
+  });
+  await store.setVoice(doomedTake, true, audio, "caption");
+  await store.setVoice(doomedRec, false, audio);
+  const spare = { id: id(), world: world() };
+  await store.write(spare);
+  assert.equal((await store.open())[0], spare.id);
+  const roots = [branch, bookmark, undo];
+  await store.removeWorld(doomed.id, roots);
+  assert.equal(await store.getWorld(doomed.id), undefined);
+  assert.deepEqual(await store.getSnapshots(doomed.id), []);
+  assert.equal((await store.open())[0], spare.id);
+  const metas = (await store.open())[1];
+  assert(!metas.some((m) => m.id === doomed.id));
+  assert(metas.some((m) => m.id === branch.id));
+  const afterDelete = await keys();
+  assert(!afterDelete.includes("take/" + doomedTake));
+  assert(!afterDelete.includes("sound/mic/" + doomedRec));
+  assert(!afterDelete.includes("sound/dub/" + doomedTake));
+  assert(!afterDelete.includes("sound/quote/" + doomedTake));
+  assert(afterDelete.includes("take/" + shared));
+  assert(afterDelete.includes("sound/mic/" + draft));
+  assert(afterDelete.includes("sound/dub/" + shared));
+  assert(afterDelete.includes("sound/dub/" + draft));
+  assert.deepEqual(await store.getSnapshots(branch.id), [bookmark]);
+  await store.removeWorld(spare.id, roots);
+  assert.equal((await store.open())[0], undefined);
+  assert(!(await store.open())[1].some((m) => m.id === spare.id));
+  await store.write(branch);
+  assert.equal((await store.open())[0], branch.id);
+  const stable = await keys();
   // Unknown formats must stop the sweep before it deletes anything.
   await store.write({ ...branch, world: { ...branch.world, version: 2 } });
   await assert.rejects(scanProfile(db, "auto", []));
-  assert.deepEqual(await keys(), remaining);
+  assert.deepEqual(await keys(), stable);
   Object.defineProperty(navigator, "storage", {
     value: { estimate: async () => ({ usage: 80, quota: 100 }) },
   });

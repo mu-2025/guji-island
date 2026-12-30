@@ -570,6 +570,25 @@ pre {
 .current-world .inline {
   margin-bottom: 0;
 }
+.world-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.world-row > .row {
+  flex: 1;
+  min-width: 0;
+}
+.shelf .world-delete {
+  color: #b34025;
+}
+.shelf .world-delete:hover:not(:disabled) {
+  background: #fbe9e2;
+}
+.world-row .world-delete {
+  flex: none;
+  background: transparent;
+}
 .shelf .world-backup {
   margin-top: 12px;
   padding: 0 14px;

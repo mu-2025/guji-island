@@ -491,6 +491,61 @@ export class Game {
     this.persist();
     this.notify();
   }
+  async deleteWorld(id: string) {
+    if (this.switching || this.status !== "ready") return false;
+    if (this.maintenanceBlocked) {
+      this.toast("请先结束创作、回放或修复，再删除世界。");
+      return false;
+    }
+    const current = id === this.book.id;
+    const target = this.metas.find((m) => m.id === id);
+    if (!current && !target) {
+      this.toast("找不到这个本地存档。");
+      return false;
+    }
+    const title = current ? this.w.name : target!.title;
+    this.switching = true;
+    try {
+      let replacement = "world";
+      if (current) {
+        const candidates = this.metas
+          .filter((m) => m.id !== id)
+          .sort((a, b) => b.saved - a.saved);
+        let next: Book | undefined;
+        for (const m of candidates) {
+          next = await store.getWorld(m.id);
+          if (next) break;
+        }
+        this.switching = false;
+        if (next) await this.openBook(next, false);
+        else {
+          replacement = "new";
+          await this.openBook(
+            { id: store.uuid(), world: start(initialIsland, "island", seed()) },
+            true,
+          );
+        }
+        this.switching = true;
+      }
+      const live = [this.book, ...this.history, ...this.future, ...this.snapshots];
+      await store.removeWorld(id, live);
+      this.metas = this.metas.filter((m) => m.id !== id);
+      this.toast(
+        current
+          ? replacement === "new"
+            ? "已删除当前世界，并新建了一座小岛。"
+            : "已删除当前世界，并打开了另一个世界。"
+          : "已删除世界「" + title + "」。",
+      );
+      return true;
+    } catch {
+      this.toast("删除失败，请稍后重试。");
+      return false;
+    } finally {
+      this.switching = false;
+      this.notify();
+    }
+  }
   private cleanupTimer?: number;
   private mediaChanges = 0;
   private spaceWarning = false;

@@ -140,6 +140,29 @@ export function write(book: Book, part: Commit = {}) {
   for (const key of part.prune || []) tx.objectStore("states").delete(key);
   return promise;
 }
+// Delete one world's records and snapshots. Media cleanup is best-effort: replays and
+// recordings still reachable from remaining worlds, snapshots or live roots are kept.
+export async function removeWorld(id: string, live: (Book | Snapshot)[] = []) {
+  const tx = db.transaction(["worlds", "summaries", "states", "active"], "readwrite");
+  const done = finish(tx);
+  tx.objectStore("worlds").delete(id);
+  tx.objectStore("summaries").delete(id);
+  const states = tx.objectStore("states");
+  const cursorReq = states.index("world").openKeyCursor();
+  cursorReq.onsuccess = () => {
+    const cursor = cursorReq.result;
+    if (!cursor) return;
+    if (cursor.key === id) states.delete(cursor.primaryKey);
+    cursor.continue();
+  };
+  const active = tx.objectStore("active");
+  const pointer = active.get("book");
+  pointer.onsuccess = () => {
+    if (pointer.result === id) active.delete("book");
+  };
+  await done;
+  await scanProfile(db, "clean", live).catch(() => {});
+}
 export const capture = (book: Book, label: string): Snapshot => ({
   id: book.id,
   time: book.world.minute,

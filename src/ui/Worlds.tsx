@@ -17,8 +17,9 @@ import {
   MapPinned,
   Plus,
   Sparkles,
+  Trash2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { BACKUP_APP } from "../engine/backup";
 import { capture, getTake } from "../engine/storage";
@@ -185,9 +186,74 @@ function Backup({ g }: { g: Game }) {
   );
 }
 
+function DeleteWorld({
+  g,
+  world,
+  close,
+}: {
+  g: Game;
+  world: { id: string; title: string; current: boolean };
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      className="repair"
+      ref={dialog}
+      aria-labelledby="delete-world-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget || busy) return;
+        const b = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+          close();
+      }}
+    >
+      <div className="repair-heading">
+        <h2 id="delete-world-title">删除「{world.title}」？</h2>
+      </div>
+      <div className="repair-content">
+        <p>这个世界的存档、时间线、快照和书签会一起删除，无法恢复。</p>
+        <p>只被这个世界使用的回放和录音也会清理；仍被其他世界或快照使用的媒体会保留。</p>
+        <p>
+          造物库、法则库和其他世界不受影响。
+          {world.current
+            ? "删除前建议先在「世界备份」里导出。这是当前世界，删除后会打开最近保存的其他世界；没有其他世界时会新建一座小岛。"
+            : "如需保留，请先切换到该世界，在「世界备份」导出后再删除。"}
+        </p>
+      </div>
+      <div className="repair-actions">
+        <button className="action pale" disabled={busy} onClick={close}>
+          取消
+        </button>
+        <button
+          className="action danger"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void g.deleteWorld(world.id).finally(close);
+          }}
+        >
+          {busy ? "正在删除…" : "删除世界"}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 function WorldList({ g }: { g: Game }) {
   const [editing, edit] = useState(false);
   const [title, setTitle] = useState(g.w.name);
+  const [removing, setRemoving] = useState<{ id: string; title: string; current: boolean }>();
   const others = g.metas.filter((m) => m.id !== g.book.id);
   return (
     <>
@@ -210,6 +276,15 @@ function WorldList({ g }: { g: Game }) {
             }}
           >
             <Pencil size={16} />
+          </button>
+          <button
+            className="ghost world-delete"
+            aria-label="删除当前世界"
+            data-tip="删除当前世界"
+            disabled={g.switching}
+            onClick={() => setRemoving({ id: g.book.id, title: g.w.name, current: true })}
+          >
+            <Trash2 size={16} />
           </button>
         </div>
         {editing && (
@@ -242,23 +317,34 @@ function WorldList({ g }: { g: Game }) {
           {section("切换世界与分支")}
           <p>切换世界会取消未完成的创作。</p>
           {others.map((m) => (
-            <button
-              className="row"
-              key={m.id}
-              data-tip="切换世界"
-              disabled={g.switching}
-              onClick={() => void g.switchWorld(m.id)}
-            >
-              <i className="emblem">{m.from ? <GitBranch size={19} /> : <CloudSun size={19} />}</i>
-              <div>
-                <b>{m.title}</b>
-                <small>
-                  {stamp(m.time)} · {m.count} 个实体
-                </small>
-                {m.from && <small>来自 {m.from}</small>}
-              </div>
-              <Chevron />
-            </button>
+            <div className="world-row" key={m.id}>
+              <button
+                className="row"
+                data-tip="切换世界"
+                disabled={g.switching}
+                onClick={() => void g.switchWorld(m.id)}
+              >
+                <i className="emblem">{m.from ? <GitBranch size={19} /> : <CloudSun size={19} />}</i>
+                <div>
+                  <b>{m.title}</b>
+                  <small>
+                    {stamp(m.time)} · {m.count} 个实体
+                  </small>
+                  {m.from && <small>来自 {m.from}</small>}
+                </div>
+                <Chevron />
+              </button>
+              <button
+                type="button"
+                className="ghost world-delete"
+                aria-label={"删除世界 " + m.title}
+                data-tip="删除世界"
+                disabled={g.switching}
+                onClick={() => setRemoving({ id: m.id, title: m.title, current: false })}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))}
         </>
       )}
@@ -278,6 +364,7 @@ function WorldList({ g }: { g: Game }) {
           </button>
         </>
       )}
+      {removing && <DeleteWorld g={g} world={removing} close={() => setRemoving(undefined)} />}
     </>
   );
 }
