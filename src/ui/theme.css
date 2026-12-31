@@ -613,24 +613,24 @@ input::placeholder {
   animation: arrive 0.24s ease-out;
 }
 .answer {
-  padding-left: 46px;
-  position: relative;
-  max-width: 96%;
+  padding: 5px 10px;
+  gap: 3px;
+  border-radius: 28px;
 }
 .answer .tool {
   width: 32px;
   height: 32px;
 }
 .answer .lines {
-  flex: 1;
+  flex: 0 1 auto;
   align-items: flex-start;
-  flex-shrink: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
   text-align: left;
   justify-items: start;
-  padding: 4px 6px;
+  padding: 2px 7px 2px 5px;
   line-height: 1.37;
   border-radius: 10px;
 }
@@ -652,17 +652,19 @@ input::placeholder {
   color: var(--dim);
 }
 .portrait {
-  position: absolute;
-  left: -9px;
-  bottom: 0;
-  width: 60px;
-  height: 59px;
-  background: none !important;
-  filter: drop-shadow(0 2px 1px #803d1833);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
 }
+.portrait picture,
+.chat-head picture {
+  display: flex;
+  flex: none;
+}
+.portrait picture,
 .portrait img {
+  width: 100%;
   height: 100%;
-  max-width: 100%;
   object-fit: contain;
 }
 .warning,

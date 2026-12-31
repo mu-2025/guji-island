@@ -4,7 +4,7 @@ html[data-layout="portrait"] main {
 html[data-layout="portrait"] .inspecting {
   --shelf-height: min(57%, 650px);
 }
-html[data-layout="portrait"] .inspecting:has(.shelf:is(.tab-english, .tab-log)) {
+html[data-layout="portrait"] .inspecting:has(.shelf.tab-english) {
   --shelf-height: min(69%, 720px);
 }
 html[data-layout="portrait"] .inspecting .shelf {
@@ -23,11 +23,12 @@ html[data-layout="portrait"] .inspecting .composer > :not(.feedback),
 html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail) {
   display: none;
 }
-@container game (max-width: 1150px) {
+/* Leave space for the six view controls, including the camera. */
+@container game (max-width: 1190px) {
   .composer {
-    --input-width: min(510px, 100% - 338px - var(--left) - var(--right));
+    --input-width: min(510px, 100% - 332px - 2 * var(--gap) - var(--left) - var(--right));
     width: var(--input-width);
-    left: min(50%, 100% - 254px - var(--right) - var(--input-width) / 2);
+    left: min(50%, 100% - 272px - var(--gap) - var(--right) - var(--input-width) / 2);
   }
   .brand {
     height: 55px;
@@ -59,8 +60,8 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
 }
 @container game (max-width:840px) {
   .composer {
-    --input-width: min(490px, 100% - 294px - var(--left) - var(--right));
-    left: min(50%, 100% - 218px - var(--right) - var(--input-width) / 2);
+    --input-width: min(490px, 100% - 286px - 2 * var(--gap) - var(--left) - var(--right));
+    left: min(50%, 100% - 234px - var(--gap) - var(--right) - var(--input-width) / 2);
   }
   .brand {
     height: 48px;
@@ -211,12 +212,12 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
     -webkit-line-clamp: 2;
   }
   .answer {
-    max-width: 94%;
-    padding-left: 39px;
+    gap: 1px;
+    padding-inline: 8px;
   }
   .portrait {
-    width: 50px;
-    height: 50px;
+    width: 39px;
+    height: 39px;
   }
   .toast {
     top: calc(var(--top) + 136px);
@@ -270,13 +271,6 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
   .compose textarea {
     font-size: 14px;
   }
-  .composer .answer {
-    padding-left: 28px;
-  }
-  .portrait {
-    width: 39px;
-    height: 39px;
-  }
 }
 html[data-layout="landscape"] .inspecting .playfield {
   margin: 0;
@@ -303,9 +297,8 @@ html[data-layout="landscape"] .inspecting .playfield {
     -webkit-line-clamp: 1;
   }
   html[data-layout="landscape"] .portrait {
-    height: 49px;
-    width: 49px;
-    left: -2px;
+    height: 40px;
+    width: 40px;
   }
 }
 @media (max-height: 600px) {
@@ -373,19 +366,19 @@ html[data-layout="landscape"] .inspecting .playfield {
     height: 16px;
   }
   html[data-layout="landscape"] .composer {
-    width: min(510px, calc(100% - 240px - var(--left) - var(--right)));
-    left: min(50%, calc(var(--left) + (100% - 120px - var(--left) - var(--right)) / 2));
+    --input-width: min(510px, 100% - 278px - var(--left) - var(--right));
+    width: var(--input-width);
+    left: min(50%, 100% - 222px - var(--right) - var(--input-width) / 2);
     bottom: calc(var(--bottom) + 7px);
     gap: 6px;
   }
   html[data-layout="landscape"] .answer {
-    padding: 2px 6px 2px 35px;
+    padding: 3px 8px;
     min-height: 34px;
   }
   html[data-layout="landscape"] .portrait {
-    width: 41px;
-    height: 41px;
-    left: -5px;
+    width: 34px;
+    height: 34px;
   }
   html[data-layout="landscape"] .answer .lines {
     padding: 1px;

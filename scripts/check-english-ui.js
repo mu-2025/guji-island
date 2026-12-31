@@ -53,7 +53,7 @@ async (page) => {
   await b("配置助手模型").waitFor();
   if (await b("换一组").count()) throw Error("Missing model");
   const checkLayout = async () => {
-    await page.locator(".shelf-body").evaluate((el) => {
+    await page.locator(".shelf-body, .chat-scroll").evaluate((el) => {
       if (el.scrollWidth > el.clientWidth + 1) throw Error("Horizontal overflow at " + innerWidth);
       for (const row of el.querySelectorAll(
         ".study-links,.listen-row,.phrase,.translation-heading,.example-title,.turn-tools",
@@ -117,7 +117,8 @@ async (page) => {
   await page.locator(".rehearsal").filter({ hasText: "Can it jump?" }).waitFor();
   await b("收起提词").click();
   await enter("Make it windy.");
-  await b("对照").click();
+  await b("展开对话").click();
+  await b("自然表达").last().click();
   await b("整理自然说法").click();
   await checkLayout();
   await b("收藏 Could you").click();
@@ -153,7 +154,7 @@ async (page) => {
   await b("取消收藏 Could you").click();
   await page.getByText("还没有收藏").waitFor();
   await b("对话复盘").click();
-  await page.locator(".turn-preview").first().click();
+  await b("自然表达").last().click();
   await b("收藏 Could you").waitFor();
   if (errors.length || unexpected.length || calls.length !== 3)
     throw Error(JSON.stringify({ errors, unexpected, calls }));

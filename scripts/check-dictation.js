@@ -56,6 +56,9 @@ async (page) => {
   await button("撤销").waitFor();
   if (!(await button("撤销").isEnabled()) || (await input.inputValue()) !== "My draft")
     throw Error("Early result was lost or replaced the typed draft");
+  const echo = page.locator(".chat-echo");
+  await echo.filter({ hasText: "Make it rain." }).waitFor();
+  if (!(await echo.getAttribute("aria-label"))?.includes("已识别")) throw Error("Missing voice receipt");
   // A pause can finalize the first segment before the last one arrives.
   await start();
   await page.evaluate(() => window.speechTest.result("Make it"));
@@ -131,9 +134,63 @@ async (page) => {
   await stop.click();
   if ((await input.inputValue()) || (await send.isEnabled()))
     throw Error("Dictation leaked into the draft");
-  await button("对话记录").click();
-  const history = await page.locator(".shelf .turn-preview b").allTextContents();
-  if (history.join("|") !== "Make it rain.|Make it sunny.|Make it rain.")
-    throw Error(JSON.stringify(history));
+  await page.locator(".warning").filter({ hasText: "purple star ship" }).waitFor();
+  await button("收起提示").click();
+  await button("展开对话").click();
+  const log = page.getByRole("log");
+  const history = await log.locator("article .mine").allTextContents();
+  if (history.join("|") !== "Make it rain.|Make it sunny.|Make it rain.") throw Error(JSON.stringify(history));
+  const suggestion = button("自然表达").last();
+  if (await log.locator(".contrast").count()) throw Error("Suggestions should start closed");
+  await suggestion.click();
+  await log.locator(".model-line").waitFor();
+  await suggestion.click();
+  if ((await button("对话记录").count()) || (await button("操作记录").count()))
+    throw Error("Duplicate history entry");
+  await button("收起对话").click();
+  await button("展开对话").click();
+  await input.fill("What time is it?");
+  await input.press("Enter");
+  await log.locator(".mine").filter({ hasText: "What time is it?" }).waitFor();
+  if (await page.locator(".shelf").count()) throw Error("Chat opened in a sidebar");
+  for (const [width, height] of [
+    [568, 320],
+    [320, 568],
+    [390, 844],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector(".chat-scroll");
+        return el.scrollHeight - el.scrollTop - el.clientHeight < 2;
+      },
+      undefined,
+      { timeout: 2000 },
+    );
+    const result = await log.evaluate((el) => {
+      const last = el.querySelector("article:last-of-type");
+      const me = last.querySelector(".mine").getBoundingClientRect();
+      const guji = last.querySelector(".theirs").getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const input = document.querySelector(".compose").getBoundingClientRect();
+      return (
+        el.scrollWidth <= el.clientWidth &&
+        me.right > guji.right &&
+        box.top >= 0 &&
+        box.bottom <= input.top &&
+        input.bottom <= innerHeight &&
+        guji.bottom <= box.bottom + 1
+      );
+    });
+    if (!result) throw Error("Chat layout failed at " + width + "x" + height);
+  }
+  await page.keyboard.press("Escape");
+  await button("展开对话").waitFor();
+  if (await echo.count()) throw Error("Typed reply kept a stale voice transcript");
+  await button("足迹").click();
+  await button("操作").click();
+  if ((await button("操作").getAttribute("aria-pressed")) !== "true")
+    throw Error("Operation history is unavailable");
   return history;
 }

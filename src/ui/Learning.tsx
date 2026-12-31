@@ -6,11 +6,9 @@ import { basicExamples, Commands } from "./Lite";
 import { Programs } from "./Programs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Clapperboard,
   Bookmark,
   ChevronDown,
   ChevronUp,
-  MessageCircle,
   Mic,
   Languages,
   History,
@@ -20,27 +18,14 @@ import {
   RotateCw,
   LoaderCircle,
   Lightbulb,
-  Pencil,
-  Wrench,
-  Reply,
   Sparkles,
 } from "lucide-react";
-import { SavedVoice } from "./VoiceTracks";
-import { available } from "../cinema/memory";
 import type { Game } from "../engine/game";
-import { type Coaching, type Chunk, one, stamp } from "../engine/types";
-import {
-  type Entry,
-  type Example,
-  canStudy,
-  knownPhrases,
-  ideas,
-  translate,
-  revise,
-} from "../bridge/english";
+import { type Coaching, type Chunk, one } from "../engine/types";
+import { type Entry, type Example, knownPhrases, ideas, translate, revise } from "../bridge/english";
 import { SoundOptions } from "./Sound";
 import { Listen, Voices } from "./Reader";
-import { Capacity, gotoInput, section } from "./Atlas";
+import { gotoInput, section } from "./Atlas";
 function busyMessage(e: unknown) {
   return e instanceof Error && e.name !== "TimeoutError" ? e.message : "英语助手响应较慢，请稍后重试。";
 }
@@ -178,39 +163,12 @@ export function Contrast({ g, coaching: c }: { g: Game; coaching: Coaching }) {
     </div>
   );
 }
-export function StudyEntry({ g, item, index }: { g: Game; item: Entry; index: number }) {
+export function Suggestion({ g, item }: { g: Game; item: Entry }) {
   const [busy, set] = useState(false),
     [err, warn] = useState("");
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => active.current?.abort(), []);
   const connection = useConnection();
-  const study = canStudy(item);
-  const actions = study && item.replyOnly && (!lite || connection) && (
-    <div className="turn-actions">
-      <button className="reply-button" onClick={() => gotoInput(g, g.draft, item)}>
-        <Reply size={15} />
-        回复咕叽
-      </button>
-      {!lite && index === 0 && (
-        <button className="link" onClick={() => g.repair.absent(item)}>
-          <Wrench size={14} />
-          没造出来？
-        </button>
-      )}
-    </div>
-  );
-  const replay = !lite && available(g.w, g.snapshots, item) && (
-    <button
-      className="watch-reel"
-      disabled={g.recording}
-      aria-label={"回放创作 " + (index + 1)}
-      onClick={() => g.watch(item)}
-    >
-      <Clapperboard size={14} />
-      回放
-    </button>
-  );
-  const [expanded, expand] = useState(g.compare && index === 0);
   const go = async () => {
     if (busy || (lite && !connection)) return;
     set(true);
@@ -239,94 +197,20 @@ export function StudyEntry({ g, item, index }: { g: Game; item: Entry; index: nu
       if (!ac.signal.aborted) set(false);
     }
   };
-  if (!expanded) {
-    const Method = item.origin === "voice" ? Mic : MessageCircle;
-    return (
-      <div className="brief-turn">
-        {replay}
-        <button
-          className="turn-preview"
-          onClick={() => expand(true)}
-          aria-expanded={false}
-          aria-label={"查看对话 " + (index + 1) + " · " + item.request.slice(0, 48)}
-        >
-          <span>
-            <Method size={14} />
-            {stamp(item.time)}
-            <ChevronDown size={16} />
-          </span>
-          <b lang="en">{item.request}</b>
-          <span className="brief-answer" lang="en">
-            {item.answer}
-          </span>
-        </button>
-        {actions}
-      </div>
-    );
-  }
+  if (item.coach) return <Contrast g={g} coaching={item.coach} />;
+  if (lite && !connection) return <SetupHint g={g}>AI 润色</SetupHint>;
   return (
-    <div className="paper study">
-      <div className="split turn-tools">
-        <button
-          className="link collapse-turn"
-          aria-expanded="true"
-          aria-label={"收起对话 " + (index + 1)}
-          onClick={() => {
-            active.current?.abort();
-            set(false);
-            expand(false);
-          }}
-        >
-          <ChevronUp size={15} />
-          <small>
-            {stamp(item.time)}
-            {item.seconds != null ? " · " + item.seconds.toFixed(1) + "s" : ""}
-          </small>
-        </button>
-        {replay}
-        {study && (
-          <button
-            className="edit-turn"
-            aria-label="再编辑"
-            data-tip="再编辑"
-            onClick={() => gotoInput(g, item.request)}
-          >
-            <Pencil size={16} />
-          </button>
-        )}
-      </div>
-      <div className="small-label">
-        {!study ? "世界操作" : item.origin === "voice" ? "语音转写" : "你的原话"}
-      </div>
-      <p className="original">{item.request}</p>
-      {!lite && item.recording && <SavedVoice g={g} id={item.recording} />}
-      {study &&
-        (item.coach ? (
-          <Contrast g={g} coaching={item.coach} />
-        ) : lite && !connection ? (
-          <SetupHint g={g}>AI 润色</SetupHint>
-        ) : (
-          <>
-            {lite && (
-              <small className="study-notice">本轮对话将发给 {connection?.model}，可能计费</small>
-            )}
-            <button onClick={go} className="link coach-action" disabled={busy}>
-              {busy ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={15} />}
-              {busy ? "正在整理…" : "整理自然说法"}
-            </button>
-          </>
-        ))}
-      {err && <p className="warn-text">{err}</p>}
-      <div className="response">
-        <div className="split">
-          <small>咕叽{item.via ? " · " + item.via : ""}</small>
-          <Listen g={g} text={item.answer} label={"朗读回复 " + (index + 1)} />
-        </div>
-        <b>{item.answer}</b>
-        <p>{item.cn}</p>
-      </div>
-      {!lite && actions && <Capacity g={g} />}
-      {actions}
+    <div className="contrast">
+      {lite && <small className="study-notice">本轮对话将发给 {connection?.model}，可能计费</small>}
+      <button onClick={go} className="link coach-action" disabled={busy}>
+        {busy ? <LoaderCircle className="spin" size={16} /> : <Sparkles size={15} />}
+        {busy ? "正在整理…" : "整理自然说法"}
+      </button>
+      {err && (
+        <p className="warn-text" role="alert">
+          {err}
+        </p>
+      )}
     </div>
   );
 }

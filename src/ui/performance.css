@@ -101,7 +101,7 @@
   }
 }
 @media (max-height: 740px) {
-  html[data-layout="portrait"] .inspecting:has(.tab-english, .tab-log) .performance-monitor {
+  html[data-layout="portrait"] .inspecting:has(.tab-english) .performance-monitor {
     visibility: hidden;
   }
 }

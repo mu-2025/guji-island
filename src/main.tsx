@@ -25,7 +25,7 @@ import { clock } from "./engine/types";
 import { installLayoutMode } from "./layout-mode";
 import { Species } from "./ui/Collection";
 import { Atlas, Detail } from "./ui/Atlas";
-import { Chat, Help, Laws } from "./ui/Book";
+import { Help, Laws } from "./ui/Book";
 import { Events, TracePanel } from "./ui/Chronicle";
 import { English } from "./ui/Learning";
 import "./ui/learning.css";
@@ -39,6 +39,7 @@ import { Btn, labels, Scene, Tools, Top, ViewTools } from "./ui/controls";
 import "./ui/panel.css";
 import "./ui/small.css";
 import "./ui/interaction.css";
+import "./ui/chat.css";
 import { Climate } from "./ui/Weather";
 import { Time, Worlds } from "./ui/Worlds";
 import "./ui/home.css";
@@ -55,11 +56,10 @@ const panels = {
   timeline: Time,
   worlds: Worlds,
   sky: Climate,
-  log: Chat,
   help: lite ? LiteHelp : Help,
   species: Species,
 };
-function Panel({ tab }: { tab: Exclude<Tab, "map"> }) {
+function Panel({ tab }: { tab: Exclude<Tab, "map" | "log"> }) {
   const Body = panels[tab];
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -286,7 +286,7 @@ function App() {
   return (
     <main
       className={
-        (g.tab && g.tab !== "map" ? "inspecting " : "") +
+        (g.tab && g.tab !== "map" && g.tab !== "log" ? "inspecting " : "") +
         (g.moving ? "placing " : "") +
         (g.dragging ? "dragging " : "") +
         (g.hidden ? "clean" : "")
@@ -333,7 +333,9 @@ function App() {
           <Film g={g} line={g.reel} />
         </Suspense>
       )}
-      {g.tab && (g.tab === "map" ? lite && <WorldMap g={g} /> : <Panel key={g.tab} tab={g.tab} />)}
+      {g.tab &&
+        g.tab !== "log" &&
+        (g.tab === "map" ? lite && <WorldMap g={g} /> : <Panel key={g.tab} tab={g.tab} />)}
     </main>
   );
 }

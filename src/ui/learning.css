@@ -38,7 +38,7 @@
   gap: 4px;
   padding: 0 5px;
 }
-.shelf .listen[aria-pressed="true"],
+:is(.shelf, .chat) .listen[aria-pressed="true"],
 .rehearsal .listen[aria-pressed="true"],
 .answer .listen[aria-pressed="true"] {
   background: #cce9db;
@@ -86,7 +86,7 @@
   color: white;
   box-shadow: 0 2px 4px #19514c24;
 }
-.shelf :is(.study-config, .refresh-examples, .fill-translation) {
+:is(.shelf, .chat) :is(.study-config, .refresh-examples, .fill-translation) {
   padding: 7px 11px;
   min-height: 36px;
   gap: 6px;
@@ -98,7 +98,7 @@
 .study-config svg {
   width: 16px;
 }
-.shelf .study-hint,
+:is(.shelf, .chat) .study-hint,
 .translation-heading {
   display: flex;
   align-items: center;
@@ -107,7 +107,7 @@
   color: var(--dim);
   font-size: 13px;
 }
-.shelf .study-notice {
+:is(.shelf, .chat) .study-notice {
   display: block;
   overflow-wrap: anywhere;
   line-height: 1.55;
@@ -117,8 +117,7 @@
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
-.word-card,
-.shelf .study.paper {
+.word-card {
   border-radius: 18px;
   background: #fff;
   border: 1px solid var(--line);
@@ -181,8 +180,8 @@
   color: #4883b5;
   background: #e7f3fc;
 }
-.shelf :is(.practice-toggle, .edit-turn, .savemark),
-.shelf :is(.phrase, .listen-row, .response) .listen {
+:is(.shelf, .chat) :is(.practice-toggle, .savemark),
+:is(.shelf, .chat) :is(.phrase, .listen-row) .listen {
   width: 38px;
   height: 38px;
   border-radius: 50%;
@@ -199,12 +198,12 @@
   margin-top: 14px;
   flex-wrap: wrap;
 }
-.shelf .listen-row .listen {
+:is(.shelf, .chat) .listen-row .listen {
   color: var(--teal);
   background: white;
   border: 1px solid #d6e6dd;
 }
-.shelf .listen-row .rehearse {
+:is(.shelf, .chat) .listen-row .rehearse {
   margin-left: auto;
   border-radius: 18px;
   background: var(--teal);
@@ -214,11 +213,11 @@
   font-size: 13px;
   font-weight: 650;
 }
-.shelf .listen-row .rehearse:hover {
+:is(.shelf, .chat) .listen-row .rehearse:hover {
   background: #0f6257;
 }
-.shelf .listen-row .listen[aria-pressed="true"],
-.shelf :is(.practice-toggle, .savemark, .edit-turn, .listen-row .listen):hover:not(:disabled) {
+:is(.shelf, .chat) .listen-row .listen[aria-pressed="true"],
+:is(.shelf, .chat) :is(.practice-toggle, .savemark, .listen-row .listen):hover:not(:disabled) {
   background: #d4f0e0;
 }
 .shelf details.more-commands {
@@ -325,13 +324,7 @@
 .shelf .study-links button:hover {
   background: #d6ecdf;
 }
-.study-links.chat-section {
-  padding: 0;
-  border: 0;
-  margin: 0 0 16px;
-}
-.kicker,
-.small-label {
+.kicker {
   color: #187568;
   display: flex;
   align-items: center;
@@ -340,11 +333,6 @@
   font-size: 12px;
   line-height: 1.5;
   margin-bottom: 5px;
-}
-.small-label {
-  color: var(--dim);
-  margin-top: 12px;
-  margin-bottom: 1px;
 }
 .tones {
   display: flex;
@@ -369,13 +357,6 @@
   color: var(--teal);
   padding: 4px 7px;
 }
-.study p.original {
-  font-size: 15px;
-  line-height: 1.51;
-  color: var(--ink);
-  margin: 6px 0 16px;
-  white-space: pre-wrap;
-}
 .model-line mark,
 .saved-entry mark {
   background: linear-gradient(transparent 8%, #ffe8a0 8%, #ffe8a0 96%, transparent 96%);
@@ -388,31 +369,6 @@
   border-radius: 14px;
   padding: 11px;
   margin: 0;
-}
-.study .turn-tools {
-  flex-wrap: wrap;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.study .turn-tools small {
-  font-variant-numeric: tabular-nums;
-}
-.shelf .study .coach-action {
-  margin-top: 8px;
-}
-.study .response {
-  padding-top: 14px;
-  line-height: 1.5;
-}
-.shelf .study .response p {
-  margin: 6px 0;
-}
-.study .response b {
-  font-size: 14px;
-  font-weight: 590;
-}
-.study .response small {
-  font-weight: 650;
 }
 .phrase {
   display: flex;
@@ -436,7 +392,7 @@
 .phrase small {
   font-size: 13px;
 }
-.shelf .phrase .savemark[aria-pressed="true"] {
+:is(.shelf, .chat) .phrase .savemark[aria-pressed="true"] {
   color: #b87519;
   background: #fff3d9;
 }
@@ -479,9 +435,6 @@
 .rehearsal .tool {
   width: 32px;
   height: 32px;
-}
-.shelf-body > .study:first-of-type {
-  margin-top: 6px;
 }
 @container game (max-width:680px) {
   .compose .open-helper {

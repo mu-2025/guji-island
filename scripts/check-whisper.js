@@ -107,8 +107,8 @@ async (page) => {
   await button("仅用浏览器听写").click();
   await cancel.click();
   if ((await stats()).browser !== 2 || (await stats()).mics !== 3) throw Error("Choice not reset");
-  await button("对话记录").click();
-  const history = await page.locator(".shelf .turn-preview b").allTextContents();
-  if (history.join("|") !== "Make it sunny.|Make it rain.") throw Error(JSON.stringify(history));
+  await button("展开对话").click();
+  const history = await page.locator(".chat article .mine").allTextContents();
+  if (history.join("|") !== "Make it rain.|Make it sunny.") throw Error(JSON.stringify(history));
   return { result, history };
 }

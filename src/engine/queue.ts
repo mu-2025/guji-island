@@ -93,6 +93,7 @@ export class CreationQueue {
       : quick(this.game.w, this.game.library, text, job.selected);
     if (!result) return false;
     if (typeof result === "string") {
+      const previous = this.game.note;
       switch (result) {
         case "pause":
           this.game.pause();
@@ -113,6 +114,9 @@ export class CreationQueue {
           this.game.tomorrow();
           break;
       }
+      // Playback controls don't create an archived turn to show in the composer.
+      if (previous === this.game.note && !this.game.error)
+        this.game.toast(job.voice ? "已识别" : "已发送", text);
       return true;
     }
     if (
@@ -126,6 +130,9 @@ export class CreationQueue {
     result.via = "本机即时";
     result.origin = job.voice ? "voice" : "typed";
     this.game.commit(result, text, this.game.library, true, job.keepClip ? job.audio : undefined);
+    // A fast command can finish ahead of the job still occupying the status bar.
+    if (this.game.active && this.game.active !== job && this.game.tab !== "log")
+      this.game.toast(job.voice ? "已识别" : "已发送", text);
     return true;
   }
   enqueue = (
@@ -178,22 +185,19 @@ export class CreationQueue {
       abort: new AbortController(),
     };
     try {
-      const previous = this.game.note;
       if ((!direct || replyTo) && !work && !audio && this.shortcuts(text, job)) {
         if (replyTo && this.game.replyTo === replyTo) {
           this.game.replyTo = undefined;
           this.game.retain("");
           this.game.notify();
         }
-        // Keep specific feedback from shortcuts such as undo.
-        if (!job.voice && this.game.note === previous && !this.game.error)
-          this.game.toast("已发送", text);
         if (!this.game.replyTo && !job.voice) this.game.draftText("");
         return;
       }
       const waiting = this.game.active || this.game.queue.length;
       this.game.queue.push(job);
-      if (!job.voice && !work) this.game.toast(waiting ? "已排队" : "已发送", text);
+      if (waiting && !work && this.game.tab !== "log")
+        this.game.toast(job.voice && text ? "已识别，已排队" : "已排队", text);
       // A spoken command owns no part of the keyboard draft.
       if (!this.game.replyTo || replyTo === this.game.replyTo) {
         this.game.replyTo = undefined;
@@ -204,8 +208,10 @@ export class CreationQueue {
         void hear(audio, job.abort.signal).then((heard) => {
           if (!heard || job.abort.signal.aborted || !this.game.queue.includes(job)) return;
           try {
-            if (this.shortcuts(heard, job)) this.game.queue = this.game.queue.filter((q) => q !== job);
-            else job.heard = heard;
+            job.heard = heard;
+            if (this.shortcuts(heard, job)) {
+              this.game.queue = this.game.queue.filter((q) => q !== job);
+            } else if (this.game.tab !== "log") this.game.toast("已识别，已排队", heard);
             this.game.notify();
           } catch (err) {
             this.game.warn(String(err));
@@ -309,7 +315,7 @@ export class CreationQueue {
         j.work.revisions = [{ id: ids[0], source: fixes.get(kind)! }];
       }
       if (j.audio && !j.direct) {
-        status("正在听你说");
+        status("正在识别语音");
         j.heard = j.heard || (await hear(j.audio, signal));
         signal.throwIfAborted();
         if (j.heard && this.shortcuts(j.heard, j)) return;
@@ -325,7 +331,10 @@ export class CreationQueue {
       if (!work || typeof work === "string") {
         if (lite && !permitted(j.connectionId)) {
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
-          this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
+          if (j.voice) {
+            this.game.failed = j;
+            this.game.warn("未执行。试试「英语助手」里的例句，或点星光配置 AI。");
+          } else this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
           return;
         }
         if (!j.voice) this.game.retain(j.text, j.replyTo);

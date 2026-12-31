@@ -1,9 +1,8 @@
 import { RelationEditor } from "./RelationEditor";
 import { Programs } from "./Programs";
 import { lite } from "../edition";
-import { ArrowRight, BookOpen, Footprints, Feather, Pencil, Trash2, Wrench } from "lucide-react";
+import { ArrowRight, Feather, Pencil, Trash2, Wrench } from "lucide-react";
 import { explain } from "../repair/explain";
-import { StudyEntry } from "./Learning";
 import { useState } from "react";
 import { blank } from "../bridge/protocol";
 import type { Game } from "../engine/game";
@@ -202,87 +201,6 @@ export function Laws({ g }: { g: Game }) {
     </>
   );
 }
-export function Chat({ g }: { g: Game }) {
-  return (
-    <>
-      {[...(g.active ? [g.active] : []), ...g.queue].map((j, i) => (
-        <div key={i} className="paper">
-          <div className="split">
-            <b>{j.label}</b>
-            <button className="link" onClick={() => g.cancel(j)}>
-              取消
-            </button>
-          </div>
-          <p>{j.text || j.heard || "语音创作"}</p>
-        </div>
-      ))}
-      {!lite && g.book.unfinished?.length ? (
-        <>
-          {section("未完成的创作")}
-          {g.book.unfinished.map((d) => (
-            <div className="paper unfinished" key={d.id}>
-              <p lang="en">{d.request}</p>
-              <div className="split">
-                <button className="link" onClick={() => g.repair.open(d)}>
-                  <Wrench size={14} />
-                  修复
-                </button>
-                <button
-                  className="link"
-                  onClick={() => {
-                    g.dismiss();
-                    gotoInput(g, d.request);
-                  }}
-                >
-                  改写
-                </button>
-                <button className="link danger" onClick={() => g.repair.discard(d)}>
-                  丢弃草稿
-                </button>
-              </div>
-            </div>
-          ))}
-        </>
-      ) : null}
-      <div className="study-links chat-section">
-        <button aria-label="打开英语助手" onClick={() => g.panel("english")}>
-          <BookOpen size={17} /> 英语助手
-        </button>
-        <button onClick={() => g.panel("events", true)}>
-          <Footprints size={17} /> 操作记录
-        </button>
-      </div>
-      {!g.w.archive.length && (
-        <div className="study-empty">
-          <img src="/guji.png" alt="" />
-          <h3>还没有对话</h3>
-          <p>
-            试试说一句 <em>Make it rain.</em>
-          </p>
-        </div>
-      )}
-      {g.w.archive
-        .slice()
-        .reverse()
-        .map((item, i) => (
-          <StudyEntry
-            key={
-              g.book.id +
-              "-" +
-              item.time +
-              "-" +
-              (g.w.archive.length - i) +
-              "-" +
-              item.request.slice(0, 42)
-            }
-            g={g}
-            item={item}
-            index={i}
-          />
-        ))}
-    </>
-  );
-}
 export function Help({ g }: { g: Game }) {
   return (
     <>
@@ -333,7 +251,7 @@ export function Help({ g }: { g: Game }) {
       </div>
       {section("把一句话录成短片")}
       <p>
-        打开「对话记录」，点原句旁的「回放」。拖进度条找高光，点「定格这一刻」让镜头环绕。选好横竖屏、声音和字幕，点「录制视频」，完成后点「保存」。
+        展开对话，点原句下方的「回放」。拖进度条找高光，点「定格这一刻」让镜头环绕。选好横竖屏、声音和字幕，点「录制视频」，完成后点「保存」。
       </p>
       <p>
         回放在副本里进行，不会暂停主世界或再次请求
@@ -353,7 +271,7 @@ export function Help({ g }: { g: Game }) {
       {section("英语助手")}
       <p>打开英语助手，点耳机练习听读，或把中文翻译成英语。点「跟着说」会显示提词，等你自己开口。</p>
       <p>
-        对话记录保留你的原话或语音转写、自然说法和关键搭配。点词组旁的书签收藏。朗读在本机合成，开始录音时会自动停下。
+        点输入框上方的箭头展开对话，核对原话或语音转写。点「自然表达」查看建议和关键搭配，点书签收藏词组。朗读在本机合成，开始录音时会自动停下。
       </p>
       {section("本机与 AI")}
       <p>

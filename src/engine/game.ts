@@ -72,13 +72,6 @@ export class Game {
   tab?: Tab;
   event?: number;
   operationsOnly = false;
-  compare = false;
-  review = () => {
-    this.panel("log");
-    this.compare = true;
-    this.notify();
-  };
-
   keepVoice = false;
   voiceRevision = 0;
   retainVoice = (on: boolean) => {
@@ -819,7 +812,6 @@ export class Game {
       return;
     }
     if (t === "events") this.operationsOnly = operationsOnly;
-    if (t === "log") this.compare = false;
     this.tab = t;
     this.moving = false;
     this.notify();

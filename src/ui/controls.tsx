@@ -18,7 +18,6 @@ import {
   Footprints,
   HelpCircle,
   History,
-  MessageCircle,
   Minus,
   Moon,
   Pause,
@@ -330,12 +329,6 @@ export function Top({ g }: { g: Game }) {
       </div>
       <div className="actions shell">
         <SoundButton />
-        <Btn
-          icon={MessageCircle}
-          label="对话记录"
-          pressed={g.tab === "log"}
-          fire={() => g.panel(g.tab === "log" ? undefined : "log")}
-        />
         <Btn
           icon={HelpCircle}
           label="游玩指南"
