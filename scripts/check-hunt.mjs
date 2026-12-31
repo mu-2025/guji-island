@@ -108,6 +108,25 @@ try {
       assert.equal(quick(island, lib, phrase).ops.length, 0);
     }
   }
+  // Repeating the same order joins the active hunt, even after a reload.
+  for (const cancel of [false, true]) {
+    const { w, h, f, n } = fixture();
+    order(w, phrase);
+    step(w);
+    const elapsed = h.hunt.elapsed;
+    order(w, phrase);
+    assert.equal(h.hunt.elapsed, elapsed);
+    const copy = JSON.parse(JSON.stringify(w));
+    validateHunts(copy);
+    if (cancel) applyOp(copy, lib, { op: "remove", id: f.id });
+    for (let i = 0; i < 120 && one(copy, h.id).hunt; i++) step(copy);
+    const [first, second] = copy.archive;
+    assert.equal(first.status, cancel ? "failed" : "completed");
+    assert.equal(second.status, first.status);
+    assert.equal(second.answer, first.answer);
+    assert.equal(copy.history.filter((t) => t.en.includes(" ate ")).length, cancel ? 0 : 1);
+    assert(one(copy, n.id));
+  }
   for (const type of [croc, shark]) {
     const { w, h, f, n } = fixture(type, school);
     order(w, "Let the " + type.slug + " eat the red fish.");

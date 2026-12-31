@@ -475,7 +475,11 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     for (const op of work.ops)
       if (op.op === "hunt") {
         const hunt = one(w, op.id)?.hunt;
-        if (hunt) hunt.turn ??= turn;
+        // Repeated commands share one reservation and its terminal outcome.
+        if (hunt) {
+          hunt.turn ??= note.no;
+          turn = hunt.turn;
+        }
       }
     if (note.operation) {
       const op = work.ops[0];

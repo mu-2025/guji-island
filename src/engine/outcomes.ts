@@ -238,8 +238,12 @@ export function receipt(
 
 export function updateAnswer(w: World, turn: number | undefined, event: Trace) {
   if (!turn) return;
-  const item = w.archive.find((a) => a.turn === turn);
-  if (item) Object.assign(item, { status: event.status, answer: event.en, cn: event.title });
+  for (const item of w.archive) {
+    if (item.turn !== turn) continue;
+    item.status = event.status;
+    item.answer = event.en;
+    item.cn = event.title;
+  }
 }
 
 function announce(w: World, o: Order, r: Result) {
