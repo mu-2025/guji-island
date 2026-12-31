@@ -29,7 +29,9 @@ class ReleaseTests(unittest.TestCase):
         self.files = {"index.html": b"test", "guji.png": b"", "icon.png": b"",
                       "_headers": b"headers", "assets/test-12345678.wasm": b"wasm"}
         self.bundle()
-        self.startPatch("github", side_effect=self.api)
+        self.github = self.startPatch("github", side_effect=self.api)
+        self.sleep = self.startPatch("time.sleep")
+        self.query = f"workflows/ci.yml/runs?event=push&branch=main&head_sha={self.sha}"
         self.startPatch("subprocess.check_output", side_effect=self.git)
         self.wrangler = self.startPatch("subprocess.run", side_effect=self.check_stage)
 
@@ -68,6 +70,37 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(release.assets(Path(cwd) / "dist-lite"), self.files)
         self.assertEqual({p.name for p in Path(cwd).iterdir()}, {"wrangler.jsonc", "dist-lite", "deploy"})
         self.assertEqual((Path(cwd) / "deploy/speech.mjs").read_bytes(), b"// reviewed worker")
+
+    def test_waits_for_dispatch_commit_and_stages_its_artifact(self):
+        results = iter([[], [dict(self.run, status="in_progress", conclusion=None)], [self.run]])
+
+        def waiting_api(path):
+            if path == self.query:
+                return json.dumps({"workflow_runs": next(results)})
+            return self.api(path)
+
+        self.github.side_effect = waiting_api
+        self.wrangler.side_effect = None
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "island"
+            release.prepare(None, folder, self.sha)
+            self.assertEqual(release.assets(folder / "dist-lite"), self.files)
+        self.assertEqual(self.sleep.call_count, 2)
+        self.wrangler.assert_called_once_with(
+            ["git", "merge-base", "--is-ancestor", self.sha, "HEAD"], check=True)
+
+    def test_lookup_never_falls_back_to_another_build(self):
+        for sha in [None, "", self.sha[:12], "b" * 39 + "&"]:
+            with self.assertRaises(ValueError):
+                release.main_run(sha)
+        self.github.assert_not_called()
+        for runs in [[], [dict(self.run, head_sha="b" * 40)], [self.run, self.run],
+                     [dict(self.run, conclusion="failure")], [dict(self.run, status="queued")]]:
+            self.github.side_effect = None
+            self.github.return_value = json.dumps({"workflow_runs": runs})
+            with self.subTest(runs=runs), self.assertRaises(ValueError):
+                release.main_run(self.sha)
+        self.wrangler.assert_not_called()
 
     def test_actions_staging_never_publishes(self):
         with tempfile.TemporaryDirectory() as tmp:

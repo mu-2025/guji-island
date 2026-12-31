@@ -85,19 +85,29 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ### 首次配置
 
-在 GitHub 仓库 Settings → Environments 创建 `cloudflare-production`，将 Deployment branches and tags 设为 Selected branches and tags，只添加分支 `main`。在该环境的 Environment secrets 中配置两项。
+在 GitHub 仓库 Settings → Environments 创建 `cloudflare-production`，将 Deployment branches and tags 设为 Selected branches and tags，只添加分支 `main`。将 Required reviewers 只设为仓库所有者 `mu-2025`。允许本人批准自己的发布（不勾选 Prevent self-review），关闭管理员绕过保护规则的选项。仅在该环境的 Environment secrets 中配置两项。
 
 - `CLOUDFLARE_ACCOUNT_ID` 为现有 Worker `guji-island` 所属的账户 ID。
 - `CLOUDFLARE_API_TOKEN` 为该账户的专用令牌。按 [Cloudflare CI 指南](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 限定目标账户，为现有静态 Worker 授予 Workers Scripts 编辑权限。域名绑定由控制台维护。
 
 不要将令牌放在工作流输入、源码、日志或聊天中。仅正式发布步骤引用这两个环境密钥。常规构建和 PR 无需 Cloudflare 凭据。
 
-### 选择已有构建
+### 手动发布
 
-1. 从 [Guji Island 主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush) 选择成功的运行，复制链接 `/actions/runs/RUN_ID` 末尾的数字。它与构建序号不同。
-2. 打开 Deploy Cloudflare → Run workflow，分支选择 `main`，填入 `run_id`，将 `publish_sha` 留空。运行后在 Summary 查看完整提交号、产物 ID 和校验值。此操作只预检。
-3. 确认该版本可以上线后，再次点击 Run workflow，输入同一个 `run_id` 和已确认的 40 位 `publish_sha`。仅在核实目标账户为 Workers Free 后勾选 `workers_free` 启用云端语音。发布步骤在预检成功后执行。需要重试或回滚时，重新确认目标并发起新的运行。Re-run 不会再次部署。
-4. 在 Actions 查看运行摘要与 Wrangler 输出，按[发布清单](releases.md#单独发布-cloudflare)核对线上版本和存档。
+打开 Deploy Cloudflare → Run workflow，选择 `main`。提交号留空时锁定触发时的最新提交。
+
+- **正式发布**仅限仓库所有者 `mu-2025` 发起。保持默认值点击 Run workflow，核对运行标题中的提交号和发起人，再点击 Review deployments，勾选 `cloudflare-production` 并选择 Approve and deploy。只批准本人发起且已确认版本的发布。
+- **仅预检**可由有写入权限的成员发起。除所有者外，其他成员即使保持默认值也只运行预检，不申请生产环境审批，也无法通过该任务访问生产凭据。
+
+审批通过后，正式发布会执行与预检相同的检查，全部通过才部署。如果[主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)还在运行，工作流会等待最多约 20 分钟。构建失败、超时或缺少有效产物都会停止发布，不会改用较早的成功版本。
+
+| 可选项 | 何时使用 |
+| --- | --- |
+| 提交号 `publish_sha` | 指定已确认的版本或回滚时填写完整 40 位提交号。无需查找运行 ID |
+| 仅预检 `dry_run` | 勾选后只验证产物并运行 Wrangler 预检。可从 Summary 复制提交号，正式发布时填入以锁定同一版本 |
+| 云端语音 `workers_free` | 仅在核实目标账户为 Workers Free 后勾选，详见[费用控制](#云端语音与费用)。默认使用浏览器语音 |
+
+发布后查看运行摘要与 Wrangler 输出，按[发布清单](releases.md#单独发布-cloudflare)核对线上版本和存档。重试或回滚时，重新确认目标并发起新的运行。Re-run 不会再次部署。
 
 [工作流](../.github/workflows/deploy.yml)只在官方仓库 main 上接受手动触发。[发布脚本](../scripts/deploy_lite.py)要求构建来自成功的主线推送且提交属于当前主线历史，校验 GitHub 摘要、版本记录、轻量版 ZIP 的 SHA256、静态资源和响应头。只在临时目录解出轻量版，使用对应提交的 Wrangler 配置。产物保留 30 天，过期或校验失败会中止发布。要发布历史版本，请根据运行摘要中的实际构建提交核对版本。
 
