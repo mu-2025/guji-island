@@ -12,10 +12,15 @@ import {
   CloudSun,
   Download,
   GitBranch,
+  Globe2,
+  HardDrive,
   History,
   Leaf,
   MapPinned,
+  MessageCircle,
+  Monitor,
   Plus,
+  Settings2,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -419,12 +424,18 @@ function NewWorld({ g }: { g: Game }) {
   );
 }
 
+const pages = [
+  { label: "世界", Icon: Globe2 },
+  { label: "新建", Icon: Plus },
+  { label: "设置", Icon: Settings2 },
+] as const;
+
 export function Worlds({ g }: { g: Game }) {
-  const [page, setPage] = useState("世界");
+  const [page, setPage] = useState<(typeof pages)[number]["label"]>("世界");
   return (
     <>
       <div className="options world-tabs" role="group" aria-label="世界管理">
-        {["世界", "新建", "设置"].map((label) => (
+        {pages.map(({ label, Icon }) => (
           <button
             key={label}
             aria-pressed={page === label}
@@ -433,6 +444,7 @@ export function Worlds({ g }: { g: Game }) {
               e.currentTarget.closest(".shelf-body")?.scrollTo(0, 0);
             }}
           >
+            <Icon size={15} aria-hidden />
             {label}
           </button>
         ))}
@@ -442,65 +454,104 @@ export function Worlds({ g }: { g: Game }) {
       ) : page === "新建" ? (
         <NewWorld g={g} />
       ) : (
-        <>
+        <div className="worlds-settings">
           <EngineVersion />
-          {section("画面")}
-          <div className="split world-translation">
-            <b>画质</b>
-          </div>
-          <div className="options" role="group" aria-label="画质" aria-describedby="quality-hint">
-            {(
-              [
-                ["auto", "自动"],
-                ["high", "高"],
-                ["low", "低"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                aria-pressed={g.quality === value}
-                onClick={() => g.setQuality(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <p id="quality-hint">
-            自动模式在持续卡顿时降低分辨率与阴影精度，帧率恢复后再尝试恢复；高画质保留完整分辨率与实时阴影，低画质适合较旧设备。
-          </p>
-          <div className="split world-translation">
-            <b>性能监测</b>
-            <button
-              className="switch"
-              role="switch"
-              aria-label="性能监测"
-              aria-describedby="performance-hint"
-              aria-checked={g.performanceMonitor}
-              onClick={g.togglePerformance}
-            >
-              <i />
-            </button>
-          </div>
-          <p id="performance-hint">
-            在左上角显示帧率和造物负载。内存仅为浏览器估算的 JS 堆用量，部分浏览器不提供。
-          </p>
-          {section("对话与创作")}
-          <div className="split world-translation">
-            <b>显示中文翻译</b>
-            <button
-              className="switch"
-              role="switch"
-              aria-label="显示中文翻译"
-              aria-checked={g.cn}
-              onClick={g.toggleChinese}
-            >
-              <i />
-            </button>
-          </div>
-          {lite ? <AISettings g={g} panel /> : <VoicePrivacy g={g} />}
-          {section("本机数据")}
-          <StorageSettings g={g} />
-        </>
+          <section className="setting-group" aria-labelledby="settings-display">
+            <div className="setting-group-head">
+              <i className="setting-group-icon">
+                <Monitor size={14} aria-hidden />
+              </i>
+              <h3 id="settings-display">画面</h3>
+            </div>
+            <div className="setting-card">
+              <div className="setting-row setting-row-stack">
+                <div className="setting-head">
+                  <b>画质</b>
+                  <div
+                    className="options setting-segment"
+                    role="group"
+                    aria-label="画质"
+                    aria-describedby="quality-hint"
+                  >
+                    {(
+                      [
+                        ["auto", "自动"],
+                        ["high", "高"],
+                        ["low", "低"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        aria-pressed={g.quality === value}
+                        onClick={() => g.setQuality(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p id="quality-hint">
+                  自动模式在持续卡顿时降低分辨率与阴影精度，帧率恢复后再尝试恢复；高画质保留完整分辨率与实时阴影，低画质适合较旧设备。
+                </p>
+              </div>
+              <div className="setting-row">
+                <div className="setting-main">
+                  <b>性能监测</b>
+                  <p id="performance-hint">
+                    在左上角显示帧率和造物负载。内存仅为浏览器估算的 JS 堆用量，部分浏览器不提供。
+                  </p>
+                </div>
+                <button
+                  className="switch"
+                  role="switch"
+                  aria-label="性能监测"
+                  aria-describedby="performance-hint"
+                  aria-checked={g.performanceMonitor}
+                  onClick={g.togglePerformance}
+                >
+                  <i />
+                </button>
+              </div>
+            </div>
+          </section>
+          <section className="setting-group" aria-labelledby="settings-chat">
+            <div className="setting-group-head">
+              <i className="setting-group-icon">
+                <MessageCircle size={14} aria-hidden />
+              </i>
+              <h3 id="settings-chat">对话与创作</h3>
+            </div>
+            <div className="setting-card">
+              <div className="setting-row">
+                <div className="setting-main">
+                  <b>显示中文翻译</b>
+                  <p>在咕叽的英文回复下显示中文译文。</p>
+                </div>
+                <button
+                  className="switch"
+                  role="switch"
+                  aria-label="显示中文翻译"
+                  aria-checked={g.cn}
+                  onClick={g.toggleChinese}
+                >
+                  <i />
+                </button>
+              </div>
+              {lite ? <AISettings g={g} panel /> : <VoicePrivacy g={g} />}
+            </div>
+          </section>
+          <section className="setting-group" aria-labelledby="settings-data">
+            <div className="setting-group-head">
+              <i className="setting-group-icon">
+                <HardDrive size={14} aria-hidden />
+              </i>
+              <h3 id="settings-data">本机数据</h3>
+            </div>
+            <div className="setting-card setting-card-action">
+              <StorageSettings g={g} />
+            </div>
+          </section>
+        </div>
       )}
     </>
   );

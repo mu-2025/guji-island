@@ -596,15 +596,41 @@ pre {
 }
 
 .world-tabs {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid #e1ebe2;
+  border-radius: 15px;
+  background: #edf3ed;
+  box-shadow: 0 2px 8px #184b5508;
+}
+.shelf .world-tabs button {
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5f7c73;
+}
+.shelf .world-tabs button[aria-pressed="true"] {
+  background: #fffefa;
+  color: var(--teal);
+  font-weight: 700;
+  box-shadow:
+    0 2px 8px #1d574a1c,
+    inset 0 0 0 1px #d6e8dc;
 }
 .current-world {
-  background: #e5f5ea;
+  background:
+    radial-gradient(circle at 100% 0%, #d7f2e4 0%, transparent 55%),
+    linear-gradient(135deg, #f4fcf6, #e9f7ee);
+  border: 1px solid #d5eadd;
   border-radius: 18px;
   padding: 14px;
+  box-shadow: 0 3px 12px #184b550a;
 }
 .current-world .split > div {
   flex: 1;
@@ -614,9 +640,11 @@ pre {
 }
 .current-world b {
   font-size: 17px;
+  letter-spacing: -0.2px;
 }
 .current-world .ghost {
-  background: #ffffffb0;
+  background: #ffffffc4;
+  box-shadow: inset 0 0 0 1px #d7e9dd;
 }
 .current-world .inline {
   margin-bottom: 0;
@@ -643,9 +671,10 @@ pre {
 .shelf .world-backup {
   margin-top: 12px;
   padding: 0 14px;
-  border: 1px solid var(--line);
-  background: white;
-  border-radius: 14px;
+  border: 1px solid #e1ebe2;
+  background: #fffefa;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px #184b5508;
 }
 .world-backup summary {
   display: flex;
@@ -672,54 +701,318 @@ pre {
 .shelf .world-backup p {
   font-size: 13px;
 }
-.world-translation {
-  padding: 8px 12px;
+.worlds-settings {
+  display: grid;
+  gap: 17px;
+  padding-top: 2px;
 }
-.engine-version {
-  container-type: inline-size;
-  padding: 12px 12px 8px;
-  border: 1px solid #d6e8db;
-  border-radius: 16px;
-  background: #edf7ee;
+.setting-group {
+  display: grid;
+  gap: 8px;
 }
-.engine-version .split {
+.setting-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 3px;
+}
+.setting-group-head h3 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #4d6d65;
+}
+.setting-group-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  background: #e9f4ec;
+  color: var(--teal);
+}
+.setting-card {
+  background: #fffefa;
+  border: 1px solid #e4ece2;
+  border-radius: 18px;
+  box-shadow: 0 3px 12px #184b550a;
+  overflow: hidden;
+}
+.setting-card-action {
+  padding: 0;
+}
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 13px 14px;
+}
+.setting-row + .setting-row,
+.setting-card > .setting-row + .world-config {
+  border-top: 1px solid #edf2ea;
+}
+.setting-row-stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.setting-main {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.setting-row b,
+.setting-head b {
+  font-size: 14px;
+  font-weight: 680;
+  color: var(--ink);
+}
+.setting-row p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dim);
+}
+.setting-row .switch {
+  margin-top: 1px;
+}
+.worlds-settings .setting-segment {
+  margin: 0;
+  width: auto;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: #eef4ee;
+}
+.worlds-settings .setting-segment button {
+  flex: none;
+  min-width: 46px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+.setting-actions {
+  display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
 }
-.engine-version .split > b {
-  flex: 1 0 auto;
-}
-.engine-version code {
-  margin-left: 4px;
-  font: 650 14px ui-monospace, monospace;
-  user-select: all;
-}
-.engine-version [role="status"],
-.engine-version button {
+.worlds-settings .setting-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #f0f6f1;
+  color: #4f7168;
   font-size: 12px;
+  font-weight: 650;
+}
+.worlds-settings .setting-link:hover {
+  background: #e2f1e8;
   color: var(--teal);
 }
-.engine-version .unknown,
-.engine-version .checking {
+.worlds-settings .setting-link.danger {
+  background: #fbeae3;
+  color: #a44125;
+}
+.worlds-settings .setting-link.danger:hover {
+  background: #f6d9ce;
+  color: #8f2f1b;
+}
+.worlds-settings .world-config {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 11px;
+  margin: 0;
+  padding: 13px 14px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 680;
+  text-align: left;
+}
+.worlds-settings .world-config:hover:not(:disabled) {
+  background: #f6faf5;
+  color: var(--ink);
+}
+.worlds-settings .world-config > svg:first-child,
+.worlds-settings .storage-open > svg:first-child {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #e5f4ec;
+  color: var(--teal);
+  flex: none;
+}
+.worlds-settings .world-config > svg:last-child,
+.worlds-settings .storage-open > svg:last-child {
+  margin-left: auto;
+  color: #8aa399;
+}
+.worlds-settings .world-config.connected > svg:first-child {
+  background: #d7f0e3;
+  color: #0e6a58;
+}
+.world-config-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.world-config-copy b {
+  font-size: 14px;
+  font-weight: 680;
+}
+.world-config-copy small {
+  font-size: 12px;
+  line-height: 1.45;
   color: var(--dim);
 }
-.engine-version .changed,
-.engine-version > small {
+.worlds-settings .storage-open {
+  margin: 0;
+  padding: 13px 14px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  text-align: left;
+  font-weight: 680;
+}
+.worlds-settings .storage-open:hover:not(:disabled) {
+  background: #f6faf5;
+  color: var(--ink);
+}
+.worlds-settings .storage-open .setting-main {
+  gap: 2px;
+  text-align: left;
+}
+.worlds-settings .storage-open .setting-main b {
+  font-size: 14px;
+}
+.worlds-settings .storage-open .setting-main small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.engine-version {
+  container-type: inline-size;
+  display: grid;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid #d7e9dd;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0%, #d9f3e5 0%, transparent 58%),
+    linear-gradient(135deg, #f9fdf9, #f1faf4);
+  box-shadow: 0 4px 16px #184b550d;
+}
+.engine-top {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.engine-badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #d7f0e3;
+  color: var(--teal);
+  flex: none;
+}
+.engine-copy {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.engine-copy b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.engine-copy code {
+  padding: 2px 7px;
+  border: 1px solid #cfe4d7;
+  border-radius: 7px;
+  background: #ffffffb8;
+  color: #146058;
+  font: 650 12px ui-monospace, monospace;
+  user-select: all;
+}
+.engine-copy small {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.engine-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.engine-state.same {
+  background: #def2e8;
+  color: var(--teal);
+}
+.engine-state.unknown,
+.engine-state.checking {
+  background: #eef2ec;
+  color: var(--dim);
+}
+.engine-state.changed {
+  background: #fff0d8;
   color: #93521c;
 }
-.shelf .engine-version button {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0 6px;
-  margin: 0 -6px 0 auto;
+.shelf .engine-version .engine-check {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #d5e8db;
+  border-radius: 999px;
+  background: #ffffffc9;
+  color: var(--teal);
   font-size: 12px;
+  font-weight: 650;
+}
+.shelf .engine-version .engine-check:hover:not(:disabled) {
+  background: #fff;
+  color: #0e6a58;
+}
+.engine-note {
+  color: #93521c;
+  font-size: 12px;
+  line-height: 1.5;
 }
 @container (width < 245px) {
-  .engine-version button span,
-  .engine-version [role="status"] svg {
+  .engine-check span,
+  .engine-state svg {
     display: none;
   }
 }
