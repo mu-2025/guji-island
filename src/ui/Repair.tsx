@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { CheckCircle2, LoaderCircle, Wrench, ShieldCheck } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import type { Game } from "../engine/game";
@@ -184,38 +185,36 @@ export function Repair({ g }: { g: Game }) {
       )}
       <div className="repair-actions">
         {r.running ? (
-          <button className="action pale" onClick={close}>
+          <Button variant="pale" onClick={close}>
             取消修复
-          </button>
+          </Button>
         ) : result?.applied ? (
           <>
-            <button
-              className="action pale"
+            <Button
+              variant="pale"
               onClick={() => {
                 close();
                 g.undo();
               }}
             >
               撤销修复
-            </button>
-            <button
-              className="action"
+            </Button>
+            <Button
               onClick={() => {
                 close();
                 g.panel();
               }}
             >
               回到世界
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button className="action pale" onClick={close}>
+            <Button variant="pale" onClick={close}>
               {finished ? "返回" : "暂不修复"}
-            </button>
+            </Button>
             {stale ? (
-              <button
-                className="action"
+              <Button
                 onClick={() => {
                   close();
                   g.dismiss();
@@ -225,11 +224,11 @@ export function Repair({ g }: { g: Game }) {
                 }}
               >
                 取回原话
-              </button>
+              </Button>
             ) : (
-              <button className="action" onClick={r.start}>
+              <Button onClick={r.start}>
                 {retry ? "重新修复" : "开始修复"}
-              </button>
+              </Button>
             )}
           </>
         )}

@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -126,9 +127,9 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
                 {state.error ? (
                   <>
                     <p>{state.error}</p>
-                    <button className="action" onClick={() => again((n) => n + 1)}>
+                    <Button onClick={() => again((n) => n + 1)}>
                       重新载入
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
@@ -308,9 +309,9 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
               <progress max="100" value={percent} />
               <span>正在录制 · {percent}%</span>
             </div>
-            <button className="action pale" onClick={() => p?.cancel()}>
+            <Button variant="pale" onClick={() => p?.cancel()}>
               取消录制
-            </button>
+            </Button>
           </>
         ) : (
           <>
@@ -342,15 +343,15 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
                 </a>
               </>
             ) : (
-              <button
-                className="action capture"
+              <Button
+                className="capture"
                 disabled={disabled || dirty}
                 data-tip={dirty ? "请先应用片中台词" : "录制 1080p 视频"}
                 onClick={() => p?.record()}
               >
                 <CircleDot size={17} />
                 录制视频
-              </button>
+              </Button>
             )}
           </>
         )}

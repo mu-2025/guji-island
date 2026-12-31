@@ -1,0 +1,50 @@
+version: 1
+scope: [src/main.tsx, "src/ui/**/*.tsx"]
+select_by: operation
+import_style: relative
+views:
+  functional:
+    module: src/ui/primitives/functional
+    exports: { button: Button, switch: Switch }
+    uses: [snapshot, creation, law, autonomy, weather, learning, photo, recording, replay]
+  configuration:
+    module: src/ui/primitives/configuration
+    exports: { button: SettingsButton, switch: SettingsSwitch }
+    uses: [preferences, sound_settings, world_management, backup, voice_retention]
+controls:
+  button:
+    source: src/ui/primitives/Button.tsx
+    replaces: button.action
+    native_props: true
+    defaults: { type: button, variant: primary, wide: false }
+    variants: [primary, pale, danger]
+    submit: { type: submit }
+    layout: [wide, className]
+  switch:
+    source: src/ui/primitives/Switch.tsx
+    replaces: 'button[role="switch"]'
+    controlled: true
+    required: { label: string, checked: boolean, onCheckedChange: "(next: boolean) => void" }
+    optional: { disabled: boolean, aria-describedby: string }
+preserve:
+  icon_toolbar: { module: src/ui/controls, export: Btn }
+  native: [download_link, sheet_action, segmented_control, tab, checkbox]
+  styles: [src/ui/theme.css, src/ui/panel.css]
+ownership:
+  caller: [state, commands, persistence, permissions, confirmation]
+  control: [markup, accessibility, events]
+  runtime_excludes: [review_html, test_fixtures]
+checks:
+  cwd: repo_root
+  ui:
+    requires: [temporary_profile, "http://127.0.0.1:<port>/"]
+    exclude_ports: [4397]
+    run:
+      - playwright-cli run-code --filename=scripts/check-ui-primitives.js
+  form:
+    run:
+      - pnpm exec esbuild scripts/ui-primitives.fixture.tsx --bundle --jsx=automatic --outfile=checks/ui-primitives.fixture.js
+      - playwright-cli -s=guji-form open about:blank
+      - playwright-cli -s=guji-form run-code --filename=scripts/check-ui-form.js
+    cleanup:
+      - playwright-cli -s=guji-form close

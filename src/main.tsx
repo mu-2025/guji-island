@@ -1,3 +1,4 @@
+import { Button } from "./ui/primitives/functional";
 import { PerformanceMonitor } from "./ui/PerformanceMonitor";
 import { IslandAudio } from "./ui/Sound";
 import { Home } from "./ui/Home";
@@ -113,12 +114,12 @@ function ConfirmRemoval({ job }: { job: Task }) {
         <p>移除和本次创作会一起生效。如果创作失败，原来的内容会保留。</p>
       </div>
       <div className="repair-actions">
-        <button className="action pale" onClick={cancel}>
+        <Button variant="pale" onClick={cancel}>
           保留并取消
-        </button>
-        <button className="action" onClick={removal.proceed}>
+        </Button>
+        <Button onClick={removal.proceed}>
           移除并继续
-        </button>
+        </Button>
       </div>
     </dialog>
   );
@@ -293,9 +294,9 @@ function App() {
             : g.error || "正在唤醒世界…"}
         </p>
         {g.status !== "loading" && (
-          <button className="action" onClick={() => location.reload()}>
+          <Button onClick={() => location.reload()}>
             重新打开
-          </button>
+          </Button>
         )}
       </div>
     );

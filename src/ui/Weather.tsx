@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { CloudFog, CloudLightning, CloudRain, CloudSnow, Sun, Sunrise } from "lucide-react";
 import type { Game } from "../engine/game";
 import { type Sky, skies, sky, stamp } from "../engine/types";
@@ -20,8 +21,8 @@ export function Climate({ g }: { g: Game }) {
           <span style={{ width: (w.minute % 1440) / 14.4 + "%" }} />
         </div>
       </div>
-      <button
-        className="action wide"
+      <Button
+        wide
         onClick={() => {
           if (g.stepTo) g.pause();
           else {
@@ -32,7 +33,7 @@ export function Climate({ g }: { g: Game }) {
       >
         <Sunrise size={18} />
         {g.stepTo ? "停止推演" : "推演到明早"}
-      </button>
+      </Button>
       <p>让生态和法则逐分钟运行，到明早 8 点自动暂停。你可以随时按暂停停下来。</p>
       {section("只调整钟表")}
       <div className="options">

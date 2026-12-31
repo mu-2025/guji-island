@@ -1,3 +1,4 @@
+import { Button, Switch } from "./primitives/functional";
 import { RelationEditor } from "./RelationEditor";
 import { Programs } from "./Programs";
 import { lite } from "../edition";
@@ -11,13 +12,7 @@ import type { Recipe } from "../engine/types";
 import { clock, MAX_OBJECTS, one } from "../engine/types";
 import { gotoInput, section } from "./Atlas";
 import { Shortcuts } from "./ShortcutHelp";
-function Toggle({ on, label, toggle }: { on: boolean; label: string; toggle: () => void }) {
-  return (
-    <button role="switch" aria-label={label} aria-checked={on} onClick={toggle} className="switch">
-      <i />
-    </button>
-  );
-}
+
 function Rebind({ g, entry: r }: { g: Game; entry: Recipe }) {
   const [map, choose] = useState<Record<string, string>>({});
   const names = r.slots.map((s) => map[s.id] || "");
@@ -50,13 +45,13 @@ function Rebind({ g, entry: r }: { g: Game; entry: Recipe }) {
         </label>
       ))}
       {r.needs.length > 0 && <p>涉及 {r.needs.map((k) => g.library[k]?.title || k).join("、")}</p>}
-      <button
-        className="action wide"
+      <Button
+        wide
         disabled={!ok || (g.w.laws.some((l) => l.code === r.code) && !r.slots.length)}
         onClick={load}
       >
         应用到当前世界
-      </button>
+      </Button>
     </details>
   );
 }
@@ -65,15 +60,15 @@ export function Laws({ g }: { g: Game }) {
   return (
     <>
       {lite ? (
-        <button className="action wide" onClick={() => g.panel("species")}>
+        <Button wide onClick={() => g.panel("species")}>
           打开造物库 <ArrowRight size={17} />
-        </button>
+        </Button>
       ) : (
-        <button className="action wide" onClick={() => gotoInput(g, "")}>
+        <Button wide onClick={() => gotoInput(g, "")}>
           <Feather size={17} />
           用英语写下法则
           <ArrowRight size={17} />
-        </button>
+        </Button>
       )}
       <RelationEditor world={g.w} submit={(label, op) => g.apply(label, [op])} />
       <Programs g={g} laws />
@@ -97,12 +92,12 @@ export function Laws({ g }: { g: Game }) {
           <div className="paper" key={l.id}>
             <div className="split">
               <b>{l.title}</b>
-              <Toggle
+              <Switch
                 label={l.title}
-                on={l.on}
-                toggle={() =>
-                  g.apply((l.on ? "暂停" : "启用") + " · " + l.title, [
-                    { op: "enable", id: l.id, on: !l.on },
+                checked={l.on}
+                onCheckedChange={(on) =>
+                  g.apply((on ? "启用" : "暂停") + " · " + l.title, [
+                    { op: "enable", id: l.id, on },
                   ])
                 }
               />
@@ -185,12 +180,12 @@ export function Laws({ g }: { g: Game }) {
         <div className="built-in" key={id}>
           <div className="split">
             <b>{title}</b>
-            <Toggle
+            <Switch
               label={title}
-              on={g.w.traits[id]}
-              toggle={() =>
-                g.apply((g.w.traits[id] ? "暂停" : "启用") + title, [
-                  { op: "enable", id, on: !g.w.traits[id] },
+              checked={g.w.traits[id]}
+              onCheckedChange={(on) =>
+                g.apply((on ? "启用" : "暂停") + title, [
+                  { op: "enable", id, on },
                 ])
               }
             />
@@ -286,10 +281,10 @@ export function Help({ g }: { g: Game }) {
         每个世界最多容纳 {MAX_OBJECTS} 个实体，其中内置和自创造物合计最多 {MAX_CUSTOM} 件。
         隐藏的造物仍占名额。法则以游戏分钟为单位运行，部分效果需要播放时间才能看到。离开页面后世界暂停。
       </p>
-      <button className="action wide" onClick={() => g.panel("worlds")}>
+      <Button wide onClick={() => g.panel("worlds")}>
         切换或新建世界
         <ArrowRight size={16} />
-      </button>
+      </Button>
     </>
   );
 }

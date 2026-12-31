@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { picture } from "../collection";
 import { SoundOptions } from "./Sound";
 import {
@@ -62,10 +63,10 @@ export function Commands({ g, basic }: { g: Game; basic: boolean }) {
           <ArrowRight size={16} />
         </button>
       ))}
-      <button className="action wide pale" onClick={() => g.panel("species")}>
+      <Button wide variant="pale" onClick={() => g.panel("species")}>
         <Shapes size={17} />
         打开造物库
-      </button>
+      </Button>
     </>
   );
 }
@@ -77,9 +78,9 @@ export function LiteHelp({ g }: { g: Game }) {
       <p>
         输入 <em>Add a sky whale.</em>，让一只星空鲸游到你的小岛上空。
       </p>
-      <button className="action wide" onClick={() => g.panel("english")}>
+      <Button wide onClick={() => g.panel("english")}>
         打开英语助手 <ArrowRight size={16} />
-      </button>
+      </Button>
       <p>鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。</p>
       <p>
         点例句填入输入框，点耳机展开听读练习。点输入框上方的箭头展开对话，点「自然表达」查看建议，点书签收藏词组。启用自己的 AI
@@ -105,9 +106,9 @@ export function LiteHelp({ g }: { g: Game }) {
       <p>
         点左上角切换世界，选择「新建」创建世界，或在「世界备份」里导入和导出。存档只在这个网址的当前浏览器中，隐私模式退出、清除网站数据或浏览器回收空间都可能导致丢失。请定期导出备份。
       </p>
-      <button className="action wide" onClick={() => g.panel("worlds")}>
+      <Button wide onClick={() => g.panel("worlds")}>
         我的世界 <ArrowRight size={16} />
-      </button>
+      </Button>
       {section("更多玩法")}
       <p>
         轻点输入框打字。首次按住空白输入区或麦克风，选择听写方式并允许使用麦克风。就绪后按住说英语，松开发送，上滑取消。麦克风聚焦时也可按住空格说话。输入文字后，麦克风会变成发送按钮。点喇叭听英语。固定提示可直接播放，动态英文首次播放时可选择云端或浏览器朗读。听写可能联网。点星光配置自己的

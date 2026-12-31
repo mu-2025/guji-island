@@ -1,3 +1,4 @@
+import { SettingsSwitch } from "./primitives/configuration";
 import { Download, Mic, Square, Trash2, Upload, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
@@ -105,15 +106,11 @@ export function VoicePrivacy({ g }: { g: Game }) {
           )}
         </div>
       </div>
-      <button
-        className="switch"
-        role="switch"
-        aria-label="保留对话原声"
-        aria-checked={g.keepVoice}
-        onClick={() => g.retainVoice(!g.keepVoice)}
-      >
-        <i />
-      </button>
+      <SettingsSwitch
+        label="保留对话原声"
+        checked={g.keepVoice}
+        onCheckedChange={g.retainVoice}
+      />
     </div>
   );
 }

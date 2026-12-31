@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { lite } from "../edition";
 import {
   ArrowRight,
@@ -400,11 +401,11 @@ export function TracePanel({ g }: { g: Game }) {
         })}
       </div>
       {!lite && !t.operation && (
-        <button className="action wide" onClick={() => gotoInput(g, "Why did this happen? " + t.en)}>
+        <Button wide onClick={() => gotoInput(g, "Why did this happen? " + t.en)}>
           <MessageCircle size={16} />
           继续问咕叽
           <ArrowRight size={16} />
-        </button>
+        </Button>
       )}
       {parents.length > 0 && section("相关的先前事件")}
       {parents.map((e) => (

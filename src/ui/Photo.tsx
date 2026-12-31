@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
@@ -182,20 +183,20 @@ export function PhotoPanel({
         </p>
       )}
       <div className="repair-actions">
-        <button className="action pale" disabled={!!busy} onClick={close}>
+        <Button variant="pale" disabled={!!busy} onClick={close}>
           关闭
-        </button>
-        <button className="action pale" disabled={!!busy} onClick={copy}>
+        </Button>
+        <Button variant="pale" disabled={!!busy} onClick={copy}>
           {busy === "copy" ? "正在复制…" : "复制图片"}
-        </button>
+        </Button>
         {shareable && (
-          <button className="action pale" disabled={!!busy} onClick={share}>
+          <Button variant="pale" disabled={!!busy} onClick={share}>
             {busy === "share" ? "正在分享…" : "分享图片"}
-          </button>
+          </Button>
         )}
-        <button className="action" disabled={!!busy} onClick={save}>
+        <Button disabled={!!busy} onClick={save}>
           {busy === "save" ? "正在保存…" : "保存图片"}
-        </button>
+        </Button>
       </div>
     </>
   );

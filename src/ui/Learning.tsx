@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { lite } from "../edition";
 import { useConnection } from "../bridge/browserAI";
 import { silence, useReader } from "../bridge/reader";
@@ -319,14 +320,15 @@ export function English({ g }: { g: Game }) {
             <small className="study-notice">中文将发给 {connection.model}，可能计费</small>
           )}
           {ready && (
-            <button
-              className="action wide translate-action"
+            <Button
+              wide
+              className="translate-action"
               disabled={!g.zhDraft.trim() || busy}
               onClick={() => void ask()}
             >
               {busy ? <LoaderCircle size={16} className="spin" /> : <Languages size={17} />}
               {busy ? "正在翻译…" : "译成英语"}
-            </button>
+            </Button>
           )}
           {g.translation && (
             <article ref={translation} className="word-card translation" aria-live="polite">

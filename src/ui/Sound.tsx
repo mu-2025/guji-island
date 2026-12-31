@@ -1,3 +1,4 @@
+import { SettingsButton } from "./primitives/configuration";
 import {
   Volume2,
   VolumeX,
@@ -134,19 +135,24 @@ export function SoundButton({ wide = false }: { wide?: boolean }) {
   const { muted } = useSound();
   const [open, setOpen] = useState(false);
   const Icon = muted ? VolumeX : Volume2;
+  const trigger = {
+    "aria-label": "声音管理",
+    "aria-haspopup": "dialog",
+    "data-tip": "声音管理",
+    onClick: () => setOpen(true),
+  } as const;
   return (
     <>
-      <button
-        type="button"
-        className={wide ? "action wide pale" : "tool island-sound"}
-        aria-label="声音管理"
-        aria-haspopup="dialog"
-        data-tip="声音管理"
-        onClick={() => setOpen(true)}
-      >
-        <Icon size={20} />
-        {wide && "声音管理"}
-      </button>
+      {wide ? (
+        <SettingsButton wide variant="pale" {...trigger}>
+          <Icon size={20} />
+          声音管理
+        </SettingsButton>
+      ) : (
+        <button type="button" className="tool island-sound" {...trigger}>
+          <Icon size={20} />
+        </button>
+      )}
       {open &&
         createPortal(
           <Sheet title="声音管理" keepReading close={() => setOpen(false)}>

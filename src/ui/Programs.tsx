@@ -1,3 +1,4 @@
+import { Switch } from "./primitives/functional";
 import type { Game } from "../engine/game";
 import { section } from "./Atlas";
 import { Volume2 } from "lucide-react";
@@ -12,18 +13,14 @@ export function Programs({ g, laws = false }: { g: Game; laws?: boolean }) {
           <div className="split">
             <b>{p.name}</b>
             {laws && (
-              <button
-                role="switch"
-                className="switch"
-                aria-label={p.name}
-                aria-checked={p.on}
+              <Switch
+                label={p.name}
+                checked={p.on}
                 disabled={p.result === "对象已移除"}
-                onClick={() =>
-                  g.apply((p.on ? "暂停" : "启用") + p.name, [{ op: "toggle", id: p.id, on: !p.on }])
+                onCheckedChange={(on) =>
+                  g.apply((on ? "启用" : "暂停") + p.name, [{ op: "toggle", id: p.id, on }])
                 }
-              >
-                <i />
-              </button>
+              />
             )}
           </div>
           <p>

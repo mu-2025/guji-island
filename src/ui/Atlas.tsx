@@ -1,3 +1,4 @@
+import { Button, Switch } from "./primitives/functional";
 import { ModelHealth } from "./ModelHealth";
 import { semanticView } from "../engine/living/semantics";
 import { refit, refitOffer } from "../engine/living/refit";
@@ -188,7 +189,7 @@ export function Atlas({ g }: { g: Game }) {
     .sort((a, b) => +(b.id === "guji") - +(a.id === "guji") || b.born - a.born);
   return (
     <>
-      <button className="action wide" onClick={() => g.panel("species")}>
+      <Button wide onClick={() => g.panel("species")}>
         <Shapes size={19} />
         从造物库添加{" "}
         <small>
@@ -197,7 +198,7 @@ export function Atlas({ g }: { g: Game }) {
           种
         </small>
         <Chevron />
-      </button>
+      </Button>
       <Capacity g={g} />
       <ModelHealth g={g} />
       <label className="search">
@@ -341,11 +342,11 @@ export function Detail({ g }: { g: Game }) {
         {!visible(e) && <span>已隐身</span>}
         {e.origin && <span>来自 {one(g.w, e.origin)?.name || e.origin}</span>}
       </div>
-      <button className="action wide" onClick={() => gotoInput(g, g.draft)}>
+      <Button wide onClick={() => gotoInput(g, g.draft)}>
         <AudioLines size={17} />
         对它下指令
         <ArrowRight size={16} />
-      </button>
+      </Button>
       {s.source && <ModelHealth g={g} id={e.id} />}
       {offer && (
         <div className="paper">
@@ -354,8 +355,8 @@ export function Detail({ g }: { g: Game }) {
             可以在本机换上{offer.plan === "fins" ? "鱼鳍和尾鳍" : "翅膀"}
             ，把同批伙伴聚在一起。保留名字和颜色，可撤销。
           </p>
-          <button
-            className="action wide"
+          <Button
+            wide
             disabled={!!g.active || !!g.queue.length || g.switching || g.repair.running}
             onClick={() => {
               try {
@@ -370,12 +371,13 @@ export function Detail({ g }: { g: Game }) {
             <Wrench size={17} />
             {offer.plan === "fins" ? "改成游鱼" : "改成飞鸟"} · {offer.members.length}{" "}
             {offer.plan === "fins" ? "条" : "只"}
-          </button>
+          </Button>
         </div>
       )}
       {peers > 1 && (
-        <button
-          className="action wide pale"
+        <Button
+          wide
+          variant="pale"
           onClick={() => {
             g.panel();
             g.stage?.focus(e.id);
@@ -387,7 +389,7 @@ export function Detail({ g }: { g: Game }) {
             : s.tags.includes("wings")
               ? "跟随鸟群"
               : "跟随同伴"} · {peers} {s.tags.includes("fins") ? "条" : "只"}
-        </button>
+        </Button>
       )}
       {offered.size > 0 && (
         <p>
@@ -398,17 +400,13 @@ export function Detail({ g }: { g: Game }) {
         <div className="paper">
           <div className="split">
             <b>自主决策</b>
-            <button
-              role="switch"
-              className="switch"
-              aria-label="自主决策"
-              aria-checked={!!e.data.autonomy}
-              onClick={() =>
-                g.apply("自主决策", [{ op: "change", id: e.id, data: { autonomy: !e.data.autonomy } }])
+            <Switch
+              label="自主决策"
+              checked={!!e.data.autonomy}
+              onCheckedChange={(on) =>
+                g.apply("自主决策", [{ op: "change", id: e.id, data: { autonomy: on } }])
               }
-            >
-              <i />
-            </button>
+            />
           </div>
           {e.data.autonomy && (
             <p>

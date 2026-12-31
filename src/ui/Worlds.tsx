@@ -1,3 +1,5 @@
+import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
+import { Button } from "./primitives/functional";
 import { StorageSettings } from "./StorageSettings";
 import { EngineVersion } from "./EngineVersion";
 import { VoicePrivacy } from "./VoiceTracks";
@@ -54,8 +56,8 @@ export function Time({ g }: { g: Game }) {
           maxLength={30}
           onChange={(e) => rename(e.target.value)}
         />
-        <button
-          className="action wide"
+        <Button
+          wide
           onClick={() =>
             void g.create(
               name || active.world.name + " · 分支 " + g.metas.length,
@@ -66,20 +68,20 @@ export function Time({ g }: { g: Game }) {
         >
           <GitBranch size={18} />
           进入新分支
-        </button>
+        </Button>
       </>
     );
   return (
     <>
       <div className="split action-row">
-        <button className="action" onClick={() => g.pin("书签 · " + stamp(g.w.minute))}>
+        <Button onClick={() => g.pin("书签 · " + stamp(g.w.minute))}>
           <BookMarked size={16} />
           保存此刻
-        </button>
-        <button className="action pale" onClick={() => set(capture(g.book, "现在"))}>
+        </Button>
+        <Button variant="pale" onClick={() => set(capture(g.book, "现在"))}>
           <GitBranch size={16} />
           从现在分支
-        </button>
+        </Button>
       </div>
       <p>
         可以从任意已保存的时刻开始一条新的时间线。改动之前和每天零点会自动留存，最近 35 个自动存档可用。
@@ -162,10 +164,10 @@ function Backup({ g }: { g: Game }) {
       </summary>
       <p>存档仅保存在此浏览器。换设备或清除数据前，请逐个导出世界。</p>
       <div className="split">
-        <button className="action pale" onClick={() => file.current?.click()}>
+        <SettingsButton variant="pale" onClick={() => file.current?.click()}>
           <Upload size={16} />
           导入副本
-        </button>
+        </SettingsButton>
         <input
           type="file"
           accept=".json"
@@ -177,13 +179,12 @@ function Backup({ g }: { g: Game }) {
             e.target.value = "";
           }}
         />
-        <button
-          className="action"
+        <SettingsButton
           onClick={() => void saveCopy(g).catch(() => g.toast("无法导出，请检查本机存储。"))}
         >
           <Download size={16} />
           导出
-        </button>
+        </SettingsButton>
       </div>
       <p>
         备份包含当前世界、最近对话、回放画面和本机自创物种，不含录音和其他世界的时间线。请只导入自己的备份。
@@ -238,11 +239,11 @@ function DeleteWorld({
         </p>
       </div>
       <div className="repair-actions">
-        <button className="action pale" disabled={busy} onClick={close}>
+        <SettingsButton variant="pale" disabled={busy} onClick={close}>
           取消
-        </button>
-        <button
-          className="action danger"
+        </SettingsButton>
+        <SettingsButton
+          variant="danger"
           disabled={busy}
           onClick={() => {
             setBusy(true);
@@ -250,7 +251,7 @@ function DeleteWorld({
           }}
         >
           {busy ? "正在删除…" : "删除世界"}
-        </button>
+        </SettingsButton>
       </div>
     </dialog>,
     document.body,
@@ -304,8 +305,7 @@ function WorldList({ g }: { g: Game }) {
               onChange={(e) => setTitle(e.target.value)}
               maxLength={30}
             />
-            <button
-              className="action"
+            <SettingsButton
               disabled={!title.trim() || title === g.w.name}
               onClick={() => {
                 g.rename(title);
@@ -314,7 +314,7 @@ function WorldList({ g }: { g: Game }) {
               }}
             >
               改名
-            </button>
+            </SettingsButton>
           </div>
         )}
       </div>
@@ -501,16 +501,12 @@ export function Worlds({ g }: { g: Game }) {
                     在左上角显示帧率和造物负载。内存仅为浏览器估算的 JS 堆用量，部分浏览器不提供。
                   </p>
                 </div>
-                <button
-                  className="switch"
-                  role="switch"
-                  aria-label="性能监测"
+                <SettingsSwitch
+                  label="性能监测"
                   aria-describedby="performance-hint"
-                  aria-checked={g.performanceMonitor}
-                  onClick={g.togglePerformance}
-                >
-                  <i />
-                </button>
+                  checked={g.performanceMonitor}
+                  onCheckedChange={g.togglePerformance}
+                />
               </div>
             </div>
           </section>
@@ -527,15 +523,11 @@ export function Worlds({ g }: { g: Game }) {
                   <b>显示中文翻译</b>
                   <p>在咕叽的英文回复下显示中文译文。</p>
                 </div>
-                <button
-                  className="switch"
-                  role="switch"
-                  aria-label="显示中文翻译"
-                  aria-checked={g.cn}
-                  onClick={g.toggleChinese}
-                >
-                  <i />
-                </button>
+                <SettingsSwitch
+                  label="显示中文翻译"
+                  checked={g.cn}
+                  onCheckedChange={g.toggleChinese}
+                />
               </div>
               {lite ? <AISettings g={g} panel /> : <VoicePrivacy g={g} />}
             </div>

@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { semanticView } from "../engine/living/semantics";
 import { useState } from "react";
 import { visible, type World, type Change, type Scalar } from "../engine/types";
@@ -90,9 +91,9 @@ export function RelationEditor({
           <option value="once">只执行一次，持续 3 分钟</option>
         </select>
       </label>
-      <button className="action" disabled={!src || !dest} onClick={create}>
+      <Button disabled={!src || !dest} onClick={create}>
         {type === "once" ? "加入指令" : "添加法则"}
-      </button>
+      </Button>
     </details>
   );
 }

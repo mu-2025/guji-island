@@ -1,3 +1,4 @@
+import { Button } from "./primitives/functional";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
@@ -670,76 +671,76 @@ export function ClipPanel({
       <div className="repair-actions">
         {phase === "idle" && (
           <>
-            <button className="action pale" onClick={closeDialog}>
+            <Button variant="pale" onClick={closeDialog}>
               关闭
-            </button>
-            <button className="action" onClick={start}>
+            </Button>
+            <Button onClick={start}>
               开始录制
-            </button>
+            </Button>
           </>
         )}
         {phase === "countdown" && (
           <>
-            <button className="action pale" onClick={cancel}>
+            <Button variant="pale" onClick={cancel}>
               取消录制
-            </button>
-            <button className="action" disabled>
+            </Button>
+            <Button disabled>
               准备中…
-            </button>
+            </Button>
           </>
         )}
         {phase === "recording" && (
           <>
-            <button className="action pale" onClick={cancel}>
+            <Button variant="pale" onClick={cancel}>
               取消录制
-            </button>
-            <button className="action pale" onClick={pause} aria-label="暂停录制">
+            </Button>
+            <Button variant="pale" onClick={pause} aria-label="暂停录制">
               暂停
-            </button>
-            <button className="action" onClick={stop}>
+            </Button>
+            <Button onClick={stop}>
               停止录制
-            </button>
+            </Button>
           </>
         )}
         {phase === "paused" && (
           <>
-            <button className="action pale" onClick={cancel}>
+            <Button variant="pale" onClick={cancel}>
               取消录制
-            </button>
-            <button className="action pale" onClick={resume} aria-label="继续录制">
+            </Button>
+            <Button variant="pale" onClick={resume} aria-label="继续录制">
               继续
-            </button>
-            <button className="action" onClick={stop}>
+            </Button>
+            <Button onClick={stop}>
               停止录制
-            </button>
+            </Button>
           </>
         )}
         {phase === "finishing" && (
           <>
-            <button className="action pale" disabled>
+            <Button variant="pale" disabled>
               取消录制
-            </button>
-            <button className="action" disabled>
+            </Button>
+            <Button disabled>
               正在完成…
-            </button>
+            </Button>
           </>
         )}
         {phase === "done" && (
           <>
-            <button className="action pale" disabled={sharing} onClick={closeDialog}>
+            <Button variant="pale" disabled={sharing} onClick={closeDialog}>
               关闭
-            </button>
-            <button className="action pale" disabled={sharing} onClick={again}>
+            </Button>
+            <Button variant="pale" disabled={sharing} onClick={again}>
               重新录制
-            </button>
+            </Button>
             {shareable && (
-              <button className="action pale" disabled={sharing} onClick={share}>
+              <Button variant="pale" disabled={sharing} onClick={share}>
                 {sharing ? "正在分享…" : "分享短片"}
-              </button>
+              </Button>
             )}
-            <button className="action" disabled={sharing} onClick={save}>
+            <Button disabled={sharing} onClick={save}>
               保存 {result?.ext.toUpperCase() ?? "视频"}
-            </button>
+            </Button>
           </>
         )}
       </div>
