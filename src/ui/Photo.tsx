@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
 import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
+import { canShareFile, shareFile } from "./share";
 import "./photo.css";
 
 function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean, caption: string) {
@@ -29,7 +30,8 @@ export function PhotoPanel({
   const preview = useRef<HTMLCanvasElement>(null);
   const [shot] = useState(() => g.stage?.snapshot() ?? source);
   const [watermark, setWatermark] = useState(true);
-  const [busy, setBusy] = useState<"save" | "copy" | null>(null);
+  const [busy, setBusy] = useState<"save" | "copy" | "share" | null>(null);
+  const [shareable] = useState(() => canShareFile({ name: "photo.png", type: "image/png" }));
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   const [info] = useState<PhotoInfo>(() => {
     const w = g.w;
@@ -99,6 +101,28 @@ export function PhotoPanel({
       );
     }, "image/png");
   };
+  const share = () => {
+    const target = preview.current;
+    if (!target || busy) return;
+    setStatus(undefined);
+    setBusy("share");
+    target.toBlob((blob) => {
+      if (!blob) {
+        setBusy(null);
+        setStatus({ text: "图片生成失败，请重试。", error: true });
+        return;
+      }
+      const name = baseName(info.name, info.minute);
+      shareFile(new File([blob], name + ".png", { type: "image/png" }), name).then((result) => {
+        setBusy(null);
+        if (result === "shared") setStatus({ text: "图片已分享。" });
+        else if (result === "cancelled") setStatus({ text: "已取消分享，可继续保存或复制。" });
+        else if (result === "unsupported")
+          setStatus({ text: "当前浏览器不支持分享图片，请使用保存图片或复制图片。", error: true });
+        else setStatus({ text: "分享失败，请重试或使用保存图片。", error: true });
+      });
+    }, "image/png");
+  };
   return (
     <>
       <div className="repair-content photo-content">
@@ -130,7 +154,9 @@ export function PhotoPanel({
             />
           </label>
         )}
-        <p>图片只在本机生成，不会上传。进入沉浸模式隐藏界面后再拍，画面会更干净。</p>
+        <p>
+          图片只在本机生成，不会上传；分享时会打开系统分享面板，由你选择目标应用。进入沉浸模式隐藏界面后再拍，画面会更干净。
+        </p>
       </div>
       {status && (
         <p
@@ -148,6 +174,11 @@ export function PhotoPanel({
         <button className="action pale" disabled={!!busy} onClick={copy}>
           {busy === "copy" ? "正在复制…" : "复制图片"}
         </button>
+        {shareable && (
+          <button className="action pale" disabled={!!busy} onClick={share}>
+            {busy === "share" ? "正在分享…" : "分享图片"}
+          </button>
+        )}
         <button className="action" disabled={!!busy} onClick={save}>
           {busy === "save" ? "正在保存…" : "保存图片"}
         </button>

@@ -4,6 +4,7 @@ import { sky, skies, stamp } from "../engine/types";
 import { captureAudio, useSound } from "../audio/mix";
 import { videoExt, videoMime } from "../cinema/format";
 import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
+import { canShareFile, shareFile } from "./share";
 import "./clip.css";
 
 type ClipRatio = "source" | "wide" | "tall";
@@ -305,6 +306,7 @@ export function ClipPanel({
   const [countdown, setCountdown] = useState(3);
   const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<ClipResult & { url: string }>();
+  const [sharing, setSharing] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   useEffect(() => {
     const activeRecording =
@@ -457,6 +459,7 @@ export function ClipPanel({
     release(0);
     saved.current = false;
     setResult(undefined);
+    setSharing(false);
     setCountdown(3);
     setElapsed(0);
     setPhase("idle");
@@ -473,6 +476,25 @@ export function ClipPanel({
     g.toast("短片已保存。");
     closeDialog();
   };
+  const share = async () => {
+    if (!result || sharing) return;
+    setSharing(true);
+    const name = baseName(info.name, info.minute);
+    const type = result.blob.type || (result.ext === "mp4" ? "video/mp4" : "video/webm");
+    const outcome = await shareFile(new File([result.blob], name + "." + result.ext, { type }), name);
+    setSharing(false);
+    if (outcome === "shared") g.toast("短片已分享。");
+    else if (outcome === "cancelled") g.toast("已取消分享。");
+    else if (outcome === "unsupported")
+      setStatus({ text: "当前浏览器不支持分享短片，请使用保存按钮。", error: true });
+    else setStatus({ text: "分享失败，请重试或保存短片。", error: true });
+  };
+  const shareable =
+    !!result &&
+    canShareFile({
+      name: "clip." + result.ext,
+      type: result.blob.type || (result.ext === "mp4" ? "video/mp4" : "video/webm"),
+    });
   const remaining = limit != null ? Math.max(0, Math.ceil(limit - elapsed)) : 0;
   const line =
     phase === "countdown"
@@ -598,8 +620,8 @@ export function ClipPanel({
               </label>
             )}
             <p>
-              短片只在本机生成，不会上传。开始前会倒计时 3 秒，录制中可暂停或继续；自由录制最长 2
-              分钟，保持页面前台直到录制结束。
+              短片只在本机生成，不会上传；分享时会打开系统分享面板，由你选择目标应用。开始前会倒计时
+              3 秒，录制中可暂停或继续；自由录制最长 2 分钟，保持页面前台直到录制结束。
             </p>
           </>
         )}
@@ -678,13 +700,18 @@ export function ClipPanel({
         )}
         {phase === "done" && (
           <>
-            <button className="action pale" onClick={closeDialog}>
+            <button className="action pale" disabled={sharing} onClick={closeDialog}>
               关闭
             </button>
-            <button className="action pale" onClick={again}>
+            <button className="action pale" disabled={sharing} onClick={again}>
               重新录制
             </button>
-            <button className="action" onClick={save}>
+            {shareable && (
+              <button className="action pale" disabled={sharing} onClick={share}>
+                {sharing ? "正在分享…" : "分享短片"}
+              </button>
+            )}
+            <button className="action" disabled={sharing} onClick={save}>
               保存 {result?.ext.toUpperCase() ?? "视频"}
             </button>
           </>

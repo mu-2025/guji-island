@@ -88,3 +88,19 @@ dialog.repair.photo-dialog {
   background: #fdeee8;
   color: #a34a25;
 }
+dialog.repair.photo-dialog:not(.capture-recording) .repair-actions {
+  flex-wrap: wrap;
+}
+dialog.repair.photo-dialog:not(.capture-recording) .repair-actions button,
+dialog.repair.photo-dialog:not(.capture-recording) .repair-actions button:first-child:not(:last-child),
+dialog.repair.photo-dialog:not(.capture-recording) .repair-actions button:last-child {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  dialog.repair.photo-dialog:not(.capture-recording) .repair-actions button,
+  dialog.repair.photo-dialog:not(.capture-recording) .repair-actions button:first-child:not(:last-child),
+  dialog.repair.photo-dialog:not(.capture-recording) .repair-actions button:last-child {
+    flex-basis: calc(50% - 5px);
+  }
+}
