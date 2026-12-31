@@ -1,21 +1,21 @@
 name: Deploy Cloudflare
-run-name: ${{ inputs.publish_sha && '发布' || '预检' }} · CI run ${{ inputs.run_id }} · ${{ inputs.publish_sha }}
+run-name: ${{ inputs.dry_run && '仅预检' || '发布' }} · ${{ inputs.publish_sha || github.sha }}
 on:
   workflow_dispatch:
     inputs:
-      run_id:
-        description: '成功的 main 构建运行 ID（Actions 链接末尾的数字）'
-        type: string
-        required: true
-      workers_free:
-        description: '已核实目标账户为 Workers Free，启用免费听写和朗读。未确认请留空，使用浏览器语音'
-        type: boolean
-        default: false
       publish_sha:
-        description: '留空仅预检。确认发布时填写目标构建的完整 40 位提交号'
+        description: '留空发布 main 最新版。指定版本可填完整 40 位提交号'
         type: string
         required: false
         default: ''
+      dry_run:
+        description: '仅预检，不发布'
+        type: boolean
+        default: false
+      workers_free:
+        description: '启用云端听写和朗读（仅限已核实的 Workers Free 账户）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
   release:
     if: github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 32
     environment:
       name: cloudflare-production
       # The dispatched ref may differ from the selected build. Record the real SHA in the summary.
@@ -43,13 +43,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify CI artifact and stage static files
+      - name: Wait for main CI, verify artifact and stage static files
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_ID: ${{ inputs.run_id }}
-          EXPECTED_SHA: ${{ inputs.publish_sha }}
+          EXPECTED_SHA: ${{ inputs.publish_sha || github.sha }}
         run: |
-          python3 -m scripts.deploy_lite "$BUILD_ID" --stage "$RUNNER_TEMP/island" --expect "$EXPECTED_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -m scripts.deploy_lite --stage "$RUNNER_TEMP/island" --expect "$EXPECTED_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -61,7 +60,7 @@ jobs:
           "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --dry-run
           echo "预检通过，目标 Worker 为 guji-island。" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish confirmed build
-        if: inputs.publish_sha != ''
+        if: ${{ !inputs.dry_run }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

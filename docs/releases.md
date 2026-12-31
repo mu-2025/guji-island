@@ -22,8 +22,8 @@
 
 ## 单独发布 Cloudflare
 
-1. 从成功的主线构建链接取得运行 ID，在 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml) 选择 main，填写运行 ID，留空提交号执行预检。核对预检摘要里的完整提交号、上一个线上版本与预期变更，取得该版本的单独发布确认。未确认时到此为止。
-2. 重新点击 Run workflow，填写同一运行 ID 和确认的完整提交号。云端语音默认关闭。仅在核对目标账户使用 Workers Free 后勾选 `workers_free` 启用，详见[费用控制](cloudflare.md#云端语音与费用)。GitHub 托管的运行器会校验原始轻量版产物、预检并发布。无需本机下载或重新构建。凭据仅配置在受限的 GitHub 环境中，详见[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)。
+1. 核对目标提交、上一个线上版本与预期变更，取得该版本的单独发布确认。需要先检查时，勾选「仅预检，不发布」，在运行摘要里核对完整提交号、产物 ID 和校验值。
+2. 打开 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml)，选择 `main`。**保持默认值并点击 Run workflow 会发布触发时的 main 最新提交。** 如果只获准发布特定提交，请填入已确认的完整 40 位提交号。工作流会等待对应的主线构建通过，校验产物并预检，全部通过后才会部署。云端语音默认关闭，仅在核实账户为 Workers Free 后勾选。详见[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)。
 3. 在[官方站点](https://guji-island.online/)验证首页、进入小岛、造物、刷新及旧档兼容性，记录提交号和 Cloudflare 版本。确认[旧官网](https://island.musama.tech/)通过 302 跳转到新站，且[旧存档入口](https://island.musama.tech/?legacy=1)仍能在原域名打开。失败时先保留现场，回滚或重新发布也需单独确认。
 
 ## 维护规则
