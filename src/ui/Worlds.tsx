@@ -25,9 +25,11 @@ import {
   MessageCircle,
   Monitor,
   Plus,
+  Search,
   Settings2,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -36,6 +38,7 @@ import { BACKUP_APP } from "../engine/backup";
 import { capture, getTake } from "../engine/storage";
 import { type Snapshot, stamp } from "../engine/types";
 import { Back, Chevron, section } from "./Atlas";
+import { Highlight } from "./primitives/Highlight";
 export function Time({ g }: { g: Game }) {
   const [active, set] = useState<Snapshot>();
   const [name, rename] = useState("");
@@ -265,7 +268,15 @@ function WorldList({ g }: { g: Game }) {
   const [editing, edit] = useState(false);
   const [title, setTitle] = useState(g.w.name);
   const [removing, setRemoving] = useState<{ id: string; title: string; current: boolean }>();
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
+  const searchInput = useRef<HTMLInputElement>(null);
   const others = g.metas.filter((m) => m.id !== g.book.id);
+  const needle = query.trim().toLowerCase();
+  const byName = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, "zh");
+  const shown = others
+    .filter((m) => !needle || m.title.toLowerCase().includes(needle))
+    .sort((a, b) => (sort === "name" ? byName(a, b) : b.saved - a.saved || byName(a, b)));
   return (
     <>
       <div className="current-world">
@@ -326,7 +337,68 @@ function WorldList({ g }: { g: Game }) {
         <>
           {section("切换世界与分支")}
           <p>切换世界会取消未完成的创作。</p>
-          {others.map((m) => (
+          <div className="world-filter">
+            <label className="search world-search">
+              <Search size={15} aria-hidden />
+              <input
+                ref={searchInput}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && query) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setQuery("");
+                  }
+                }}
+                aria-label="搜索世界与分支"
+                placeholder="搜索世界或分支名称"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="world-search-clear"
+                  aria-label="清除搜索"
+                  onClick={() => {
+                    setQuery("");
+                    searchInput.current?.focus();
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </label>
+            <div className="world-sorts" role="group" aria-label="排序世界">
+              {(
+                [
+                  ["recent", "最近保存"],
+                  ["name", "名称"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={sort === value}
+                  onClick={() => setSort(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {needle && (
+            <p
+              className={shown.length > 0 ? "world-result" : "world-empty"}
+              role="status"
+              aria-live="polite"
+            >
+              {shown.length > 0
+                ? `找到 ${shown.length} 个世界或分支。`
+                : "没有找到匹配的世界或分支。"}
+            </p>
+          )}
+          {shown.map((m) => (
             <div className="world-row" key={m.id}>
               <button
                 className="row"
@@ -336,7 +408,9 @@ function WorldList({ g }: { g: Game }) {
               >
                 <i className="emblem">{m.from ? <GitBranch size={19} /> : <CloudSun size={19} />}</i>
                 <div>
-                  <b>{m.title}</b>
+                  <b>
+                    <Highlight text={m.title} needle={needle} />
+                  </b>
                   <small>
                     {stamp(m.time)} · {m.count} 个实体
                   </small>

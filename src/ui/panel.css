@@ -649,6 +649,101 @@ pre {
 .current-world .inline {
   margin-bottom: 0;
 }
+.world-filter {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 10px;
+}
+.world-filter .world-search {
+  margin: 0;
+  padding: 0 11px;
+  min-height: 34px;
+  border-radius: 999px;
+  border-color: #d8e5dd;
+  background: #fff;
+  font-size: 13px;
+  gap: 7px;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.world-filter .world-search:focus-within {
+  border-color: #78bba5;
+  box-shadow: 0 0 0 3px #1884721f;
+}
+.world-filter .world-search > svg {
+  flex: none;
+  color: #7d9c8f;
+}
+.world-filter .world-search input {
+  font-size: 13.5px;
+}
+.world-filter .world-search input::placeholder {
+  color: #93a99f;
+}
+.world-filter .world-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.world-search-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f0f5f1;
+  color: #6f8b80;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.world-search-clear:hover {
+  background: #e1efe6;
+  color: var(--teal);
+}
+.world-filter .world-sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.world-filter .world-sorts button {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #eef3ee;
+  color: #6f8b80;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.world-filter .world-sorts button:hover {
+  background: #e3efe7;
+  color: var(--teal);
+}
+.world-filter .world-sorts button[aria-pressed="true"] {
+  border-color: #b9e2cf;
+  background: #def2e8;
+  color: var(--teal);
+  font-weight: 700;
+  box-shadow: none;
+}
+.shelf .world-result {
+  margin: 0 0 8px;
+  color: #6f8b80;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.shelf .world-empty {
+  margin: 14px 0;
+  color: var(--dim);
+  text-align: center;
+}
 .world-row {
   display: flex;
   align-items: center;
