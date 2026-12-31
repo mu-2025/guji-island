@@ -232,12 +232,14 @@ export function ClipPanel({
   close,
   active = true,
   onBusyChange,
+  onCollapsedChange,
 }: {
   g: Game;
   source: HTMLCanvasElement;
   close: () => void;
   active?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onCollapsedChange?: (collapsed: boolean) => void;
 }) {
   const preview = useRef<HTMLCanvasElement>(null);
   const session = useRef<ClipSession | undefined>(undefined);
@@ -262,8 +264,10 @@ export function ClipPanel({
   const [result, setResult] = useState<ClipResult & { url: string }>();
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   useEffect(() => {
-    onBusyChange?.(phase === "recording" || phase === "finishing");
-  }, [phase, onBusyChange]);
+    const activeRecording = phase === "recording" || phase === "finishing";
+    onBusyChange?.(activeRecording);
+    onCollapsedChange?.(activeRecording);
+  }, [phase, onBusyChange, onCollapsedChange]);
   const release = (delay: number) => {
     const current = url.current;
     url.current = undefined;

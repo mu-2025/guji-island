@@ -132,6 +132,7 @@ function App() {
   }>();
   const openCapture = useCallback((tab: CaptureTab = "photo") => {
     if (g.recording || g.switching || g.arriving) return;
+    if (document.querySelector(".capture-recording")) return;
     const canvas = g.stage?.gl.domElement;
     if (!canvas) return g.toast("画面还没有准备好，请稍候再试。");
     setCapture({ source: canvas, tab });
@@ -152,7 +153,10 @@ function App() {
   }, [canEdit]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
+      const open = document.querySelector("dialog[open]");
+      const recordingClip = !!open?.classList.contains("capture-recording");
+      if (open && !recordingClip) return;
+      if (recordingClip && e.key === "Escape") return;
       if (g.status !== "ready") return;
       if (g.tab === "map" || g.repair.issue || g.reel || g.active?.removal) return;
       if (g.dragging) {
