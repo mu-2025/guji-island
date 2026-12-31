@@ -87,10 +87,10 @@ export function Switchboard({
           </button>
         ))}
       </div>
-      {playtest && (
+      {playtest && !finished && (
         <p className="policy-note">
           {locked
-            ? "法则正在接管。可以暂停、看账单或重置。"
+            ? "开局设置已锁定。可以暂停、看账单或重置。"
             : "选一个默认顺序。想让顺序随时间改变，可以用「编辑法则」。"}
         </p>
       )}
@@ -146,7 +146,10 @@ export function Switchboard({
       {!!night.world.programs?.length && (
         <p>
           已保存 {night.world.programs.length} 条法则，启用{" "}
-          {night.world.programs.filter((p) => p.on).length} 条。实际结果见账单。
+          {night.world.programs.filter((p) => p.on).length} 条。
+          {night.world.programs.every((p) => p.result === "已到期")
+            ? "法则已到期，恢复默认配电顺序。"
+            : "实际结果见账单。"}
         </p>
       )}
       {draft ? (
@@ -158,7 +161,7 @@ export function Switchboard({
           </button>
         </div>
       ) : (
-        !locked && (
+        (!locked || finished) && (
           <p>
             {finished
               ? "本轮已结束，重置可以从入夜重新开始。"

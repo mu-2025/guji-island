@@ -63,8 +63,9 @@ async (page) => {
   check((await button("编辑法则").isDisabled()) && (await button("轮换").isDisabled()), "automatic run");
   await button("这一晚结束了").waitFor({ timeout: 9000 });
   check((await page.locator(".evening-goal").innerText()).includes("挑战成功"), "timed rule completion");
+  check((await page.locator(".switchboard").innerText()).includes("法则已到期"), "expired rule status");
   await button("重置").click();
   await button("确认重置").click();
   check((await level.isEnabled()) && (await button("编辑法则").isEnabled()), "reset");
   return { viewports: 6, clock: await page.locator(".night-clock").innerText() };
-};
+}
