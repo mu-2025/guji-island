@@ -104,6 +104,25 @@
   font-weight: 650;
   cursor: pointer;
 }
+.resident-goal .recall-reason {
+  background: #fff1d3;
+  color: #724712;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.resident-goal .memory-item {
+  padding: 10px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 8px 0;
+}
+.resident-goal .memory-item p {
+  margin: 5px 0;
+}
+.recent-events .wide {
+  margin: 4px 0;
+}
 .resident-goal details {
   font-size: 13px;
   margin-top: 10px;

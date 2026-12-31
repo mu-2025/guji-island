@@ -12,6 +12,7 @@ import { explainPort, intentName } from "../engine/living/mission-labels";
 import { island, terrain } from "../engine/living/perception";
 import { identity } from "../engine/living/ports";
 import { Button } from "./primitives/functional";
+import { RecentExperience } from "./RecentExperience";
 
 const targets = { forage: "吃到果实", battery: "充电", moonlight: "吸收月光", custom: "收集自定资源" };
 const equipment = { rack: "提供水桶", well: "提供井水", tree: "浇水后结果", snack: "提供现成果实" };
@@ -361,9 +362,10 @@ export function ResidentGoal({ g, e }: { g: Game; e: Entity }) {
         </p>
       )}
       {m.nutrition && !!carrying && <p>随身携带 · {water ? "一桶水" : "空水桶"}</p>}
+      <RecentExperience key={e.port.binding} g={g} e={e} reason={view?.reason} />
       {latest && (
         <p>
-          最近一次 · {stamp(latest.time)}
+          上次结果 · {stamp(latest.time)}
           <br />
           {latest.title}
         </p>

@@ -7,8 +7,10 @@ import { plan, snapshot } from "./planning.mjs";
 import { settleResident } from "./settlement";
 import type { Plan } from "./brain";
 import { intentName, explainPort } from "./mission-labels";
+import { noteEffort, experiences } from "./experience";
+import { reconsider } from "./reconsider";
 
-function estimate(e: Entity, view: ActionView, map: MapView, mission: Mission) {
+function estimate(e: Entity, view: ActionView, map: MapView, mission: Mission, successful?: string) {
   const desired = goal(view, mission.catalog, mission.demand);
   if (view.stock[desired.key] < desired.minimum) {
     // A valid but empty shop cannot make a rejected meal reachable. Only
@@ -45,7 +47,7 @@ function estimate(e: Entity, view: ActionView, map: MapView, mission: Mission) {
   const actions = view.actions.map((a) => ({
     ...a,
     ...(a.approach && pace > 0 ? { initialTravel: Math.ceil(a.approach / pace) } : {}),
-    ...(prefer && a.target.id === prefer.id && a.target.binding === prefer.binding
+    ...((prefer ? a.target.id === prefer.id && a.target.binding === prefer.binding : a.id === successful)
       ? { favor: true }
       : {}),
   }));
@@ -56,32 +58,66 @@ function estimate(e: Entity, view: ActionView, map: MapView, mission: Mission) {
 export function forecast(w: World, e: Entity, map: MapView, choose?: ResidentOptions["nominate"]) {
   const mission = e.port!.profile.mission!;
   const { view, rejected, exceeded } = inspectPorts(w, e, mission.catalog, map);
-  const reference = exceeded
+  const recent = experiences(w, view.actor).filter((m) => view.actions.some((a) => a.id === m.action));
+  const success = recent.find(
+    (m) => m.outcome === "completed" && recent.find((x) => x.action === m.action) === m,
+  );
+  let reference = exceeded
     ? { status: "budget" as const, expanded: 0 }
-    : estimate(e, view, map, mission);
+    : estimate(e, view, map, mission, success?.action);
   let selected: Offer | undefined;
+  let reason: (typeof recent)[number] | undefined;
   let fallback = false;
   let idle: Status = "unavailable";
   if (reference.status !== "ready") idle = reference.status;
   else if (!reference.steps.length) idle = "satisfied";
   else {
-    const first = reference.steps[0];
+    let first = reference.steps[0];
+    const original = reference;
+    // Only replace an exchange for the goal itself. The alternative must
+    // be able to cover the remaining demand on its own, within the cap.
+    const alt = reconsider(view, mission.demand, first, recent);
+    const candidate = alt && view.actions.find((a) => a.id === alt.proposal.action);
+    const observed = alt && recent.find((m) => m.event === alt.event);
+    if (candidate && observed) {
+      const alternative = estimate(e, { ...view, actions: [candidate] }, map, mission);
+      const tolerance = observed.expires - observed.minute - 1;
+      if (
+        alternative.status === "ready" &&
+        alternative.steps[0] === candidate.id &&
+        alternative.cost <= reference.cost + tolerance
+      ) {
+        reason = observed;
+        first = candidate.id;
+        reference = alternative;
+      }
+    }
     selected = view.actions.find((a) => a.id === first);
     if (choose)
       try {
-        const suggestion = choose(structuredClone(view), structuredClone(mission.demand), first);
+        const suggestion = choose(
+          structuredClone(view),
+          structuredClone(mission.demand),
+          first,
+          structuredClone(recent),
+        );
         const valid =
           suggestion && isCurrent(w, e, suggestion)
             ? view.actions.find((a) => a.id === suggestion.action && !a.unavailable)
             : undefined;
-        if (valid) selected = valid;
-        else fallback = true;
+        if (valid) {
+          if (valid.id !== first) {
+            reason = undefined;
+            reference = original;
+          }
+          selected = valid;
+        } else fallback = true;
       } catch {
         fallback = true;
       }
   }
   const path = selected ? reach(map, view.at).path(selected.site) : [];
-  return { view, reference, rejected, selected, idle, path, fallback };
+  return { view, reference, rejected, selected, idle, path, fallback, reason };
 }
 
 export function prepareStep(
@@ -133,6 +169,7 @@ export function commitStep(
       occupied,
       stage === "held" ? new Set(assisted).add(e.id) : assisted,
     );
+    noteEffort(w, e, receipt);
     options?.actions?.push(receipt);
     return { intent: base.intent, target: base.goal?.id, result };
   }
@@ -153,7 +190,15 @@ export function commitStep(
   else if (result === "held") receipt.status = "held";
   else receipt = settlePort(w, e, mission.catalog, lib, map.h, nominate(current.view, offer.id));
 
-  e.mind!.why = (destination.name + " · " + name + " · " + explainPort(receipt.status)).slice(0, 240);
+  noteEffort(w, e, receipt);
+  e.mind!.why = (
+    (current.reason ? "上次落空，换一处试试。" : "") +
+    destination.name +
+    " · " +
+    name +
+    " · " +
+    explainPort(receipt.status)
+  ).slice(0, 240);
   options?.actions?.push(receipt);
   const status =
     receipt.status === "completed"

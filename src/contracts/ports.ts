@@ -41,6 +41,8 @@ export type Ability = {
   harvest?: Resource;
 };
 export type PortState = {
+  trip?: { action: string; start: number; last: number; walking: number };
+  recollections?: Experience[];
   binding: string;
   profile: Ability;
   portMinute?: string;
@@ -48,6 +50,7 @@ export type PortState = {
   portElapsed?: number;
 };
 export type AbilityEdit =
+  | { kind: "forget"; binding: string }
   | { kind: "install"; profile: Ability }
   | { kind: "supply"; binding: string; key: string; amount: number }
   | { kind: "detach"; binding: string };
@@ -118,6 +121,7 @@ export type ActionReceipt = {
 };
 
 export type PortEvent = {
+  effort?: { minutes: number; walking: number };
   version: 1;
   actor: Instance;
   target: Instance;

@@ -14,6 +14,7 @@ import { forkSnapshot } from "./snapshots";
 import { splitRecords } from "./records";
 import { native, start } from "./library";
 import { gardenWorld } from "./living/garden-world";
+import { sharedMarket } from "./living/shared-market";
 import { CreationQueue, type Task } from "./queue";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
@@ -485,15 +486,16 @@ export class Game {
       this.toast("已另存分支，原来的世界还在。");
     }
   }
-  async createGarden(name: string) {
+  async createGarden(name: string, market = false) {
     if (this.maintenanceBlocked) {
       this.toast("请先结束创作、回放或修复。");
       return;
     }
     await this.persist();
-    const world = gardenWorld(name.trim().slice(0, 30) || "第一颗果实");
+    const title = name.trim().slice(0, 30);
+    const world = market ? sharedMarket(title || "最后一份果实") : gardenWorld(title || "第一颗果实");
     await this.openBook({ id: store.uuid(), world, paused: true }, true);
-    this.select("pilot", true);
+    this.select(market ? "b" : "pilot", true);
   }
   rename(name: string) {
     if (!name.trim()) return;

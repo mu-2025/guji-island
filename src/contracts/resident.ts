@@ -1,4 +1,4 @@
-import type { Nomination, ActionView, Demand, ActionReceipt } from "./ports";
+import type { Nomination, ActionView, Demand, ActionReceipt, Experience } from "./ports";
 // Local, synchronous extension point for trusted application code only.
 // No world references, executable input, player names, script sources or full paths.
 export type Need = "eat" | "drink" | "rest" | "shelter" | "warm" | "greet" | "flee";
@@ -32,7 +32,12 @@ export type Receipt = Frame &
   }>;
 export interface ResidentOptions {
   choose?: ResidentPolicy;
-  nominate?: (view: ActionView, demand: Demand, first: string) => Nomination | undefined;
+  nominate?: (
+    view: ActionView,
+    demand: Demand,
+    first: string,
+    recent: readonly Experience[],
+  ) => Nomination | undefined;
   actions?: ActionReceipt[];
   // Caller-owned output for this step. Never stored in the world.
   receipts?: Receipt[];
