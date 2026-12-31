@@ -1,3 +1,4 @@
+import type { Quality } from "../art/quality";
 import type { Tone } from "../bridge/reader";
 import type { Saved } from "../bridge/english";
 
@@ -6,7 +7,6 @@ export const profileId = profile && /^[a-z0-9-]{1,36}$/.test(profile) ? profile 
 
 // Independent of worlds, so the home page can load settings without opening a game.
 // Each setting has its own key. Adding a preference doesn't require a DB upgrade.
-export type Quality = "auto" | "high" | "low";
 export type CapturePrefs = {
   photoWatermark: boolean;
   clipLimit: number | null;

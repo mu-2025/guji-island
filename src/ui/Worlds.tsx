@@ -4,6 +4,8 @@ import { StorageSettings } from "./StorageSettings";
 import { EngineVersion } from "./EngineVersion";
 import { VoicePrivacy } from "./VoiceTracks";
 import { AISettings } from "./AISettings";
+import { QUALITY_MODES } from "../art/quality";
+import { QUALITY_LABELS } from "./qualityLabels";
 import { lite } from "../edition";
 import {
   BookMarked,
@@ -473,19 +475,13 @@ export function Worlds({ g }: { g: Game }) {
                     aria-label="画质"
                     aria-describedby="quality-hint"
                   >
-                    {(
-                      [
-                        ["auto", "自动"],
-                        ["high", "高"],
-                        ["low", "低"],
-                      ] as const
-                    ).map(([value, label]) => (
+                    {QUALITY_MODES.map((value) => (
                       <button
                         key={value}
                         aria-pressed={g.quality === value}
                         onClick={() => g.setQuality(value)}
                       >
-                        {label}
+                        {QUALITY_LABELS[value]}
                       </button>
                     ))}
                   </div>

@@ -1,8 +1,7 @@
 import * as T from "three";
 import { IslandBatches } from "./batches";
 import { FrameRate } from "./frame-rate";
-import { AdaptiveQuality, pixelRatioFor, QUALITY_PRESETS, type QualityLevel } from "./quality";
-import type { Quality } from "../engine/settings";
+import { AdaptiveQuality, pixelRatioFor, Quality, QUALITY_PRESETS, type QualityLevel } from "./quality";
 import { overview } from "./framing";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
@@ -76,8 +75,8 @@ export class Stage {
   private arrival: "initial" | "loading" | "draw" | "done" = "initial";
   private batches = new IslandBatches();
   private rate = new FrameRate();
-  private quality: Quality = "auto";
-  private level: QualityLevel = "high";
+  private quality: Quality = Quality.Auto;
+  private level: QualityLevel = Quality.High;
   private adaptive = new AdaptiveQuality();
   private prev = 0;
   private anim = 0;
@@ -252,7 +251,8 @@ export class Stage {
   }
   setQuality(quality: Quality) {
     this.quality = quality;
-    this.level = quality === "low" ? "low" : "high";
+    this.level = quality === Quality.Auto ? Quality.High : quality;
+    this.rate.reset();
     this.adaptive.reset(this.level);
     this.applyQuality();
   }
@@ -271,7 +271,7 @@ export class Stage {
     }
   }
   private autoQuality = (fps: number) => {
-    if (this.quality !== "auto") return;
+    if (this.quality !== Quality.Auto) return;
     const next = this.adaptive.sample(fps);
     if (!next || next === this.level) return;
     this.level = next;

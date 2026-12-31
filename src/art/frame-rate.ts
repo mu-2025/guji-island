@@ -11,7 +11,6 @@ export class FrameRate {
   };
 
   sample(now: number, notify: () => boolean, report?: (fps: number) => void) {
-    if (this.warned) return;
     if (this.start === undefined) {
       this.start = now;
       return;
@@ -24,6 +23,6 @@ export class FrameRate {
     this.start = now;
     this.frames = 0;
     report?.(fps);
-    if (this.slow >= 3) this.warned = notify();
+    if (!this.warned && this.slow >= 3) this.warned = notify();
   }
 }

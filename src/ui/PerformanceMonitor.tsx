@@ -1,4 +1,6 @@
 import { memo, useEffect, useState } from "react";
+import { Quality } from "../art/quality";
+import { QUALITY_LABELS } from "./qualityLabels";
 import { Activity } from "lucide-react";
 import type { Game } from "../engine/game";
 import { modelWorkerCount } from "../bridge/model-pool";
@@ -19,12 +21,12 @@ function snapshot(g: Game, fps?: number) {
   const { counts, alerts } = summarizeModels(g);
   const slow = alerts.length - counts.failed;
   const selected = g.selected && stage.actors.get(g.selected)?.figure.status?.();
-  const level = stage.qualityLevel === "low" ? "低" : "高";
+  const level = QUALITY_LABELS[stage.qualityLevel];
   return {
     calls,
     triangles,
     fps,
-    quality: g.quality === "auto" ? "自动 · " + level : level,
+    quality: g.quality === Quality.Auto ? QUALITY_LABELS[Quality.Auto] + " · " + level : level,
     heap,
     workers: modelWorkerCount(),
     counts,

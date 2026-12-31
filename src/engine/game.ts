@@ -3,8 +3,8 @@ import { wav } from "../bridge/pcm";
 import { remember, type Line } from "../cinema/memory";
 import { savedPhrases, type Saved } from "../bridge/english";
 import { siteSpace, type Scan } from "./maintenance";
-import { readSetting, writeSetting, type Quality } from "./settings";
-import { isQuality, type QualityLevel } from "../art/quality";
+import { readSetting, writeSetting } from "./settings";
+import { isQuality, Quality, type QualityLevel } from "../art/quality";
 import { restoreTone, silence } from "../bridge/reader";
 import type { Stage } from "../art/stage";
 import { blank } from "./proposal";
@@ -87,7 +87,7 @@ export class Game {
     );
     this.notify();
   };
-  quality: Quality = "auto";
+  quality: Quality = Quality.Auto;
   setQuality = (quality: Quality) => {
     if (this.quality === quality) return;
     this.quality = quality;
@@ -96,7 +96,14 @@ export class Game {
     this.notify();
   };
   qualityAdapted = (level: QualityLevel) => {
-    if (level !== "low" || this.hidden || this.note || this.error || this.switching || this.repair.notice)
+    if (
+      level !== Quality.Low ||
+      this.hidden ||
+      this.note ||
+      this.error ||
+      this.switching ||
+      this.repair.notice
+    )
       return;
     this.toast("帧率偏低，已自动降低画质。");
   };
@@ -260,7 +267,7 @@ export class Game {
       readSetting("quality"),
     ]);
     this.performanceMonitor = performanceMonitor === true;
-    this.quality = isQuality(quality) ? quality : "auto";
+    this.quality = isQuality(quality) ? quality : Quality.Auto;
     this.stage?.setQuality(this.quality);
     this.cn = cn === true;
     this.keepVoice = keepVoice === true;
