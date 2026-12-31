@@ -3,6 +3,7 @@ import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
 import { groupSites, poseFor, travelMode } from "./living/groups";
 import { checkLimit, install, detach, replayOverlays } from "./living/programs";
+import { detachPower, holdPower } from "./living/electricity";
 import { checkChange, setMobility, clearPath, place, PositionLocked } from "./position";
 import { movable } from "./types";
 import { operation } from "./records";
@@ -307,6 +308,7 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
       for (const other of w.entities)
         if (other === e || other.hunt?.target === e.id) cancelHunt(w, other);
       detach(w, e.id);
+      if (w.circuit) detachPower(w, w.circuit, e.id);
       w.entities = w.entities.filter((q) => q !== e);
       for (const q of w.entities)
         if (q.focus === e.id) {
@@ -390,6 +392,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     if (work.ops.some((p) => p.op === "move" && p.id !== binding.actor))
       throw Error("移动指令与行动者不符，请重新指定。");
   }
+  const restoreSupply = w.circuit && holdPower(w, w.circuit);
   const moved = carryOccupants(w, work.ops);
   const placement: Placement | undefined =
     work.origin === "typed" || work.origin === "voice"
@@ -456,6 +459,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         }
   }
   replayOverlays(w);
+  restoreSupply?.();
   const report = receipt(w, work, request, binding);
   const { en, cn } = report ?? work;
   let turn;

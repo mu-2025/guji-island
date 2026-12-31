@@ -13,7 +13,7 @@
 图中箭头表示数据流。代码有两个主要写入时机，排查问题时先区分是哪一个。
 
 1. **玩家提交。** [Game.apply 与 Game.commit](../src/engine/game.ts) 可以直接处理简单操作。需要生成、确认或检查新造型的请求经过[创作队列](../src/engine/queue.ts)。提交时在副本上执行 `edit`、处理绑定，再替换世界。创建持续关系只说明关系已登记，不能证明它已经触发。
-2. **世界推进。** [Game.step](../src/engine/game.ts) 取得脚本报告并复核当前版本。[advance](../src/engine/rules.ts) 依次调度声明式关系、应用脚本报告、结算关系、推进物理、标记捕食参与者、推进生态和居民、清理耗尽物件、更新附着关系、推进捕食并增加世界分钟。一次画面刷新可能推进零步或多步。
+2. **世界推进。** [Game.step](../src/engine/game.ts) 取得脚本报告并复核当前版本。[advance](../src/engine/rules.ts) 依次调度声明式关系、应用脚本报告、结算关系、推进物理、结算已接线的电路、标记捕食参与者、推进生态和居民、清理耗尽物件、更新附着关系、推进捕食并增加世界分钟。一次画面刷新可能推进零步或多步。
 
 例如，自然变天发生在生态阶段，已采样的关系可能下一步才读到新天气。直接设置天气则先提交环境变更。不要在渲染或音频回调中补跑一次法则。
 
@@ -40,7 +40,7 @@
 | 06 时钟与环境 · [世界步](../src/engine/rules.ts)、[环境变更](../src/engine/changes.ts)、[自然天气](../src/engine/ecology.ts) | 世界分钟、种子、玩家设置、法则临时效果 | 昼夜、天气、风力、温度。其他系统通过 [sky](../src/engine/types.ts) 读取有效值 | 环境不决定灯亮不亮，也不控制雨声 |
 | 07 指令任务与法则 · [关系调度](../src/engine/living/programs.ts)、[脚本结果](../src/engine/rules.ts) | 05 的报告、06 的状态、08 的接触、09 的能力 | 条件采样、持续效果、优先级、让位与释放 | 区分请求与实得。未来接入有限资源时，规则不直接发放资源 |
 | 08 空间与物理 · [放置](../src/engine/position.ts)、[物理](../src/engine/living/physics.ts)、[地形与选址](../src/engine/library.ts) | 地形、尺寸、锁定、风力、当前作用效果 | 合法位置、接触、运动、风车转速与功率 | 产生物理事实。发电量不等于每个负载都拿到了电 |
-| 09 能力与资源 · [能力查询](../src/engine/living/semantics.ts)、[居民结算](../src/engine/living/settlement.ts) | 04 的声明、可见性、实际库存、新鲜度、08 的输出 | 当前能提供的用途与可用条件。现有消费由对应执行路径核对和扣减 | 能力查询只读。共享电力分配尚待实现，见 [#58](https://github.com/mu-2025/guji-island/issues/58) |
+| 09 能力与资源 · [能力查询](../src/engine/living/semantics.ts)、[居民结算](../src/engine/living/settlement.ts) | 04 的声明、可见性、实际库存、新鲜度、08 的输出 | 当前能提供的用途与可用条件。现有消费由对应执行路径核对和扣减 | 能力查询只读。[计量电路](../src/engine/living/electricity.ts)只为显式接线的端口分配电量 |
 | 10 居民感知与决策 · [线索](../src/engine/living/perception.ts)、[决策](../src/engine/living/brain.ts) | 06 的环境、08 的地形、09 的用途、需求与记忆 | 当前候选、目标和路径意图。可替换本机目标选择策略 | 候选只限可感知或记得的目标。选择不预扣资源 |
 | 11 行动与导航 · [导航](../src/engine/navigation.ts)、[单步结算](../src/engine/living/settlement.ts)、[捕食](../src/engine/living/hunt.ts)、[群体](../src/engine/living/groups.ts) | 10 的意图或玩家指定的任务、占位、距离与现有库存 | 实际移动、占位、取食、失效、捕食结果和[单步回执](../src/contracts/resident.ts) | 同一对象同一步避免被重复移动。指定捕食和自主觅食各有执行路径，单步到达不等于长任务完成 |
 | 12 植物与生态 · [生态推进](../src/engine/ecology.ts) | 环境、时间、冷藏状态、植物与邻近居民 | 鲜度、成长、成熟、繁殖和原有居民行为。协调群体和自主居民更新 | 生产与消耗分开核对。没有新循环时保留旧岛行为 |

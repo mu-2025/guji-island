@@ -18,7 +18,7 @@ pnpm build:habitat
 
 先查[系统地图](systems.md)，确认主要修改位置和数据来源。再看[并行任务草案](parallel-work.md)，选择能独立验证的范围。原 Issue 保留完整玩法的验收条件，草案里的字母仅用于讨论。
 
-- 可同时开始 [#75](https://github.com/mu-2025/guji-island/issues/75) 的命令结果判断、[#58](https://github.com/mu-2025/guji-island/issues/58) 的有限供给计算和 [#60](https://github.com/mu-2025/guji-island/issues/60) 的规则变更预览。
+- 执行结果见 [#116](https://github.com/mu-2025/guji-island/pull/116)，有限供给可用[无风之夜](living-world.md#无风之夜)复验。
 - [#59](https://github.com/mu-2025/guji-island/issues/59) 的只读因果查询和二维供需视图可以先用合成数据。正式联调再接实际结果、快照和编辑操作。
 - [#61](https://github.com/mu-2025/guji-island/issues/61) 保留自由试玩。先验证玩家能否解释一次意外、主动改出新规则，再扩大模拟范围。后续依赖见[各 Issue 的拆分建议](parallel-work.md#对已有-issue-的拆分建议)。
 
@@ -34,7 +34,7 @@ pnpm build:habitat
 | 放置小屋、改灯的外形 | 造型与实例 · [蓝图](../src/engine/living/blueprint.ts)、[修订](../src/engine/revisions.ts) | **造物**定义种类、部件和实例身份。换外观不应改变已有绑定 |
 | 小屋能否避雨、果树能否供食 | 对象语义 · [能力查询](../src/engine/living/semantics.ts) | **能力**区分声明和当前可用性。食物还要检查库存、新鲜度与可见性 |
 | 下雨点灯、碰撞触发机关 | 条件与调度 · [任务和关系](../src/engine/living/programs.ts)、[接触计算](../src/engine/living/physics.ts) | **法则**读取天气或接触事实。物理模块判断有没有碰撞，调度器判断是否触发 |
-| 风车转动，路灯亮起 | 动力与关系 · [物理计算](../src/engine/living/physics.ts)、[供电示例](../examples/habitat/scenes.ts) | **能力、法则**。具有 `windRotor` 属性的风车按风力计算功率，关系再读取功率。多负载争用同一份电仍由 [#58](https://github.com/mu-2025/guji-island/issues/58) 跟踪 |
+| 风车转动，路灯亮起 | 动力与关系 · [物理计算](../src/engine/living/physics.ts)、[供电示例](../examples/habitat/scenes.ts) | **能力、法则**。具有 `windRotor` 属性的风车按风力计算功率，关系再读取功率。显式接线的端口通过[计量电路](world-service.md#短局的电力分配)竞争电量 |
 | 雨天作物生长、果实可吃 | 植物生态 · [生长与成熟](../src/engine/ecology.ts) | 内置生态按时间、天气与温度推进。**能力**查询成熟后的实际存量。玩家另加条件效果时再用**法则** |
 | 小熊发现食物或住处 | 居民观察 · [线索与记忆](../src/engine/living/perception.ts) | **能力、感知**。目标在岛上存在，不保证居民知道它。先看视野、遮挡、气味和历史线索 |
 | 居民选目标、寻路与避险 | 居民决策 · [选择与路径](../src/engine/living/brain.ts) | **感知、行动**。策略从当前合法候选中选择，引擎保留紧急避险与路径控制 |

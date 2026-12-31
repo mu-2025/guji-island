@@ -1,4 +1,5 @@
 import { offers } from "./semantics";
+import { port } from "./electricity";
 import { contact } from "./physics";
 import {
   type Change,
@@ -441,15 +442,28 @@ export function settle(w: World, active: Program[]) {
     if (start) {
       p.count++;
       p.last = p.age - 1;
+      const metered = w.circuit?.loads.some((l) => port(l) === c.to);
       const t = trace(w, {
         source: p.kind === "task" ? "player" : "law",
         rule: p.kind === "relate" ? p.id : undefined,
-        title: c.to === "sky.wind" ? (Number(value) > 0 ? "吹风" : "停风") : "写入属性 · " + c.to,
-        en: "Rule applied to " + c.to + ".",
+        title: metered
+          ? "用电请求 · " + c.to
+          : c.to === "sky.wind"
+            ? Number(value) > 0
+              ? "吹风"
+              : "停风"
+            : "写入属性 · " + c.to,
+        en: metered ? "Power request for " + c.to + "." : "Rule applied to " + c.to + ".",
         why: p.reads?.join("，") || "玩家指令",
         actors: id === "sky" ? [] : [id],
         parents: p.parents || [],
-        facts: [c.to + " " + String(before ?? "默认") + " → " + String(value)],
+        facts: [
+          metered
+            ? value
+              ? "请求运行"
+              : "请求暂停"
+            : c.to + " " + String(before ?? "默认") + " → " + String(value),
+        ],
       });
       p.event = t.no;
     }

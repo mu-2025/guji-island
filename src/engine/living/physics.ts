@@ -36,7 +36,9 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
     if (attr(e, "windRotor")) {
       const rate = cap(sky(w).wind * 1.5, 0, 6);
       e.fx.rotorSpeed ??= rate;
-      e.fx.power ??= Math.min(1, rate);
+      // A request cannot increase the measured production of a wired rotor.
+      if (w.circuit?.sources.some((s) => s.id === e.id)) e.fx.power = Math.min(1, rate);
+      else e.fx.power ??= Math.min(1, rate);
       for (const key of ["rotorSpeed", "power"]) {
         const path = e.id + "." + key;
         if (w.programs?.some((p) => p.won && p.spec.to === path)) continue;

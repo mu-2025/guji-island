@@ -1,6 +1,7 @@
 import { validateOrders } from "./outcomes";
 import { validateHunts } from "./living/hunt";
 import { validatePrograms } from "./living/programs";
+import { validateCircuit } from "./living/electricity";
 import { validateMind } from "./living/brain";
 import { uuid } from "./storage";
 import type { Take } from "../cinema/memory";
@@ -136,6 +137,7 @@ function validateWorld(world: World, lib: Library) {
     }
   validateHunts(world);
   validatePrograms(world);
+  if (world.circuit !== undefined) validateCircuit(world.circuit);
   validateOrders(world);
   check(typeof world.traits === "object" && !!world.traits);
 }

@@ -35,6 +35,7 @@ import { one, num, attr, sky, dice, visible } from "../../src/engine/types";
 import { moods } from "../../src/engine/library";
 import art from "./art.svg?raw";
 import "./style.css";
+import { NightGame } from "./windmill/Game";
 
 const names = ["林间觅食", "危险与避让", "风力与冷藏", "碰撞点灯", "空白地图"];
 const tips = [
@@ -379,6 +380,9 @@ function Results({ close }) {
 }
 
 function App() {
+  const [night, showNight] = useState(
+    () => document.body.dataset.scene === "night" || location.hash === "#night",
+  );
   const [w, set] = useState(() => samples[0]()),
     [scene, choose] = useState(0),
     [who, select] = useState("cub");
@@ -502,6 +506,7 @@ function App() {
     lamp = one(w, "lamp"),
     ball = one(w, "ball"),
     fish = one(w, "fish");
+  if (night) return <NightGame exit={() => showNight(false)} />;
   return (
     <main>
       <header>
@@ -542,6 +547,14 @@ function App() {
         </div>
       </header>
       <nav>
+        <button
+          onClick={() => {
+            run(false);
+            showNight(true);
+          }}
+        >
+          无风之夜
+        </button>
         {names.map((name, i) => (
           <button key={i} aria-pressed={scene === i} onClick={() => load(i)}>
             {name}
