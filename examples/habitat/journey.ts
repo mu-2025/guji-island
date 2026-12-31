@@ -70,7 +70,7 @@ export function inspectJourney(w: World, catalog: Catalog, request: Request, cho
   let selected: Offer | undefined;
   let idle: Status = "unavailable";
   let fallback = false;
-  if (held(actor) || num(actor, "speed") <= 0) idle = "held";
+  if (held(w, actor) || num(actor, "speed") <= 0) idle = "held";
   else if (base.intent === "flee") idle = "fleeing";
   else if (exceeded) idle = "budget";
   else if (reference.status !== "ready") idle = reference.status;

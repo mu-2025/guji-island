@@ -360,8 +360,13 @@ export function isCurrent(w: World, actor: Entity, proposal: Nomination) {
     proposal.action.length <= 128
   );
 }
-export function held(e: Entity) {
+export function held(w: World, e: Entity) {
+  // Physics and following still run even if automatic life is disabled.
+  const follow = attr(e, "follow");
+  const leader = typeof follow === "string" ? one(w, follow) : undefined;
   return (
+    !!(leader && leader !== e && visible(leader)) ||
+    attr(e, "body") === "dynamic" ||
     !movable(e) ||
     !!e.hunt ||
     !!attr(e, "anchor") ||
@@ -398,7 +403,7 @@ export function usePort(
   receipt.action = proposal.action;
   const d = actor.data;
   if (d.portMinute === String(w.minute)) return finish("duplicate");
-  if (held(actor)) return finish("held");
+  if (held(w, actor)) return finish("held");
   const { view, rejected, exceeded } = inspectPorts(w, actor, schema, terrain(w, lib, h));
   const option = view.actions.find((a) => a.id === proposal.action);
   if (!option)

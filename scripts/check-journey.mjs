@@ -36,6 +36,47 @@ try {
   const progress = (s, n, choose) => Array.from({ length: n }, () => run(s, choose));
   const code = (t) => t.action.split("/")[0];
   const stages = ["fetch", "fill", "water", "wait", "eat"];
+  {
+    // The independent follow controller still runs when automatic life is off.
+    const s = orchard();
+    put(s.world, "ball", cell(0, 4), "leader");
+    s.actor.data.follow = "leader";
+    const expected = structuredClone(s.world);
+    const { advance } = await load("src/engine/rules");
+    advance(expected, native, [], undefined, grid);
+    let asked = false;
+    const r = run(s, () => {
+      asked = true;
+    });
+    assert.equal(r.status, "held");
+    assert(!asked);
+    assert.deepEqual(s.world, expected);
+    delete s.actor.data.follow;
+    assert.equal(run(s).status, "moving");
+  }
+  {
+    const s = station(charging);
+    put(s.world, "ball", cell(0, 4), "leader");
+    s.actor.data.follow = "leader";
+    for (const r of progress(s, 3)) assert.equal(r.status, "held");
+    assert.equal(s.actor.data.stock_battery, 1);
+    assert.equal(one(s.world, "near").data.stock_cells, 1);
+    assert.equal(s.actor.data.portMinute, undefined);
+  }
+  {
+    const s = orchard();
+    Object.assign(s.actor.data, { body: "dynamic", vx: 0.7 });
+    const expected = structuredClone(s.world);
+    const { advance } = await load("src/engine/rules");
+    advance(expected, native, [], undefined, grid);
+    assert.equal(run(s).status, "held");
+    assert.deepEqual(s.world, expected);
+  }
+  {
+    const s = orchard();
+    s.actor.data.follow = "absent";
+    assert.equal(run(s).status, "moving");
+  }
   for (const speed of [0.5, 0.25]) {
     const s = orchard();
     s.actor.data.speed = speed;
