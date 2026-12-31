@@ -7,6 +7,8 @@ import {
   type Scalar,
   type World,
   attr,
+  distance,
+  visible,
   one,
   sky,
   isNight,
@@ -15,13 +17,16 @@ import {
 } from "../types";
 import { data, key, clean, climate } from "../properties";
 
-type Test = { read: string; op: "eq" | "gt" | "gte" | "lt" | "lte"; value: Scalar };
+export type Test = { read: string; op: "eq" | "gt" | "gte" | "lt" | "lte"; value: Scalar };
 export type Control = {
   to: string;
   value: Scalar;
   mode?: "once" | "hold" | "while" | "enter" | "exit" | "every" | "event";
   when?: Test[];
   any?: boolean;
+  unless?: Test[];
+  until?: number;
+  nightOnly?: boolean;
   minutes?: number;
   interval?: number;
   cooldown?: number;
@@ -90,8 +95,19 @@ function field(path: string) {
   if (!key(id) || !key(k)) return invalid();
   return { id, k };
 }
+// Both a fixed observer and the current set of residents use the same test.
+// A resident shares the shelter's position within half a habitat cell.
+function outside(w: World, e: World["entities"][number]) {
+  return (
+    e.role === "walker" &&
+    visible(e) &&
+    !w.entities.some((q) => q !== e && distance(e, q) < 0.25 && offers(q, "shelter"))
+  );
+}
+export const conditionsOf = (c: Control) => [...(c.when ?? []), ...(c.unless ?? [])];
 function read(w: World, path: string): Scalar | undefined {
   const { id, k } = field(path);
+  if (path === "sky.residentsOutside") return w.entities.some((e) => outside(w, e));
   if (id === "sky")
     return k === "night"
       ? isNight(w.minute)
@@ -100,6 +116,7 @@ function read(w: World, path: string): Scalar | undefined {
         : (sky(w) as unknown as Data)[k];
   const e = one(w, id);
   if (!e) return;
+  if (k === "outsideShelter") return outside(w, e);
   if (k.startsWith("offers_")) return offers(e, k.slice(7));
   if (k === "contact") return !!contact(w, id);
   if (k === "hit")
@@ -170,13 +187,20 @@ function normalize(input: Control, kind: Program["kind"]): Control {
   if (effect === "add") output(to, 0);
   if (field(to).k === "follow" && effect !== "overlay") return invalid();
   const conditions = input.when ?? [];
+  const exceptions = input.unless === undefined ? [] : input.unless;
+  const scoped =
+    input.unless !== undefined || input.until !== undefined || input.nightOnly !== undefined;
   if (
     !Array.isArray(conditions) ||
-    conditions.length > 6 ||
+    !Array.isArray(exceptions) ||
+    (scoped && (kind !== "relate" || mode !== "while")) ||
+    (input.until !== undefined && !int(input.until, 1)) ||
+    (input.nightOnly !== undefined && typeof input.nightOnly !== "boolean") ||
+    conditions.length + exceptions.length > 6 ||
     (!conditions.length && kind === "relate" && mode !== "every")
   )
     return invalid();
-  const when = conditions.map(({ read, op, value }) => {
+  const tests = [...conditions, ...exceptions].map(({ read, op, value }) => {
     field(read);
     if (
       !scalar(value) ||
@@ -186,20 +210,46 @@ function normalize(input: Control, kind: Program["kind"]): Control {
       return invalid();
     return { read, op, value };
   });
-  return { to, value, mode, minutes, interval, limit, priority, effect, when, any, delay, cooldown };
+  const when = tests.slice(0, conditions.length);
+  const spec: Control = {
+    to,
+    value,
+    mode,
+    minutes,
+    interval,
+    limit,
+    priority,
+    effect,
+    when,
+    any,
+    delay,
+    cooldown,
+  };
+  if (exceptions.length) spec.unless = tests.slice(conditions.length);
+  if (input.until !== undefined) spec.until = input.until;
+  if (input.nightOnly) spec.nightOnly = true;
+  return spec;
 }
 function sample(w: World, c: Control) {
-  const values = (c.when || []).map((t) => read(w, t.read));
+  const tests = conditionsOf(c);
+  const values = tests.map((t) => read(w, t.read));
   const hits = values.map((a, i) => {
-    const { op, value: b } = c.when![i];
+    const { op, value: b } = tests[i];
     if (op === "eq") return a === b;
     if (typeof a !== "number" || typeof b !== "number") return false;
     return op === "gt" ? a > b : op === "lt" ? a < b : op === "gte" ? a >= b : a <= b;
   });
-  const ok = !hits.length || (c.any ? hits.some(Boolean) : hits.every(Boolean));
-  const paths = (c.when || []).map((t) => t.read);
+  const base = hits.slice(0, c.when?.length ?? 0);
+  const except = hits.slice(base.length);
+  const excluded = except.length > 0 && except.every(Boolean);
+  const ok =
+    (!base.length || (c.any ? base.some(Boolean) : base.every(Boolean))) &&
+    !excluded &&
+    (!c.nightOnly || isNight(w.minute));
+  const paths = tests.map((t) => t.read);
   return {
     ok,
+    excluded,
     reads: paths.map((path, i) => path + " = " + String(values[i] ?? "未设置")),
     parents: paths.map((k) => w.evidence?.[k]).filter((v): v is number => v != null),
   };
@@ -208,7 +258,7 @@ function bound(w: World, c: Control) {
   return (
     (!c.to.endsWith(".follow") || !!one(w, String(c.value))) &&
     has(w, c.to) &&
-    c.when!.every((t) => has(w, t.read))
+    conditionsOf(c).every((t) => has(w, t.read))
   );
 }
 export function install(w: World, op: Change) {
@@ -225,6 +275,7 @@ export function install(w: World, op: Change) {
     )
       return invalid();
     const spec = normalize(op.control!, op.op);
+    if (spec.until != null && spec.until <= w.minute) throw Error("法则的截止时间已过。");
     if (!bound(w, spec)) throw Error("找不到指令或关系引用的对象。");
     const p: Program = {
       id,
@@ -240,16 +291,51 @@ export function install(w: World, op: Change) {
     list.push(p);
   } else {
     const p = list.find((t) => t.id === op.id);
-    if (!p) return invalid();
+    if (!p || (op.op === "toggle" && p.result === "对象已移除")) return invalid();
     if (
-      (op.op === "cancel" || op.op === "toggle") &&
+      (op.op === "cancel" || op.op === "toggle" || op.op === "amend") &&
       p.spec.effect === "overlay" &&
       p.event &&
       w.evidence?.[p.spec.to] === p.event
     )
       delete w.evidence[p.spec.to];
     if (op.op === "cancel") list.splice(list.indexOf(p), 1);
-    else if (op.op === "persist" && p.kind === "task" && p.spec.effect === "overlay") {
+    else if (op.op === "amend") {
+      const spec = normalize(op.control!, "relate");
+      if (
+        p.kind !== "relate" ||
+        p.spec.mode !== "while" ||
+        spec.mode !== "while" ||
+        p.result === "对象已移除" ||
+        p.spec.to !== spec.to ||
+        !bound(w, spec) ||
+        typeof op.on !== "boolean"
+      )
+        return invalid();
+      if (!/\.(lit|chilled)$/.test(spec.to) || spec.value !== p.spec.value) return invalid();
+      const elapsed = spec.until != null && spec.until <= w.minute;
+      // A deadline edit does not start a new run or reset an existing hold.
+      const keep =
+        p.on &&
+        op.on &&
+        p.won &&
+        !elapsed &&
+        sample(w, spec).ok &&
+        JSON.stringify({ ...p.spec, until: undefined, nightOnly: undefined }) ===
+          JSON.stringify({ ...spec, until: undefined, nightOnly: undefined });
+      p.spec = spec;
+      p.on = op.on && !elapsed;
+      if (keep) {
+        if (p.event && !w.circuit?.loads.some((l) => port(l) === p.spec.to))
+          (w.evidence ??= {})[spec.to] = p.event;
+      } else {
+        p.won = false;
+        p.left = 0;
+        p.due = undefined;
+        p.previous = sample(w, spec).ok;
+        p.result = elapsed ? "已到期" : undefined;
+      }
+    } else if (op.op === "persist" && p.kind === "task" && p.spec.effect === "overlay") {
       p.spec = normalize(
         {
           to: p.spec.to,
@@ -264,7 +350,8 @@ export function install(w: World, op: Change) {
       p.left = 0;
       p.due = undefined;
     } else if (op.op === "toggle" && typeof op.on === "boolean") {
-      if (op.on && (p.result === "对象已移除" || !bound(w, p.spec))) return invalid();
+      if (op.on && (!bound(w, p.spec) || (p.spec.until !== undefined && p.spec.until <= w.minute)))
+        return invalid();
       p.on = op.on;
       p.burst = 0;
       p.previous = sample(w, p.spec).ok;
@@ -287,7 +374,7 @@ export function detach(w: World, id: string) {
   for (const p of w.programs || []) {
     if (
       (p.spec.to.endsWith(".follow") && p.spec.value === id) ||
-      [p.spec.to, ...p.spec.when!.map((c) => c.read)].some((path) => field(path).id === id)
+      [p.spec.to, ...conditionsOf(p.spec).map((c) => c.read)].some((path) => field(path).id === id)
     ) {
       if (p.event && w.evidence?.[p.spec.to] === p.event) delete w.evidence[p.spec.to];
       p.on = false;
@@ -306,6 +393,13 @@ export function schedule(w: World) {
   const list = w.programs || [];
   const active: Program[] = [];
   for (const p of list) {
+    if (p.spec.until != null && w.minute >= p.spec.until && p.result !== "对象已移除") {
+      p.on = p.won = false;
+      p.left = 0;
+      p.due = undefined;
+      p.result = "已到期";
+      continue;
+    }
     if (!p.on || !bound(w, p.spec)) continue;
     const c = p.spec,
       s = sample(w, c);
@@ -347,7 +441,8 @@ export function schedule(w: World) {
     if (p.left > 0) active.push(p);
     else {
       p.won = false;
-      if (p.result !== "对象已移除") p.result = p.due != null ? "等待执行" : "等待条件";
+      if (p.result !== "对象已移除")
+        p.result = p.due != null ? "等待执行" : s.excluded ? "例外成立，未触发" : "等待条件";
     }
     p.age++;
   }

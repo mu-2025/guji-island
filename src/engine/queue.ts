@@ -1,3 +1,4 @@
+import { conditionsOf } from "./living/programs";
 import { canPropose, requestProposal } from "../bridge/creation";
 import { continueDialogue, dialogue } from "./dialogue";
 import { lite } from "../edition";
@@ -452,7 +453,7 @@ export class CreationQueue {
           if (op.op === "hunt" && !same(one(snapshot, op.target), one(this.game.w, op.target)))
             throw Error("要捕食的小鱼刚刚变了，请重新选择。");
           if (op.control) {
-            const paths = [op.control.to, ...(op.control.when || []).map((c) => c.read)];
+            const paths = [op.control.to, ...conditionsOf(op.control).map((c) => c.read)];
             for (const path of paths) {
               const id = path.split(".")[0];
               if (id !== "sky" && !same(one(snapshot, id), one(this.game.w, id)))

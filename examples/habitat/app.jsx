@@ -411,9 +411,11 @@ function App() {
       if (save) stack.current = [prior, ...stack.current.slice(0, 19)];
       replace(next);
       say("");
+      return true;
     } catch (err) {
       run(false);
       say(err.message);
+      return false;
     }
   }
   function next() {
@@ -874,7 +876,7 @@ function App() {
             </section>
           )}
           <section>
-            <RelationEditor world={w} submit={(name, op) => editProgram(op)} />
+            <RelationEditor world={w} pause={() => run(false)} submit={(name, op) => editProgram(op)} />
           </section>
         </aside>
       </div>

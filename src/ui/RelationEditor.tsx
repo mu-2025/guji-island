@@ -1,5 +1,7 @@
 import { Button } from "./primitives/functional";
 import { semanticView } from "../engine/living/semantics";
+import { endpoints } from "../engine/relations";
+import { RelationWorkshop } from "./RelationWorkshop";
 import { useState } from "react";
 import { visible, type World, type Change, type Scalar } from "../engine/types";
 import type { Control } from "../engine/living/programs";
@@ -8,10 +10,14 @@ import type { Control } from "../engine/living/programs";
 export function RelationEditor({
   world,
   submit,
+  pause,
 }: {
   world: World;
-  submit: (label: string, op: Change) => void;
+  pause?: () => void;
+  submit: (label: string, op: Change) => boolean | void;
 }) {
+  const [open, show] = useState(false);
+  const [undo, setUndo] = useState<Change[]>([]);
   const entries = world.entities.filter(visible);
   const conditions: [string, string, Scalar][] = [
     ["sky.night", "天黑了", true],
@@ -94,6 +100,39 @@ export function RelationEditor({
       <Button disabled={!src || !dest} onClick={create}>
         {type === "once" ? "加入指令" : "添加法则"}
       </Button>
+      {pause && (endpoints(world, "lit").length > 0 || endpoints(world, "chilled").length > 0) && (
+        <Button
+          wide
+          variant="pale"
+          onClick={() => {
+            pause();
+            setUndo([]);
+            show(true);
+          }}
+        >
+          编辑照明和冷藏法则
+        </Button>
+      )}
+      {open && (
+        <RelationWorkshop
+          world={world}
+          close={() => show(false)}
+          commit={(plan) => {
+            if (submit("法则 · " + plan.name, plan.operation) === false)
+              throw Error("提交失败，请检查目标。");
+            setUndo([...undo, plan.reverse].slice(-32));
+          }}
+          undo={
+            undo.length
+              ? () => {
+                  if (submit("撤销上次法则修改", undo[undo.length - 1]) === false)
+                    throw Error("法则已改变，无法撤销。");
+                  setUndo(undo.slice(0, -1));
+                }
+              : undefined
+          }
+        />
+      )}
     </details>
   );
 }

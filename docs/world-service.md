@@ -37,7 +37,7 @@
 | --- | --- | --- |
 | 造物 | 蓝图、部件、造型修订 | [可编辑装配](https://github.com/mu-2025/guji-island/issues/67) |
 | 能力 | 声明、可见性、库存核对与显式接线计量 | [通用端口和单位](https://github.com/mu-2025/guji-island/issues/62) |
-| 法则 | 条件、优先级、定时任务 | [例外与局部改写](https://github.com/mu-2025/guji-island/issues/60) |
+| 法则 | 条件、优先级、定时任务，照明和冷藏的例外及局部改写 | 任意目标及复杂条件的自然语言改写 |
 | 感知 | 视野、气味与有限记忆 | [经历追溯和重置](https://github.com/mu-2025/guji-island/issues/63) |
 | 行动 | 可替换的目标选择、寻路与避险 | [多步行动和中断恢复](https://github.com/mu-2025/guji-island/issues/91) |
 | 反馈 | 核对移动、捕食及单份交付，追溯已接线设备的供电与保鲜 | 任意多步任务的组合条件 |
@@ -129,7 +129,26 @@ offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 - `when` 最多六个条件。默认全部成立，`any: true` 表示任一成立。比较支持 `eq`、`gt`、`gte`、`lt`、`lte`，除相等外都要求数字。
 - 任务模式有 `once`、`hold`、`every`。关系模式有 `while`、`enter`、`exit`、`every`、`event`。
 - `to` 指定目标字段，`value` 给出值。`effect` 支持临时覆盖 `overlay`、赋值 `set` 和累加 `add`。`while` 与 `hold` 只允许覆盖。天亮后释放夜灯的覆盖，不强制把其他规则的结果改成熄灭。
-- `minutes`、`interval`、`delay`、`cooldown` 按世界分钟计算。`limit` 控制次数，`priority` 范围为 0 到 10。不同模式的组合限制见调度器。通用例外与多轮局部编辑见 [#60](https://github.com/mu-2025/guji-island/issues/60)。
+- `minutes`、`interval`、`delay`、`cooldown` 按世界分钟计算。`limit` 控制次数，`priority` 范围为 0 到 10。不同模式的组合限制见调度器。照明和冷藏的持续关系还能[修改一项法则](#修改一项法则)。
+
+### 修改一项法则
+
+[本机法则提案 v1](../src/contracts/relations.ts) 可由手动设置、有限离线短句或模拟服务给出。下面两项依次预览并分别确认，先建立冷藏优先关系，天黑且有人在外时例外，再只把期限改为两晚。
+
+```json
+[
+  {"version":1,"op":"add","field":"chilled","target":"catch","value":true,"when":"always","unless":"nightOutside","priority":5},
+  {"version":1,"op":"patch","id":"command1","patch":{"duration":{"kind":"nights","count":2}}}
+]
+```
+
+对应的离线短句是 `Keep food cold unless someone is outside after dark.` 和 `Only for the next two nights.`。指定时刻也能单独修改，例如 `改到 19:06`。这是[受限语法](../src/engine/phrases.ts)，无法完整表达时保留原世界。示例里的目标和法则标识来自合成短局，其他世界应使用本地候选。
+
+- [预览](../src/engine/relations.ts)接收单项提案。新增指定 `lit` 或 `chilled`，`value` 为运行或暂停。可指定 `target` 和固定观察居民 `subject`，不指定居民时观察当前所有可见步行居民。距离可用住处小于 0.25 个世界单位时视作在家。
+- 对象或法则不唯一会返回 `choose` 与候选标识，选定后重新预览。`same` 和 `reject` 不可提交。仅 `ready` 返回前后值、目标和冲突提示。确认前用 `verifyRelation` 核对世界版本与绑定，再由本机操作提交。多个规则指向同一端口时仍由调度器裁定。法则不能替代接线或发放电量。
+- `patch` 每次只改期限、优先级、启停、条件或例外其中一项。没有指明法则且存在多个候选时不得猜测。删除引用对象会停用关系，同名新对象不会接手。撤销修改只恢复法则配置，已经发生的足迹、消耗与时间不回退。
+- 编译沿用 `relate` 的 `while` 模式。`when` 与 `unless` 合计最多 6 个测试。例外全部成立时释放请求，原配电顺序和其他规则仍有效。`until` 是不含该分钟的绝对截止时刻。`nightOnly` 为真时只在 19:00 至次日 06:00 生效。夜晚数为 1–7，当前已入夜时计入这一晚。也可设置 1–14400 分钟、今天尚未过去的时刻或长期。
+- 本机提案与 HTTP v1 分开。直接把 `amend` 或新增的作用范围字段放进未确认的创作回复会被拒绝。短局记录只保存已确认的结构化修改和撤销操作，不含输入原文。用 [check-relations.mjs](../scripts/check-relations.mjs) 复验手动、离线、模拟服务、旧档、重名和两个完整昼夜。
 
 ### 下雨时点灯
 

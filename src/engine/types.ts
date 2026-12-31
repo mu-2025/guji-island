@@ -157,6 +157,7 @@ export type Change = {
   op:
     | "task"
     | "relate"
+    | "amend"
     | "cancel"
     | "toggle"
     | "persist"

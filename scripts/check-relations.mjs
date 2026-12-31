@@ -1,0 +1,253 @@
+// Same edits through a local panel, a bounded phrase and synthetic provider output.
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+import { example } from "./protocol-examples.mjs";
+
+const server = await createServer({
+  mode: "lite",
+  server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+  appType: "custom",
+  optimizeDeps: { noDiscovery: true },
+});
+const realFetch = globalThis.fetch;
+try {
+  const load = (path) => server.ssrLoadModule("/" + path + ".ts");
+  const { initial, confirmChange, play, encode, replay, retry } = await load(
+    "examples/habitat/windmill/retry",
+  );
+  const { dusk, length } = await load("examples/habitat/windmill/scenario");
+  const { previewRelation, verifyRelation } = await load("src/engine/relations");
+  const { relationPhrase } = await load("src/engine/phrases");
+  const { one, attr, isNight } = await load("src/engine/types");
+  const { advance } = await load("src/engine/rules");
+  const { native } = await load("src/engine/library");
+  const { act, put, empty, grid } = await load("examples/habitat/scenes");
+  const { edit } = await load("src/engine/changes");
+  const { parse } = await load("src/engine/proposal");
+  const { restoreCopy } = await load("src/engine/backup");
+  const { causes } = await load("src/engine/causes");
+  const { validatePrograms } = await load("src/engine/living/programs");
+  const backup = async (w) =>
+    (
+      await restoreCopy(
+        new Blob([JSON.stringify({ app: "guji-island", version: 2, book: { world: w }, library: [] })]),
+        native,
+        new AbortController().signal,
+      )
+    ).world;
+  let network = 0;
+  globalThis.fetch = () => {
+    network++;
+    throw Error("Offline");
+  };
+  const [create, duration] = example("修改一项法则");
+  const phrase = relationPhrase("Keep food cold unless someone is outside after dark.");
+  const two = relationPhrase("Only for the next two nights.");
+  const submit = (round, request) => {
+    const w = round.night.world,
+      snapshot = structuredClone(round);
+    const preview = previewRelation(w, request);
+    assert.equal(preview.status, "ready", preview.reason);
+    assert.deepEqual(round, snapshot, "preview mutated live state");
+    const confirmed = verifyRelation(w, preview);
+    const next = confirmChange(round, { op: "relation", request: confirmed.request });
+    assert.throws(() => verifyRelation(next.night.world, preview));
+    return next;
+  };
+  const panel = submit(submit(initial(), create), duration);
+  const offline = submit(submit(initial(), phrase), two);
+  const cn = submit(
+    submit(initial(), relationPhrase("优先冷藏，除非天黑后有人在外面。")),
+    relationPhrase("接下来两个夜晚"),
+  );
+  const service = async () => JSON.parse(JSON.stringify([create, duration]));
+  const synthetic = (await service()).reduce(submit, initial());
+  assert.deepEqual(offline.night, panel.night);
+  assert.deepEqual(cn.night, panel.night);
+  assert.deepEqual(synthetic.night, panel.night);
+  assert.equal(panel.night.world.programs[0].spec.until, 3240);
+  assert.deepEqual(replay(encode(panel)).round, panel);
+  const fast = (r, minutes) => {
+    for (let i = 0; i < minutes; i++) r = play(r);
+    return r;
+  };
+  const full = fast(panel, length);
+  assert.equal(full.records[0].rules[0].result, "例外成立，未触发");
+  assert.equal(full.records[15].bill.charges[1].rule, "command1");
+  assert.equal(full.records[15].bill.charges[1].received, 1);
+  assert(
+    causes(full.records[15].after.world.history, full.records[15].cause).some(
+      (x) => x.entry?.rule === "command1",
+    ),
+  );
+  assert.deepEqual(fast(offline, length).night, full.night);
+  assert.deepEqual(fast(synthetic, length).night, full.night);
+  const choice = { minute: dusk + 8, first: null };
+  assert.deepEqual(replay(encode(full, choice)).comparison.alternate, retry(full, choice).alternate);
+  // Two full 24-hour cycles after reload. Isolate timing from natural spoilage.
+  const nights = submit(
+    submit(initial(), { ...create, field: "lit", target: "post", unless: undefined }),
+    duration,
+  );
+  const w = await backup(nights.night.world);
+  const baseline = structuredClone(nights.night.world);
+  let active = 0;
+  for (let i = 0; i < 2880; i++) {
+    const minute = w.minute;
+    const bills = [],
+      reference = [];
+    advance(w, native, [], undefined, grid, undefined, bills);
+    advance(baseline, native, [], undefined, grid, undefined, reference);
+    assert.deepEqual(bills, reference);
+    const won = bills[0].charges[0].rule === "command1";
+    assert.equal(won, minute < 3240 && isNight(minute), "minute " + minute);
+    active += Number(won);
+    assert(w.history.length <= 180);
+  }
+  assert.equal(active, 1320);
+  assert.equal(w.programs[0].result, "已到期");
+  assert.equal(w.programs[0].on, false);
+  assert.throws(() => act(w, { op: "toggle", id: "command1", on: true }));
+  assert.equal(previewRelation(w, relationPhrase("恢复这条法则")).status, "reject");
+  assert.equal((await backup(w)).programs[0].on, false);
+
+  const activeRound = play(submit(initial(), { ...create, unless: undefined }));
+  const activeEdit = submit(activeRound, relationPhrase("只到 19:09"));
+  assert.equal(activeEdit.night.world.programs[0].won, true);
+  assert.equal(play(activeEdit).night.world.programs[0].count, 1);
+  const timed = fast(submit(initial(), { ...create, duration: { kind: "clock", time: "19:09" } }), 3);
+  const before = structuredClone(timed.night.world.programs[0]);
+  const shorter = submit(timed, relationPhrase("改到 19:06"));
+  const changed = shorter.night.world.programs[0];
+  assert.equal(changed.id, before.id);
+  assert.deepEqual(changed.spec, { ...before.spec, until: dusk + 6 });
+  for (const k of ["age", "count", "last", "name"]) assert.equal(changed[k], before[k]);
+  assert.deepEqual(shorter.night.world.history.slice(0, -1), timed.night.world.history);
+  assert.equal(previewRelation(shorter.night.world, relationPhrase("改到 19:06")).status, "same");
+  const undo = confirmChange(shorter, { op: "undo" });
+  assert.deepEqual(undo.night.world.programs[0].spec, before.spec);
+  assert.equal(undo.night.world.minute, timed.night.world.minute);
+  assert.deepEqual(replay(encode(undo)).round, undo);
+  const expired = fast(shorter, 4);
+  assert.equal(expired.night.world.programs[0].result, "已到期");
+  const paused = submit(
+    fast(submit(initial(), { ...create, unless: undefined }), 3),
+    relationPhrase("暂停这条法则"),
+  );
+  const lost = fast(paused, 1);
+  assert.equal(lost.records.at(-1).lost, 4);
+  const resumed = confirmChange(lost, { op: "undo" });
+  assert.equal(resumed.night.world.programs[0].on, true);
+  assert.equal(one(resumed.night.world, "catch").data.fresh, 96);
+  assert.equal(play(resumed).records.at(-1).fresh, 96);
+  assert.equal(confirmChange(resumed, { op: "undo" }).night.world.programs.length, 0);
+
+  const other = submit(timed, { ...create, priority: 8, value: false });
+  const pick = previewRelation(other.night.world, two);
+  assert.equal(pick.status, "choose");
+  assert.deepEqual(
+    pick.candidates.map((c) => c.id),
+    ["command1", "command2"],
+  );
+  const chosen = previewRelation(other.night.world, { ...two, id: "command2" });
+  assert.equal(chosen.status, "ready");
+  assert.equal(chosen.conflicts.length, 1);
+  assert.equal(chosen.next.spec.value, false);
+  assert.equal(chosen.next.spec.priority, 8);
+  const stale = structuredClone(other.night.world);
+  stale.minute++;
+  assert.throws(() => verifyRelation(stale, chosen));
+  const renamed = structuredClone(other.night.world);
+  one(renamed, "catch").name = "莓果";
+  assert.throws(() => verifyRelation(renamed, chosen));
+  assert.equal(previewRelation(renamed, duration).next.spec.to, "catch.chilled");
+  act(renamed, { op: "remove", id: "catch" });
+  put(renamed, "fish", 32, "catch");
+  assert.equal(previewRelation(renamed, duration).status, "reject");
+  const bad = structuredClone(chosen);
+  bad.next.spec.priority = 0;
+  assert.throws(() => verifyRelation(other.night.world, bad));
+
+  // A different world and a different output, including one fixed vs any walker.
+  const scene = empty();
+  scene.minute = dusk;
+  const a = put(scene, "lamp", 8, "east", { lit: false });
+  const b = put(scene, "lamp", 5, "west", { lit: false });
+  put(scene, "home", 4, "home");
+  put(scene, "rabbit", 4, "guest");
+  put(scene, "bear", 6, "other");
+  const on = relationPhrase("Turn on the lamp after dark until 19:09.");
+  assert.equal(previewRelation(scene, on).status, "choose");
+  const fixed = previewRelation(scene, { ...on, target: a.id, when: "nightOutside", subject: "guest" });
+  const any = previewRelation(scene, { ...on, target: b.id, when: "nightOutside" });
+  act(scene, fixed.operation, any.operation);
+  advance(scene, native, [], undefined, grid);
+  assert.equal(attr(a, "lit"), false);
+  assert.equal(attr(b, "lit"), true);
+  const exception = previewRelation(scene, {
+    ...on,
+    target: "east",
+    unless: "outside",
+    subject: "other",
+  });
+  act(scene, exception.operation);
+  act(scene, { op: "remove", id: "other" });
+  assert.equal(scene.programs.at(-1).result, "对象已移除");
+  assert.equal(scene.programs[1].on, true);
+  assert.throws(() => act(scene, { op: "toggle", id: scene.programs.at(-1).id, on: true }));
+  put(scene, "bear", 6, "other");
+  assert.throws(() => act(scene, { op: "toggle", id: scene.programs.at(-1).id, on: false }));
+  assert.throws(() => act(scene, { op: "toggle", id: scene.programs.at(-1).id, on: true }));
+  const changedOutput = submit(
+    initial(),
+    relationPhrase("Pause cooling while someone is outside after dark."),
+  );
+  assert.equal(play(changedOutput).records[0].bill.charges[1].reason, "paused");
+
+  for (const text of [
+    "无限供电",
+    "Keep food cold unless it rains and maybe glow.",
+    "开灯到 19:6",
+    "pause this rule for free electricity",
+  ])
+    assert.throws(() => relationPhrase(text));
+  const locked = structuredClone(panel.night.world);
+  for (const bad of [
+    null,
+    {},
+    { ...create, version: 2 },
+    { ...create, spent: 100 },
+    { ...create, priority: 11 },
+    { ...create, field: "power" },
+    { ...create, unless: "missing" },
+    { ...create, target: "ghost" },
+    { ...create, subject: "post" },
+    { ...create, when: "rain", unless: "rain" },
+    { ...duration, patch: { duration: { kind: "clock", time: "18:00" } } },
+    { ...duration, patch: { enabled: false, priority: 3 } },
+    { ...duration, patch: { duration: { kind: "nights", count: 0 } } },
+  ])
+    assert.equal(previewRelation(locked, bad).status, "reject", JSON.stringify(bad));
+  assert.deepEqual(locked, panel.night.world);
+  const raw = (ops) => parse('@@reply {"en":"Done"}\n@@world\n' + JSON.stringify(ops));
+  for (const op of [chosen.operation, fixed.operation])
+    assert.throws(() => edit(locked, native, raw([op]), "test"), /预览/);
+  for (const patch of [
+    { until: -1 },
+    { nightOnly: "bad" },
+    { unless: "unknown" },
+    { unless: Array(6).fill({ read: "sky.night", op: "eq", value: true }) },
+  ]) {
+    const forged = structuredClone(locked);
+    Object.assign(forged.programs[0].spec, patch);
+    assert.throws(() => validatePrograms(forged));
+    await assert.rejects(backup(forged));
+  }
+  assert.equal(network, 0);
+  console.log(
+    "Relations: local forms, bilingual phrases, simulated proposals, patch, cancel, undo, 2880 offline steps passed.",
+  );
+} finally {
+  globalThis.fetch = realFetch;
+  await server.close();
+}

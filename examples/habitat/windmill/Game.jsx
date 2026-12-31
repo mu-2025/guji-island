@@ -15,7 +15,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { clock } from "../../../src/engine/types";
-import { adjust, readings, dusk, length } from "./scenario";
+import { RelationWorkshop } from "../../../src/ui/RelationWorkshop";
+import { adjust, readings, dusk, length, stepNight } from "./scenario";
 import { NightScene } from "./Landscape";
 import "./game.css";
 
@@ -27,6 +28,7 @@ import { Review, Journal } from "./Review";
 export function NightGame({ exit }) {
   const [round, setRound] = useState(initial);
   const { night, records, angle } = round;
+  const [editing, edit] = useState(false);
   const [review, show] = useState(null);
   const [journal, manage] = useState(false);
   const [error, report] = useState("");
@@ -69,6 +71,10 @@ export function NightGame({ exit }) {
   function inspect(index) {
     run(false);
     show({ index });
+  }
+  function approve(change) {
+    setRound(confirmChange(round, change));
+    report("");
   }
   const latest = records.at(-1);
   const loss = records.findLastIndex((r) => r.lost > 0);
@@ -171,7 +177,14 @@ export function NightGame({ exit }) {
             </select>
           </div>
         </section>
-        <Switchboard {...{ night, finished, draft, propose, commit }} cancel={() => setDraft(null)} />
+        <Switchboard
+          edit={() => {
+            run(false);
+            edit(true);
+          }}
+          {...{ night, finished, draft, propose, commit }}
+          cancel={() => setDraft(null)}
+        />
         <section className="night-book">
           <h2>
             <Clock3 />
@@ -191,6 +204,11 @@ export function NightGame({ exit }) {
                   </span>
                 </summary>
                 <Bill bill={r.bill} />
+                {r.rules.map((p) => (
+                  <p key={p.id}>
+                    {p.name} · {p.id} · {p.result}
+                  </p>
+                ))}
                 <button
                   className="wind-why"
                   disabled={!!draft}
@@ -203,6 +221,20 @@ export function NightGame({ exit }) {
             ))}
         </section>
       </div>
+      {editing && (
+        <RelationWorkshop
+          world={w}
+          close={() => edit(false)}
+          commit={(plan) => approve({ op: "relation", request: plan.request })}
+          undo={night.undo?.length ? () => approve({ op: "undo" }) : undefined}
+          forecast={(plan) => (
+            <Bill
+              forecast
+              bill={stepNight(adjust(night, { op: "relation", request: plan.request })).record.bill}
+            />
+          )}
+        />
+      )}
       {review && <Review round={round} {...review} close={() => show(null)} />}
       {journal && (
         <Journal
@@ -218,7 +250,7 @@ export function NightGame({ exit }) {
       )}
       <dialog ref={dialog} aria-label="重置这一晚">
         <h2>从 {clock(dusk)} 重新开始？</h2>
-        <p>本轮的接线、优先级和账单将清空。</p>
+        <p>本轮的接线、法则和账单将重置，手动保存的记录保留。</p>
         <div className="buttons">
           <button autoFocus onClick={() => dialog.current.close()}>
             取消
