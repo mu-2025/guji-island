@@ -8,6 +8,7 @@ import {
   blade,
   block,
   cyl,
+  gardenDepth,
   glow,
   hoop,
   join,
@@ -399,12 +400,12 @@ export function tree(e: Entity): Figure {
     });
   }
   const paint = mat(String(e.data.color), true);
-
+  const center = mat(String(e.data.color), true);
   const alt = mat("#ffe564", true);
   alt.userData.delta = 0.062;
   const deep = mat("#5dab39", true);
   deep.userData.delta = -0.075;
-  for (const foliage of [paint, alt, deep]) {
+  for (const foliage of [center, paint, alt, deep]) {
     attachSnowSurface(foliage, snowShared, {
       minY: -10,
       slope: 0.34,
@@ -414,7 +415,7 @@ export function tree(e: Entity): Figure {
     });
   }
   const lobes: { pos: [number, number, number]; rad: [number, number, number] }[] = [];
-  oval(crown, paint, [0.067, 0.912, 0], [0.739, 0.72, 0.724], [0, 0, 0.16], 22);
+  oval(crown, center, [0.067, 0.912, 0], [0.739, 0.72, 0.724], [0, 0, 0.16], 22);
   lobes.push({ pos: [0.067, 0.912, 0], rad: [0.739, 0.72, 0.724] });
   const shades = [alt, deep, paint];
   const clusters = shades.map(() => new Array<T.Mesh>());
@@ -503,6 +504,7 @@ export function tree(e: Entity): Figure {
 function copies(parent: T.Group, parts: T.Mesh[]) {
   const first = parts[0];
   const batch = new T.InstancedMesh(first.geometry, first.material, parts.length);
+  batch.customDepthMaterial = gardenDepth;
   batch.castShadow = batch.receiveShadow = true;
   for (const [i, p] of parts.entries()) {
     p.updateMatrix();

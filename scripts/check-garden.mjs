@@ -9,15 +9,22 @@ export function checkGarden({ flowers, tree }) {
       let calls = 0;
       let faces = 0;
       let painted = false;
+      const regular = new Set();
+      const instances = new Set();
       figure.root.traverseVisible((o) => {
         if (!o.isMesh) return;
         assert.ok(o.castShadow && o.receiveShadow);
         painted ||= !!o.material.userData.primary;
+        if (o.isInstancedMesh) {
+          assert.ok(o.customDepthMaterial?.isMeshDepthMaterial);
+          instances.add(o.material);
+        } else regular.add(o.material);
         calls++;
         faces +=
           ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (o.count ?? 1);
       });
       assert.ok(painted);
+      for (const material of instances) assert.ok(!regular.has(material));
       assert.equal(faces, triangles);
       assert.equal(calls, opacity === 1 ? budget : original);
     }

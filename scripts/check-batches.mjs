@@ -40,6 +40,9 @@ export function checkBatches(IslandBatches) {
     assert.equal(packed.instanceCount, 3);
     const instanced = draws().find((o) => o.isInstancedMesh);
     assert.equal(instanced.count, 3);
+    assert.ok(packed.customDepthMaterial?.isMeshDepthMaterial);
+    assert.ok(instanced.customDepthMaterial?.isMeshDepthMaterial);
+    assert.notEqual(packed.customDepthMaterial, instanced.customDepthMaterial);
     assert.ok(instanced.castShadow && instanced.receiveShadow);
   });
   assert.ok([...repeated, ...distinct].every((o) => o.visible));

@@ -121,6 +121,7 @@ function makeBatch(parts: Part[], shared: boolean): Batch {
     for (const p of parts) packed.addInstance(packed.addGeometry(p.geometry));
     mesh = packed;
   }
+  mesh.customDepthMaterial = new T.MeshDepthMaterial();
   mesh.castShadow = first.castShadow;
   mesh.receiveShadow = first.receiveShadow;
   mesh.frustumCulled = false;
@@ -252,6 +253,7 @@ export class IslandBatches {
   dispose() {
     for (const { mesh, paint } of this.groups) {
       mesh.removeFromParent();
+      mesh.customDepthMaterial?.dispose();
       mesh.dispose();
       paint.dispose();
     }
