@@ -52,3 +52,59 @@
 .ability-editor [role="alert"] {
   color: #913d27;
 }
+.resident-goal {
+  overflow-wrap: anywhere;
+}
+.resident-goal .split,
+.resident-goal b,
+.resident-goal ol,
+.resident-goal li,
+.resident-goal small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.resident-goal .split:first-child {
+  font-size: 15px;
+}
+.resident-goal .split > span {
+  font-size: 13px;
+  color: var(--teal);
+}
+.resident-goal .split:last-child {
+  margin-top: 12px;
+}
+.resident-goal .split .action {
+  padding-inline: 10px;
+  flex: 1;
+  white-space: nowrap;
+}
+.resident-goal .next-action {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 7px;
+}
+.resident-goal ol {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 10px;
+  gap: 5px;
+  font-size: 13px;
+}
+.resident-goal li:first-child {
+  background: #d5efe3;
+  color: var(--teal);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-weight: 750;
+}
+.resident-goal summary {
+  color: var(--teal);
+  font-weight: 650;
+  cursor: pointer;
+}
+.resident-goal details {
+  font-size: 13px;
+  margin-top: 10px;
+}

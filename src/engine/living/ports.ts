@@ -1,4 +1,5 @@
 import { portEvent } from "./experience";
+import { intentName } from "./mission-labels";
 import type {
   ActionReceipt,
   ActionView,
@@ -27,7 +28,7 @@ import {
   type Library,
   type World,
 } from "../types";
-import { offers } from "./semantics";
+import { appetite, foodLabels, offers } from "./semantics";
 import { index, reach, sees, terrain, type Habitat, type MapView } from "./perception";
 
 // Original isolated scenes use flat fields. An installed profile always takes
@@ -192,6 +193,23 @@ function bound(q: Entity, recipe: Recipe) {
 }
 function readBalance(e: Entity, slot: Resource) {
   if (e.port) {
+    const { mission, harvest } = e.port.profile;
+    if (mission?.nutrition && mission.demand.key === slot.key) {
+      if (slot.unit !== mission.demand.unit || slot.capacity !== 1 || !Number.isFinite(e.data.hunger))
+        return;
+      return Number(+e.data.hunger < cap(num(e, "appetite", 52), 1, 100));
+    }
+    if (harvest && harvest.key === slot.key) {
+      const n = e.data.fruit ?? 0;
+      return slot.unit === harvest.unit &&
+        slot.capacity === harvest.capacity &&
+        typeof n === "number" &&
+        Number.isSafeInteger(n) &&
+        n >= 0 &&
+        n <= slot.capacity
+        ? n
+        : undefined;
+    }
     const balance = e.port.profile.stock.find((r) => r.key === slot.key);
     if (!balance || balance.unit !== slot.unit || balance.capacity !== slot.capacity) return;
     return Number.isSafeInteger(balance.amount) && balance.amount >= 0 && balance.amount <= slot.capacity
@@ -309,8 +327,22 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
         reject("unseen");
         continue;
       }
-      if (!offers(target, a.capability)) {
+      if (
+        (target.port && !target.port.profile.provides.includes(a.capability)) ||
+        !offers(target, a.capability)
+      ) {
         reject("capability");
+        continue;
+      }
+      const mission = actor.port?.profile.mission;
+      if (
+        mission?.nutrition &&
+        a.give.some((g) => g.owner === "actor" && g.key === mission.demand.key) &&
+        (!appetite(actor)(foodLabels(target, "fruit")).allowed ||
+          attr(target, "edible") === false ||
+          num(target, "fresh", 100) <= 0)
+      ) {
+        reject("ineligible");
         continue;
       }
       const phase = target.port?.profile.when ?? "always";
@@ -320,11 +352,16 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
         reject("closed");
         continue;
       }
-      const site = routes.queue.find(
-        (i) =>
-          distance(map.nodes[i], target) <= a.range &&
-          sees(map, map.nodes[i], target, a.range, target.id),
-      );
+      // Slow walkers may reach a usable position before the centre of the
+      // next cell. Do not bill a spurious leg or drop the elapsed duration.
+      const site =
+        distance(actor, target) <= a.range
+          ? at
+          : routes.queue.find(
+              (i) =>
+                distance(map.nodes[i], target) <= a.range &&
+                sees(map, map.nodes[i], target, a.range, target.id),
+            );
       if (site === undefined) {
         reject("unreachable");
         continue;
@@ -341,6 +378,8 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
       Object.assign(view.stock, offer.stock);
       Object.assign(view.capacities, offer.capacities);
       const d = actor.port ?? actor.data;
+      if (site === at && distance(actor, target) > a.range)
+        offer.action.approach = distance(actor, map.nodes[at]);
       if (
         d.portJob === id &&
         d.portMinute === String(w.minute - 1) &&
@@ -439,6 +478,22 @@ export function usePort(
   }
   if (option.unavailable) return finish(option.unavailable);
   const progress = rule.duration - option.remaining;
+  // Do not expand an already full legacy property bag past the backup
+  // limit. The exchange must still be all-or-nothing.
+  if (
+    actor.port?.profile.mission?.nutrition &&
+    rule.give.some((g) => g.owner === "actor" && g.key === actor.port?.profile.mission?.demand.key) &&
+    !Object.hasOwn(actor.data, "lastMeal") &&
+    Object.keys(actor.data).length >= 56
+  )
+    return finish("capacity");
+  if (
+    target.port?.profile.harvest &&
+    rule.give.some((g) => g.owner === "provider" && g.key === "fruit") &&
+    !Object.hasOwn(target.data, "fruit") &&
+    Object.keys(target.data).length >= 56
+  )
+    return finish("capacity");
   if (new Set([...Object.keys(d), "portMinute", "portJob", "portElapsed"]).size > 56)
     return finish("capacity");
   d.portMinute = String(w.minute);
@@ -468,7 +523,17 @@ export function usePort(
   }
   for (const change of receipt.changes) {
     const owner = one(w, change.owner)!;
-    if (owner.port) owner.port.profile.stock.find((r) => r.key === change.key)!.amount = change.after;
+    const profile = owner.port?.profile;
+    const mission = profile?.mission;
+    if (owner === actor && mission?.nutrition && change.key === mission.demand.key) {
+      change.key = "hunger";
+      change.unit = "points";
+      change.before = +actor.data.hunger;
+      change.after = cap(change.before - mission.nutrition, 0, 100);
+      actor.data.hunger = change.after;
+      actor.data.lastMeal = target.name;
+    } else if (profile?.harvest?.key === change.key) owner.data.fruit = change.after;
+    else if (profile) profile.stock.find((r) => r.key === change.key)!.amount = change.after;
     else owner.data[field(change.key)] = change.after;
   }
   receipt.event = trace(w, {
@@ -479,12 +544,52 @@ export function usePort(
     basis: "observed",
     parents: [],
     actors: [actor.id, target.id],
-    title: actor.name + " · " + rule.capability,
+    title:
+      actor.name + " · " + (actor.port ? intentName(rule.id) + " · " + target.name : rule.capability),
     why: "核对目标、距离和库存后完成交换。",
     en: "The exchange completed.",
     facts: receipt.changes.map(
-      (c) => c.owner + "." + c.key + " " + c.before + " → " + c.after + " " + c.unit,
+      (c) =>
+        c.owner +
+        "." +
+        c.key +
+        " " +
+        Number(c.before.toFixed(3)) +
+        " → " +
+        Number(c.after.toFixed(3)) +
+        " " +
+        c.unit,
     ),
   }).no;
   return finish("completed");
+}
+
+// The successful party and the resident that reached an empty counter
+// have separate outcomes. A missing tool is never a provider failure.
+export function settlePort(
+  w: World,
+  e: Entity,
+  catalog: Catalog,
+  lib: Library,
+  h: Habitat,
+  proposal: Nomination,
+) {
+  const r = usePort(w, e, catalog, lib, h, proposal);
+  if (!r.target || r.status !== "shortage" || r.event !== undefined || r.minute !== w.minute) return r;
+  const target = r.target,
+    actor = one(w, r.actor.id)!;
+  r.event = trace(w, {
+    ...(r.shortageOwners?.includes(target.id)
+      ? { portEvent: portEvent(w.minute, r.actor, target, r.action, "shortage") }
+      : {}),
+    title: actor.name + " 到达时库存不足",
+    en: "Stock was insufficient on arrival.",
+    why: "临近执行时再次核对库存，没有扣减或到账。",
+    actors: [actor.id, target.id],
+    parents: [],
+    source: "system",
+    basis: "observed",
+    facts: [r.action, r.status],
+  }).no;
+  return r;
 }

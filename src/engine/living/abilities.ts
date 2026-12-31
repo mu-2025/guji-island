@@ -1,8 +1,9 @@
 import type { Ability, AbilityEdit, PortState } from "../../contracts/ports";
 import { key } from "../properties";
-import { isNight, one, trace, visible, type Entity, type World } from "../types";
+import { attr, isNight, one, trace, visible, type Entity, type World } from "../types";
 import { validateCircuit } from "./electricity";
 import { exact, validKey } from "./ports";
+import { validateMission } from "./missions";
 
 const bounded = (n: number, max: number, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const same = (a: string[], b: string[]) => a.length === b.length && b.every((k) => a.includes(k));
@@ -19,6 +20,8 @@ export function validateAbility(p: Ability) {
       "descendants",
       "wire",
       "priority",
+      "mission",
+      "harvest",
     ]) ||
     p.version !== 1 ||
     !validKey(p.group) ||
@@ -41,6 +44,17 @@ export function validateAbility(p: Ability) {
     (p.descendants !== undefined && typeof p.descendants !== "boolean")
   )
     throw Error("请核对能力名、单位、容量与库存。数量应为不超过容量的整数。");
+  if (
+    p.harvest !== undefined &&
+    (!exact(p.harvest, ["key", "unit", "capacity"]) ||
+      p.harvest.key !== "fruit" ||
+      p.harvest.unit !== "piece" ||
+      p.harvest.capacity !== 99 ||
+      p.stock.some((r) => r.key === "fruit") ||
+      p.mission)
+  )
+    throw Error("采收需要绑定造物本身的果实。");
+  if (p.mission !== undefined) validateMission(p, p.mission);
   if (
     p.renew !== undefined &&
     (!exact(p.renew, ["key", "every"]) ||
@@ -92,6 +106,8 @@ function validateState(w: World, state: PortState) {
 }
 
 export function validateAbilities(w: World) {
+  if (w.entities.filter((e) => e.port?.profile?.mission).length > 8)
+    throw Error("最多同时配置 8 名居民的目标。");
   const seen = new Set<string>();
   for (const e of w.entities) {
     if (e.port === undefined) continue;
@@ -118,6 +134,11 @@ export function validateAbilities(w: World) {
 }
 function install(w: World, e: Entity, profile: Ability) {
   validateAbility(profile);
+  if (
+    profile.mission &&
+    (e.role !== "walker" || w.entities.filter((q) => q.port?.profile.mission).length >= 8)
+  )
+    throw Error("请选择地面居民。每座岛最多同时设置 8 个居民目标。");
   if (e.port) throw Error("已有能力，请先移除后再安装。");
   if (!Number.isSafeInteger(w.seq + 1) || w.seq + 1 >= 1e12) throw Error("对象编号已用完。");
   const binding = "b" + (w.seq + 1);
@@ -191,12 +212,32 @@ export function renewAbilities(w: World) {
   for (const e of w.entities) {
     const p = e.port?.profile,
       r = p?.renew;
+    if (!p || !visible(e) || w.minute <= e.born) continue;
+    const m = p.mission;
     if (
-      !p ||
+      m?.consumeEvery &&
+      w.traits.life &&
+      e.role === "walker" &&
+      attr(e, "autonomy") === true &&
+      (w.minute - e.born) % m.consumeEvery === 0
+    ) {
+      const s = p.stock.find((r) => r.key === m.demand.key)!;
+      if (s.amount > 0) {
+        s.amount--;
+        trace(w, {
+          title: e.name + " · 消耗 1 " + s.unit,
+          actors: [e.id],
+          source: "nature",
+          parents: [],
+          basis: "observed",
+          why: "按设定间隔使用储备，" + s.key + " " + (s.amount + 1) + " → " + s.amount + "。",
+          en: "Used one unit of reserves.",
+        });
+      }
+    }
+    if (
       !r ||
-      !visible(e) ||
       (p.when !== "always" && (p.when === "night") !== isNight(w.minute)) ||
-      w.minute <= e.born ||
       (w.minute - e.born) % r.every
     )
       continue;

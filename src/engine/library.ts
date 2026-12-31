@@ -143,6 +143,7 @@ export const moods: Record<string, string> = {
   explore: "探索",
   follow: "跟随",
   moving: "赶路",
+  exchange: "使用设施",
   swim: "游泳",
   fly: "飞行",
   rule: "遵循法则",

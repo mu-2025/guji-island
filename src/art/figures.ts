@@ -25,6 +25,7 @@ import {
   islet,
 } from "./terrain";
 import { floorAt, worldY } from "../engine/position";
+import { provisions } from "./provisions";
 const factories: Record<string, (e: Entity) => Figure> = {
   guji: companion,
   cottage,
@@ -250,6 +251,8 @@ function paintables(o: T.Group) {
   return [...result];
 }
 export class Actor {
+  private props?: ReturnType<typeof provisions>;
+  private dimensions: Pick<Species,"radius"|"height">;
   group = new T.Group();
   figure: Figure;
   shadow: T.Mesh;
@@ -281,6 +284,7 @@ export class Actor {
     isolated = false,
   ) {
     this.kind = visual(e);
+    this.dimensions=s;
     this.key = e.id;
     this.phase = hash(e.id) % 92;
     this.spawned = !initial;
@@ -352,6 +356,10 @@ export class Actor {
       this.s * Math.max(0.01, 1 - Math.pow(1 - enter, 3) + Math.sin(enter * Math.PI) * 0.087),
     );
     this.group.visible = visible(e);
+    if(e.port && !this.props){
+      this.props=provisions(this.group,this.dimensions.radius,this.dimensions.height);
+    }
+    this.props?.(e,this.drift,this.traveled);
     this.shadow.position.y = (floor + 0.013 - this.y) / this.group.scale.x;
     this.shadow.visible = e.kind !== "isle" && e.kind !== "pool" && !attr(e, "anchor");
     (this.shadow.material as T.Material).opacity = 0.45 / (1 + Math.max(0, this.y - floor) * 0.89);

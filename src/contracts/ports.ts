@@ -16,6 +16,14 @@ export type Recipe = {
 };
 export type Catalog = { version: 1; resources: Resource[]; recipes: Recipe[] };
 export type Demand = { key: string; unit: string; minimum: number };
+export type Mission = {
+  catalog: Catalog;
+  demand: Demand;
+  // A serving is applied directly to native hunger. It cannot be banked.
+  nutrition?: number;
+  prefer?: Instance;
+  consumeEvery?: number;
+};
 // One explicit attachment to an entity. Player properties and overlays
 // are not allowed to impersonate this ledger.
 export type Ability = {
@@ -28,6 +36,9 @@ export type Ability = {
   descendants?: boolean;
   wire?: "source" | "lit" | "chilled";
   priority?: number;
+  mission?: Mission;
+  // Optional link to the plant's real fruit, shared with ordinary residents.
+  harvest?: Resource;
 };
 export type PortState = {
   binding: string;
@@ -45,6 +56,8 @@ export type Offer = {
   target: Instance;
   site: number;
   steps: number;
+  // Distance to the usable centre if already in its cell but outside range.
+  approach?: number;
   duration: number;
   remaining: number;
   require: Record<string, number>;
@@ -85,6 +98,7 @@ export type Status =
   | "capability"
   | "unit"
   | "inventory"
+  | "ineligible"
   | "require"
   | "shortage"
   | "capacity"

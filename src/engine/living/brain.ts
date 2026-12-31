@@ -24,6 +24,7 @@ import {
   type Mind,
 } from "./perception";
 import { settleResident } from "./settlement";
+import { prepareStep, commitStep } from "./decisions";
 
 // Preserve the public entry points used by saved-world validation and the habitat demo.
 export { index, island, point, radius, type Habitat, type Mind } from "./perception";
@@ -151,6 +152,26 @@ function plan(w: World, e: Entity, v: MapView, policy?: ResidentPolicy): Plan {
   if (danger(e) > Math.max(14, (baseline?.score ?? 0) * 0.3)) {
     let dest = start,
       cost = danger(e);
+    // On a small island the safest distant cell can be across the threat.
+    // Check the actual next stride before interrupting a registered goal.
+    if (e.port?.profile.mission) {
+      for (const j of routes.queue) {
+        if (routes.steps[j] > 1) break;
+        if (j === start) continue;
+        const q = nodes[j],
+          fraction = Math.min(1, pace / distance(q, e));
+        const value = danger({ x: e.x + (q.x - e.x) * fraction, z: e.z + (q.z - e.z) * fraction });
+        if (value < cost) {
+          dest = j;
+          cost = value;
+        }
+      }
+      return finish(
+        "flee",
+        dest === start ? "暂时没有更安全的落脚点" : "发现危险，先拉开距离",
+        routes.path(dest),
+      );
+    }
     for (const j of routes.queue) {
       const value = danger(nodes[j]) + routes.steps[j] * 2;
       if (value < cost) {
@@ -204,9 +225,17 @@ export function live(
   // Plan from one frame. Resolve destination and portion claims once, rotating ties.
   const turn = w.minute % actors.length;
   const order = actors.slice(turn).concat(actors.slice(0, turn));
-  const intents = order.map((e) => ({ e, p: plan(w, e, view, options?.choose) }));
+  const intents = order.map((e) => {
+    const p = plan(w, e, view, options?.choose);
+    return { e, p, stage: prepareStep(w, e, view, p, assisted, options) };
+  });
   const occupied = new Set(actors.map((e) => index(h, e)));
-  for (const { e, p } of intents) {
+  for (const { e, p, stage } of intents) {
+    if (stage) {
+      const step = commitStep(w, lib, e, p, stage, view, occupied, assisted, options);
+      options?.receipts?.push({ version: 1, actor: e.id, minute: w.minute, ...step });
+      continue;
+    }
     const result = settleResident(w, e, p, h, occupied, assisted);
     options?.receipts?.push({
       version: 1,

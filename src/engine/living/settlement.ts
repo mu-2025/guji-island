@@ -58,12 +58,12 @@ export function settleResident(
     const next = p.path[0],
       q = point(h, next),
       len = distance(q, e);
-    if (occupied.has(next)) {
+    const start = index(h, e);
+    if (!len || (next !== start && occupied.has(next))) {
       e.mind.why = "前方有同伴，等待通行";
       return "blocked";
     }
     const step = Math.min(len, num(e, "speed"), h.unit);
-    const start = index(h, e);
     e.facing = Math.atan2(q.x - e.x, q.z - e.z);
     e.oriented = true;
     e.x += ((q.x - e.x) * step) / len;

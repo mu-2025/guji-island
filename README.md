@@ -39,7 +39,7 @@
 | [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 给花装上白天供能，让夜灯和冷藏箱[共享有限库存](docs/world-service.md#造物能力与库存) | P3 可组合 |
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 雨天点亮门灯，雨停释放效果。照明和冷藏支持[例外与局部改写](docs/world-service.md#修改一项法则) | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置。[有限经历](docs/world-service.md#有限经历实验)仅在合成场景验证 | P2 可执行 |
-| [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 小熊沿可走的路回家。[多步行动](docs/world-service.md#多步行动实验)仅在合成场景验证 | P2 可执行 |
+| [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
 | [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | 区分指令与真实到达，交付核对库存。计量短局区分断线与实际零供给，可[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
 
 **门灯亮了，不代表小熊已经到家。** 即使附近没有小屋，灯也会按规则亮起。小熊只有真的走到小屋旁，引擎才会报告到达。

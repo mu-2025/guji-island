@@ -41,8 +41,24 @@ export function supply(
 }
 
 export function abilityName(p: Ability) {
+  if (p.mission) return p.mission.nutrition ? "果园觅食" : "收集" + resourceName(p.mission.demand.key);
   if (p.wire === "source") return phaseName[p.when] + "供能";
   if (p.wire === "lit") return "照明";
   if (p.wire === "chilled") return "冷藏";
-  return p.stock.map((s) => s.key).join(" · ") || p.group;
+  if (p.harvest) return "浇水结果";
+  return p.stock.map((s) => resourceName(s.key)).join(" · ") || p.group;
 }
+const labels = new Map(
+  Object.entries({
+    tool: "备用桶",
+    bucket: "水桶",
+    wellWater: "井水",
+    water: "桶中水",
+    wet: "浇水进度",
+    fruit: "果实",
+    snack: "现成果实",
+    battery: "电量",
+    moonlight: "月光",
+  }),
+);
+export const resourceName = (key: string) => labels.get(key) ?? key;
