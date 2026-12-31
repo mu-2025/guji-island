@@ -23,6 +23,7 @@ export function CaptureDialog({
   const [tab, setTab] = useState<CaptureTab>(initialTab);
   const [clipMounted, setClipMounted] = useState(initialTab === "clip");
   const [busy, setBusy] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const selectTab = (next: CaptureTab) => {
     if (next === "clip") setClipMounted(true);
     setTab(next);
@@ -30,20 +31,24 @@ export function CaptureDialog({
   const onBusyChange = useCallback((value: boolean) => setBusy(value), []);
   useLayoutEffect(() => {
     const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
+    if (el.open) el.close();
+    if (collapsed) el.show();
+    else el.showModal();
+    return () => {
+      if (el.open) el.close();
+    };
+  }, [collapsed]);
   return createPortal(
     <dialog
       ref={dialog}
-      className="repair photo-dialog capture-dialog"
+      className={"repair photo-dialog capture-dialog" + (collapsed ? " capture-recording" : "")}
       aria-labelledby="capture-title"
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) close();
+        if (!busy && !collapsed) close();
       }}
       onClick={(e) => {
-        if (e.target !== e.currentTarget || busy) return;
+        if (e.target !== e.currentTarget || busy || collapsed) return;
         const b = e.currentTarget.getBoundingClientRect();
         if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
           close();
@@ -83,8 +88,9 @@ export function CaptureDialog({
             g={g}
             source={source}
             close={close}
-            active={tab === "clip"}
+            active={tab === "clip" && !collapsed}
             onBusyChange={onBusyChange}
+            onCollapsedChange={setCollapsed}
           />
         </div>
       )}

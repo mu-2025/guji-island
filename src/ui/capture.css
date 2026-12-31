@@ -1,3 +1,85 @@
+dialog.repair.photo-dialog.capture-recording {
+  position: fixed;
+  inset: auto;
+  top: calc(var(--top) + 10px);
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  transform: translateX(-50%);
+  width: auto;
+  max-width: calc(100vw - 24px);
+  max-height: none;
+  padding: 6px 8px;
+  border-radius: 999px;
+  gap: 8px;
+  background: #fffdf5;
+  box-shadow: 0 12px 36px #0d32384d;
+  z-index: 80;
+}
+dialog.repair.photo-dialog.capture-recording[open] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.capture-recording .capture-heading,
+.capture-recording .repair-content {
+  display: none;
+}
+.capture-recording .photo-status {
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.capture-recording .photo-status.recording::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #d25732;
+  animation: capture-pulse 1s ease-in-out infinite;
+}
+.capture-recording .repair-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 6px;
+  flex: none;
+}
+.capture-recording .repair-actions button {
+  min-width: 0;
+  min-height: 34px;
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@keyframes capture-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 380px) {
+  .capture-recording .photo-status {
+    padding: 6px 9px;
+    font-size: 12.5px;
+  }
+  .capture-recording .repair-actions button {
+    padding: 5px 8px;
+    font-size: 12.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capture-recording .photo-status.recording::before {
+    animation: none;
+  }
+}
 .capture-panel {
   display: contents;
 }
