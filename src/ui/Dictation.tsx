@@ -6,32 +6,11 @@ import type { Game } from "../engine/game";
 import { useConnection } from "../bridge/browserAI";
 import { silence } from "../bridge/reader";
 import { capture } from "../bridge/voice";
-import { browser, choose, reserveSpeech, transcribe, useDictation, whisper, type Ticket } from "../bridge/dictation";
-import { DictationOptions, useProviders } from "./DictationOptions";
+import { browser, reserveSpeech, transcribe, useDictation, whisper, type Ticket } from "../bridge/dictation";
+import { DictationOptions } from "./DictationOptions";
+import { recognitionAPI, type Recognition } from "./voice/recognition";
 import { Sheet } from "./Sheet";
 
-type Recognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onsoundstart?: () => void;
-  onsoundend?: () => void;
-  onaudiostart?: () => void;
-  onresult: (event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void;
-  onerror: (event: { error: string }) => void;
-  onend: () => void;
-};
-type SpeechConstructor = new () => Recognition;
-export function recognitionAPI() {
-  const browser = window as Window & {
-    SpeechRecognition?: SpeechConstructor;
-    webkitSpeechRecognition?: SpeechConstructor;
-  };
-  return window.isSecureContext && (browser.SpeechRecognition || browser.webkitSpeechRecognition);
-}
 const errors: Record<string, string> = {
   "not-allowed": "没有麦克风权限。请检查浏览器和系统的麦克风权限，或改用键盘。",
   "service-not-allowed": "浏览器不允许使用识别服务，请改用键盘。",
@@ -170,7 +149,7 @@ export function Dictation({
         submit(text);
       } catch {
         finish(
-          choice !== whisper ? "识别中断。请重试或在声音管理中切换听写方式。" : recognitionAPI()
+          choice !== whisper ? "识别中断，可在「我的世界 → 设置」切换听写。" : recognitionAPI()
             ? "云端识别中断。再次按住麦克风，用浏览器重新说一次。"
             : "云端识别中断，请稍后重试或打字。",
         );
@@ -226,7 +205,7 @@ export function Dictation({
           return finish(errors["not-allowed"]);
         }
       }
-      if (choice !== whisper) return finish("听写服务暂不可用，请在声音管理中切换或打字。");
+      if (choice !== whisper) return finish("听写暂不可用，可打字或在「我的世界 → 设置」切换。");
       if (recognitionAPI()) g.toast("云端听写暂不可用，已切换到浏览器听写。");
     }
     const API = recognitionAPI();
@@ -319,33 +298,7 @@ export function Dictation({
           </button>
         </Sheet>
       )}
-      {ask && <Consent close={() => show(false)} prepare={() => void input.prepare()} />}
+      {ask && <DictationOptions close={() => show(false)} prepare={() => void input.prepare()} />}
     </>
-  );
-}
-
-function Consent({ close, prepare }: { close: () => void; prepare: () => void }) {
-  const providers = useProviders();
-  const done = () => { close(); prepare(); };
-  return (
-    <Sheet title="选择英语听写方式" close={close}>
-      <p>按住说英语，松开发送，上滑取消。每句最长 30 秒。启用创作 AI 后，非内置指令和回复的文字会发给所选 AI。可在声音管理中重选。</p>
-      {!providers ? <p role="status">正在获取听写方式…</p> : providers.length ? (
-        <DictationOptions providers={providers} done={done} canUseBrowser={!!recognitionAPI()} />
-      ) : (
-        <>
-          <p>云端听写会在松开发送时把本句录音发给 Cloudflare 的 Whisper 识别。游戏不保存录音。额度不足时自动改用浏览器听写，浏览器可能把录音发给它的语音服务商。</p>
-          <button className="sheet-action" onClick={() => { choose(whisper); done(); }}>
-            同意并优先使用云端听写
-          </button>
-          {recognitionAPI() && (
-            <button className="sheet-skip" onClick={() => { choose(browser); done(); }}>
-              仅用浏览器听写
-            </button>
-          )}
-        </>
-      )}
-      <button className="sheet-skip" onClick={close}>继续打字</button>
-    </Sheet>
   );
 }

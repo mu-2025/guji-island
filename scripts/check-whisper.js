@@ -86,7 +86,9 @@ async (page) => {
     await button("继续打字").scrollIntoViewIfNeeded();
     if (await sheet.evaluate((el) => el.scrollWidth > el.clientWidth)) throw Error("Consent overflow");
   }
-  await button("同意并优先使用云端听写").click();
+  if (!(await page.getByRole("radio", { name: "Cloudflare Whisper" }).isChecked()))
+    throw Error("Expected the default cloud choice");
+  await button("同意使用").click();
   if (Object.values(await stats()).some(Boolean)) throw Error("Activity immediately after consent");
   await hold();
   await preview.filter({ hasText: "云端听写" }).waitFor();
@@ -120,10 +122,19 @@ async (page) => {
   if (result.checks !== 4 || result.clips !== 2 || result.browser !== 1 || result.mics !== 3 || !result.aborted)
     throw Error(JSON.stringify(result));
   await button("声音管理").click();
-  await page.getByRole("button", { name: /下次重选听写方式/ }).click();
-  await button("关闭").click();
+  const mixer = page.getByRole("dialog", { name: "声音管理" });
+  if (await mixer.getByText(/听写/).count()) throw Error("Dictation still in sound settings");
+  await mixer.getByRole("button", { name: "关闭", exact: true }).click();
+  await button("我的世界").click();
+  await button("设置").click();
+  const setting = button("英语听写");
+  if (!(await setting.innerText()).includes("Cloudflare Whisper")) throw Error("Missing current service");
+  await setting.click();
+  await button("下次使用时询问").click();
+  await button("收起侧栏").click();
   await mic.click({ delay: 380 });
-  await button("仅用浏览器听写").click();
+  await page.getByRole("radio", { name: "浏览器听写" }).check();
+  await button("同意使用").click();
   await hold();
   await cancelHold();
   if ((await stats()).browser !== 2 || (await stats()).mics !== 3) throw Error("Choice not reset");
