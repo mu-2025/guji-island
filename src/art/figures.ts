@@ -355,7 +355,14 @@ export class Actor {
     this.shadow.position.y = (floor + 0.013 - this.y) / this.group.scale.x;
     this.shadow.visible = e.kind !== "isle" && e.kind !== "pool" && !attr(e, "anchor");
     (this.shadow.material as T.Material).opacity = 0.45 / (1 + Math.max(0, this.y - floor) * 0.89);
-    const g = num(e, "glow");
+    // Reuse each object's halo. A wired light follows the settled outlet,
+    // even if an overlay asked it to run during an outage.
+    const g =
+      e.port?.profile.wire === "lit"
+        ? e.fx.lit === true
+          ? Math.max(0.78, num(e, "glow"))
+          : 0
+        : num(e, "glow");
     this.halo.material.opacity = cap(g * 0.43, 0, 0.96);
     this.halo.visible = this.halo.material.opacity > 0;
     const c = String(attr(e, "color") || ""),

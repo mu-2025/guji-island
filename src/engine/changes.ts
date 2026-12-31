@@ -1,4 +1,5 @@
 import { invalidatePower, powerWrite } from "./living/meter-events";
+import { applyAbility } from "./living/abilities";
 import { bindOrder, interrupt, receipt } from "./outcomes";
 import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
@@ -97,6 +98,12 @@ function changeWorld(w: World, d: Data) {
 }
 type Placement = { miniature: boolean; suggested: boolean; corrections: string[] };
 export function applyOp(w: World, lib: Library, op: Change, placement?: Placement) {
+  if (op.op === "ability") {
+    const e = one(w, op.id);
+    if (!e) throw Error("找不到这个造物。");
+    applyAbility(w, e, op.ability);
+    return [e.id];
+  }
   if (["task", "relate", "amend", "cancel", "toggle", "persist"].includes(op.op)) {
     install(w, op);
     if (op.id && (op.op === "cancel" || (op.op === "toggle" && !op.on)))
@@ -395,6 +402,8 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     )
   )
     throw Error("请在法则预览中确认期限、例外或修改。");
+  if ((work.origin !== "control" || work.proposal) && work.ops.some((o) => o.op === "ability"))
+    throw Error("请在造物详情里确认能力与库存。");
   if (work.origin !== "control" && work.ops.some((o) => o.op === "mobility" || o.op === "place"))
     throw Error("请在造物详情里调整位置锁。");
   if (work.proposal && work.ops.some((o) => o.op === "hunt")) throw Error("捕食需要玩家单独下令。");
@@ -405,7 +414,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     if (work.ops.some((p) => p.op === "move" && p.id !== binding.actor))
       throw Error("移动指令与行动者不符，请重新指定。");
   }
-  const restoreSupply = w.circuit && holdPower(w, w.circuit);
+  const restoreSupply = holdPower(w, w.circuit);
   const moved = carryOccupants(w, work.ops);
   const placement: Placement | undefined =
     work.origin === "typed" || work.origin === "voice"
@@ -472,7 +481,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         }
   }
   replayOverlays(w);
-  restoreSupply?.();
+  restoreSupply();
   const report = receipt(w, work, request, binding);
   const { en, cn } = report ?? work;
   let turn;

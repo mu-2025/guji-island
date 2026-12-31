@@ -1,5 +1,5 @@
 // Local world state and read-only step output. No HTTP payload or service credentials.
-export type Generator = { id: string; capacity: number; connected: boolean };
+export type Generator = { id: string; capacity: number; connected: boolean; stockBinding?: string };
 export type Outlet = {
   // The appliance can change without moving the endpoint or its rules.
   device?: string;
@@ -39,7 +39,8 @@ export type Charge = {
 export type Supply = {
   id: string;
   supplied: number;
-  status: "measured" | "disconnected" | "missing" | "hidden" | "unavailable";
+  status: "measured" | "disconnected" | "missing" | "hidden" | "unavailable" | "closed" | "empty";
+  used?: number;
 };
 export type PowerBill = {
   minute: number;

@@ -19,7 +19,14 @@ export function validateCircuit(c: Circuit) {
     !bounded(c.sources) ||
     !bounded(c.loads) ||
     !bounded(c.paths) ||
-    c.sources.some((s) => !s || !key(s.id) || !units(s.capacity) || typeof s.connected !== "boolean") ||
+    c.sources.some(
+      (s) =>
+        !s ||
+        !key(s.id) ||
+        !units(s.capacity) ||
+        typeof s.connected !== "boolean" ||
+        (s.stockBinding !== undefined && (!key(s.stockBinding) || s.capacity !== 1)),
+    ) ||
     c.loads.some(
       (l) =>
         !l ||
@@ -91,11 +98,21 @@ function request(w: World, load: Outlet): Charge {
 // A port runs for the whole minute or draws nothing. Leftovers do not accumulate.
 export function allocatePower(w: World, c: Circuit): PowerBill {
   validateCircuit(c);
-  const sources = c.sources.map(({ id, capacity, connected }): Supply => {
+  const sources = c.sources.map(({ id, capacity, connected, stockBinding }): Supply => {
     const e = one(w, id);
     if (!e) return { id, supplied: 0, status: "missing" };
     if (!connected) return { id, supplied: 0, status: "disconnected" };
     if (!visible(e)) return { id, supplied: 0, status: "hidden" };
+    if (stockBinding !== undefined) {
+      const p = e.port?.profile;
+      const stock = p?.stock.find((s) => s.key === "light" && s.unit === "pulse");
+      if (!p || p.wire !== "source" || e.port?.binding !== stockBinding || !stock)
+        return { id, supplied: 0, status: "unavailable" };
+      if (p.when !== "always" && (p.when === "night") !== isNight(w.minute))
+        return { id, supplied: 0, status: "closed" };
+      if (!stock.amount) return { id, supplied: 0, status: "empty" };
+      return { id, supplied: 1, status: "measured", used: 0 };
+    }
     const output = attr(e, "power");
     if (typeof output !== "number" || !Number.isFinite(output))
       return { id, supplied: 0, status: "unavailable" };
@@ -126,16 +143,25 @@ export function allocatePower(w: World, c: Circuit): PowerBill {
       }
     }
   }
+  // Use non-storable production first. Only committed demand can draw reserves.
+  let draw = Math.max(0, sources.filter((s) => s.used !== undefined).length - remaining);
+  for (const s of sources)
+    if (s.used !== undefined && draw > 0) {
+      s.used = 1;
+      draw--;
+    }
   const nextCursor = served.length ? (c.cursor + 1) % 1000000000 : c.cursor;
   return { minute: w.minute, supply, sources, charges, remaining, nextCursor };
 }
 
 // Edits can rebuild overlays while paused. Reuse the actual outcome, never a
 // program's requested value, and never bill again for repainting that state.
-export function holdPower(w: World, c: Circuit) {
-  const running = new Set(c.loads.filter((l) => one(w, l.target)?.fx[l.field] === true && l.device));
+export function holdPower(w: World, c?: Circuit) {
+  const running = new Set(c?.loads.filter((l) => one(w, l.target)?.fx[l.field] === true && l.device));
   return () => {
-    for (const l of c.loads) {
+    // The first circuit may have been created in this very edit. New
+    // outlets have no settled result even if a prior rule requested power.
+    for (const l of w.circuit?.loads ?? []) {
       const target = one(w, l.target);
       if (target) target.fx[l.field] = running.has(l) && !!l.device;
     }
@@ -154,11 +180,18 @@ export function detachPower(w: World, c: Circuit, id: string) {
     }
   c.paths = c.paths.filter((path) => path.walker !== id);
   for (const path of c.paths) path.lights = path.lights.filter((light) => light !== id);
+  if (one(w, id)?.port?.profile.wire && !c.sources.length && !c.loads.length && !c.paths.length)
+    delete w.circuit;
 }
 
 // Called only by advance, after generation and before ecology and navigation.
 export function settlePower(w: World, c: Circuit) {
   const bill = allocatePower(w, c);
+  for (const s of bill.sources)
+    if (s.used) {
+      const slot = one(w, s.id)!.port!.profile.stock.find((r) => r.key === "light")!;
+      slot.amount -= s.used;
+    }
   c.cursor = bill.nextCursor;
   for (const [i, l] of c.loads.entries()) {
     const target = one(w, l.target);

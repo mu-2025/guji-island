@@ -6,6 +6,8 @@ const sourceLabels = {
   disconnected: "电源已断开",
   hidden: "电源不可见",
   unavailable: "没有有效功率",
+  empty: "库存已用完",
+  closed: "未到供给时段",
 };
 const reasons = {
   running: "获得供电",
@@ -51,7 +53,7 @@ export function recordMeter(w: World, bill: PowerBill) {
   const parents: number[] = [];
   let unknown = false;
   for (const sample of bill.sources) {
-    if (sample.status !== "measured") continue;
+    if (sample.status !== "measured" || sample.used !== undefined) continue;
     const source = one(w, sample.id);
     const path = sample.id + ".power";
     if (source && attr(source, "windRotor")) {
@@ -87,7 +89,11 @@ export function recordMeter(w: World, bill: PowerBill) {
           (s) =>
             (one(w, s.id)?.name ?? s.id) +
             " · " +
-            (s.status === "measured" ? "供电 " + s.supplied : sourceLabels[s.status]),
+            (s.used !== undefined
+              ? "可供 1，实际消耗 " + s.used
+              : s.status === "measured"
+                ? "供电 " + s.supplied
+                : sourceLabels[s.status]),
         )
         .join("，") || "没有已接入的电源",
   });

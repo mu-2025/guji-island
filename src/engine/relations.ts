@@ -87,7 +87,8 @@ export function endpoints(w: World, field: Output) {
   const lines = w.circuit?.loads.filter((l) => l.field === field);
   return w.entities.filter((e) => {
     if (!visible(e)) return false;
-    if (lines) return lines.some((l) => l.target === e.id);
+    if (lines?.some((l) => l.target === e.id)) return true;
+    if (lines && !w.entities.some((q) => q.port?.profile.wire)) return false;
     return field === "lit"
       ? typeof e.data.lit === "boolean" || offers(e, "light")
       : !!e.data.food || e.data.servings != null || typeof e.data.chilled === "boolean";

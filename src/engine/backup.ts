@@ -1,4 +1,5 @@
 import { validPortEvent } from "./living/experience";
+import { validateAbilities } from "./living/abilities";
 import { validateOrders } from "./outcomes";
 import { validateHunts } from "./living/hunt";
 import { validatePrograms } from "./living/programs";
@@ -142,6 +143,7 @@ function validateWorld(world: World, lib: Library) {
   validateHunts(world);
   validatePrograms(world);
   if (world.circuit !== undefined) validateCircuit(world.circuit);
+  validateAbilities(world);
   validateOrders(world);
   check(typeof world.traits === "object" && !!world.traits);
 }

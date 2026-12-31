@@ -1,4 +1,6 @@
 import { offers } from "./living/semantics";
+import { inheritAbility } from "./living/abilities";
+import { detachPower } from "./living/electricity";
 import { recordDecay } from "./living/meter-events";
 import { live, type Habitat } from "./living/brain";
 import { moveGroups } from "./living/groups";
@@ -190,6 +192,7 @@ function pollinate(w: World, e: Entity, flower: Entity, lib: Library) {
       });
       if (cross && from) seed.data.parent = from.name;
       seed.origin = flower.id;
+      inheritAbility(w, flower, seed);
       flower.data.seeds = 0;
       trace(w, {
         title: seed.name + " 萌芽了",
@@ -411,6 +414,7 @@ function plant(w: World, e: Entity) {
         e.name + " returned to the soil.",
         "这株自然萌发的后代耗尽了生机。周围的植物可以利用它留下的养分。",
       );
+      if (w.circuit) detachPower(w, w.circuit, e.id);
       w.entities = w.entities.filter((q) => q !== e);
       return;
     }

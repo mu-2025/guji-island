@@ -81,6 +81,7 @@ function categories(specific: string[]) {
 }
 export function semanticView(q: Entity) {
   const offered = new Set(terms(attr(q, "provides")));
+  for (const capability of q.port?.profile.provides ?? []) offered.add(term(capability));
   const primary = terms(attr(q, "food"));
   const groups = terms(attr(q, "foodGroups"));
   // A resource must have real, spendable stock. A descriptive tag is not stock.

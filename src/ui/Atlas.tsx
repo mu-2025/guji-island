@@ -1,5 +1,6 @@
 import { Button, Switch } from "./primitives/functional";
 import { ModelHealth } from "./ModelHealth";
+import { AbilityEditor } from "./AbilityEditor";
 import { semanticView } from "../engine/living/semantics";
 import { refit, refitOffer } from "../engine/living/refit";
 import { travelMode } from "../engine/living/groups";
@@ -284,6 +285,10 @@ const offerLabels = new Map(
     social: "陪伴",
     danger: "危险",
     power: "电力",
+    supply: "供能",
+    transfer: "提供资源",
+    cooling: "冷藏",
+    light: "照明",
     food: "食物",
     food_fruit: "果实",
     food_plant: "植物",
@@ -415,6 +420,7 @@ export function Detail({ g }: { g: Game }) {
           )}
         </div>
       )}
+      <AbilityEditor key={e.id} e={e} g={g} />
       <div className="options">
         <button
           disabled={!free}

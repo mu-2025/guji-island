@@ -44,8 +44,10 @@ export function RelationEditor({
           name + { water: "提供水源", heat: "提供热量", shelter: "提供庇护" }[tag],
           true,
         ]);
-    if (e.data.food || stock) outputs.push([id + "chilled", name + "保持新鲜", true]);
-    if (e.data.lit != null) outputs.push([id + "lit", name + "点灯", true]);
+    if (e.data.food || stock || e.port?.profile.wire === "chilled")
+      outputs.push([id + "chilled", name + "保持新鲜", true]);
+    if (e.data.lit != null || e.port?.profile.wire === "lit")
+      outputs.push([id + "lit", name + "点灯", true]);
     outputs.push([id + "glow", name + "发光", 1], [id + "spin", name + "旋转", 1.2]);
   }
   const [from, pick] = useState("sky.night"),
