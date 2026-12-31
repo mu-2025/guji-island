@@ -10,8 +10,19 @@ import { intentName, explainPort } from "./mission-labels";
 
 function estimate(e: Entity, view: ActionView, map: MapView, mission: Mission) {
   const desired = goal(view, mission.catalog, mission.demand);
-  if (view.stock[desired.key] < desired.minimum && !view.actions.some((a) => a.give[desired.key]))
-    return { status: "unavailable" as const, expanded: 0 };
+  if (view.stock[desired.key] < desired.minimum) {
+    // A valid but empty shop cannot make a rejected meal reachable. Only
+    // rule out an input when no observed action could ever provide it.
+    const produced = new Set(view.actions.flatMap((a) => Object.keys(a.give)));
+    const possible = view.actions.some(
+      (a) =>
+        a.give[desired.key] &&
+        [a.spend, a.require].every((items) =>
+          Object.entries(items).every(([key, n]) => view.stock[key] >= n || produced.has(key)),
+        ),
+    );
+    if (!possible) return { status: "unavailable" as const, expanded: 0 };
+  }
   const { h } = map;
   // A resident vacates its start when estimating a later journey.
   const walkable = { ...map, walls: map.walls.slice() };

@@ -310,9 +310,11 @@ export function ResidentGoal({ g, e }: { g: Game; e: Entity }) {
     typeof report === "string"
       ? explainPort(report)
       : view
-        ? empty
-          ? (one(w, empty.target.id)?.name ?? "供给者") + "库存不足"
-          : explainPort(reason ?? view.idle)
+        ? reason === "ineligible"
+          ? explainPort(reason)
+          : empty
+            ? (one(w, empty.target.id)?.name ?? "供给者") + "库存不足"
+            : explainPort(reason ?? view.idle)
         : !w.traits.life
           ? "先在法则里开启「生活与休息」"
           : !visible(e)

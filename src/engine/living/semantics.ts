@@ -79,20 +79,25 @@ function categories(specific: string[]) {
   }
   return [...result].slice(0, 32);
 }
-export function semanticView(q: Entity) {
-  const offered = new Set(terms(attr(q, "provides")));
-  for (const capability of q.port?.profile.provides ?? []) offered.add(term(capability));
+// A future crop has the same food labels as the ripe fruit but is not
+// spendable yet. Use the same categories for planning and ordinary meals.
+export function foodLabels(q: Entity, stock?: "fruit" | "servings") {
   const primary = terms(attr(q, "food"));
   const groups = terms(attr(q, "foodGroups"));
-  // A resource must have real, spendable stock. A descriptive tag is not stock.
-  const stock = num(q, "servings") >= 1 ? "servings" : num(q, "fruit") >= 1 ? "fruit" : undefined;
-  const edible = !!stock && num(q, "fresh", 100) > 0 && attr(q, "edible") !== false;
-  const labels = categories([
+  return categories([
     ...primary,
     term(q.kind),
     ...groups,
     ...(stock === "fruit" && (!primary.length || q.role === "plant") ? ["fruit"] : []),
   ]);
+}
+export function semanticView(q: Entity) {
+  const offered = new Set(terms(attr(q, "provides")));
+  for (const capability of q.port?.profile.provides ?? []) offered.add(term(capability));
+  // A resource must have real, spendable stock. A descriptive tag is not stock.
+  const stock = num(q, "servings") >= 1 ? "servings" : num(q, "fruit") >= 1 ? "fruit" : undefined;
+  const edible = !!stock && num(q, "fresh", 100) > 0 && attr(q, "edible") !== false;
+  const labels = foodLabels(q, stock);
   if (edible) {
     offered.add("food");
     for (const t of labels) offered.add("food_" + t);

@@ -28,7 +28,7 @@ import {
   type Library,
   type World,
 } from "../types";
-import { appetite, offers } from "./semantics";
+import { appetite, foodLabels, offers } from "./semantics";
 import { index, reach, sees, terrain, type Habitat, type MapView } from "./perception";
 
 // Original isolated scenes use flat fields. An installed profile always takes
@@ -338,7 +338,7 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
       if (
         mission?.nutrition &&
         a.give.some((g) => g.owner === "actor" && g.key === mission.demand.key) &&
-        (!appetite(actor)(["fruit", "plant"]).allowed ||
+        (!appetite(actor)(foodLabels(target, "fruit")).allowed ||
           attr(target, "edible") === false ||
           num(target, "fresh", 100) <= 0)
       ) {

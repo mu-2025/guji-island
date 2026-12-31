@@ -172,6 +172,32 @@ try {
     act(w, { op: "remove", id: "threat" });
     assert.deepEqual(finish(w), ["fetch", "fill", "water", "wait", "eat"]);
   }
+  {
+    const w = garden(),
+      actor = one(w, "pilot"),
+      tree = one(w, "tree");
+    tree.data.food = "apple";
+    actor.data.avoid = "apple";
+    assert(!peek(w).view.actions.some((a) => a.id.startsWith("eat/")), "An apple is not allowed");
+    assert.equal(advanceOne(w).status, "unavailable");
+    assert.equal(stock(w, "rack", "tool").amount, 1);
+    actor.data.avoid = "";
+    actor.data.diet = "apple";
+    assert.deepEqual(finish(w), ["fetch", "fill", "water", "wait", "eat"]);
+  }
+  {
+    const w = garden(),
+      actor = one(w, "pilot"),
+      tree = one(w, "tree");
+    tree.data.foodGroups = "citrus";
+    for (let i = 0; i < 45 && !tree.data.fruit; i++) advanceOne(w);
+    assert.equal(tree.data.fruit, 1);
+    const previous = actor.data.hunger;
+    actor.data.avoid = "citrus";
+    assert.equal(advanceOne(w).status, "unavailable");
+    assert.equal(tree.data.fruit, 1);
+    assert(actor.data.hunger >= previous);
+  }
   for (const why of ["locked", "following", "physics", "player", "script", "sleep"]) {
     const w = garden(),
       actor = one(w, "pilot");
