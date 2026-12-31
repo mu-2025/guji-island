@@ -118,10 +118,11 @@ export function Scene({ g, editing }: { g: Game; editing: boolean }) {
       stage = new Stage(canvas.current!, {
         world: () => g.w,
         onLightning,
-        waitingForSound: () => g.arriving,
+        waitingForEntry: () => g.arriving,
         onFirstScene: lite
           ? (complete) => {
               g.initialScene = complete ? "ready" : "missing";
+              if (complete) g.arriving = false;
               g.notify();
             }
           : undefined,

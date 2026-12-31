@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { loadBundledAudio } from "./bundled";
+import { wantsPrompts } from "./mix";
 import { profileId } from "../engine/settings";
 import prompts from "./prompts.mp3";
 import { promptLines } from "./prompts";
@@ -49,16 +51,10 @@ export function hasClip(line: string) {
 let retryCloudAt = 0;
 let sheet: Promise<AudioBuffer> | undefined;
 export function warmPrompts(ctx: AudioContext) {
-  return (sheet ??= fetch(prompts, { signal: AbortSignal.timeout(20000) })
-    .then((r) => {
-      if (!r.ok) throw Error("prompt clips");
-      return r.arrayBuffer();
-    })
-    .then((bytes) => ctx.decodeAudioData(bytes))
-    .catch((e) => {
-      sheet = undefined;
-      throw e;
-    }));
+  return (sheet ??= loadBundledAudio(ctx, prompts, 20000, wantsPrompts).catch((e) => {
+    sheet = undefined;
+    throw e;
+  }));
 }
 
 export async function islandVoice(
