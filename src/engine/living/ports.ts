@@ -244,6 +244,7 @@ function quote(
     site,
     steps,
     duration: recipe.duration,
+    remaining: recipe.duration,
     require: quantities(recipe.require ?? []),
     spend: quantities(recipe.spend),
     give: quantities(recipe.give),
@@ -325,6 +326,16 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
       }
       Object.assign(view.stock, offer.stock);
       Object.assign(view.capacities, offer.capacities);
+      const d = actor.data;
+      if (
+        d.portJob === id &&
+        d.portMinute === String(w.minute - 1) &&
+        distance(actor, target) <= a.range &&
+        Number.isSafeInteger(d.portElapsed) &&
+        +d.portElapsed > 0 &&
+        +d.portElapsed < a.duration
+      )
+        offer.action.remaining -= +d.portElapsed;
       view.actions.push(offer.action);
     }
     if (!found && rejected.length < 32) rejected.push({ id: a.id, reason: "missing" });
@@ -349,8 +360,13 @@ export function isCurrent(w: World, actor: Entity, proposal: Nomination) {
     proposal.action.length <= 128
   );
 }
-export function held(e: Entity) {
+export function held(w: World, e: Entity) {
+  // Physics and following still run even if automatic life is disabled.
+  const follow = attr(e, "follow");
+  const leader = typeof follow === "string" ? one(w, follow) : undefined;
   return (
+    !!(leader && leader !== e && visible(leader)) ||
+    attr(e, "body") === "dynamic" ||
     !movable(e) ||
     !!e.hunt ||
     !!attr(e, "anchor") ||
@@ -387,7 +403,7 @@ export function usePort(
   receipt.action = proposal.action;
   const d = actor.data;
   if (d.portMinute === String(w.minute)) return finish("duplicate");
-  if (held(actor)) return finish("held");
+  if (held(w, actor)) return finish("held");
   const { view, rejected, exceeded } = inspectPorts(w, actor, schema, terrain(w, lib, h));
   const option = view.actions.find((a) => a.id === proposal.action);
   if (!option)
@@ -399,14 +415,7 @@ export function usePort(
   const rule = schema.recipes.find((a) => a.id === option.id.split("/")[0])!;
   if (distance(actor, target) > rule.range) return finish("distance");
   if (option.unavailable) return finish(option.unavailable);
-  const progress =
-    d.portJob === option.id &&
-    d.portMinute === String(w.minute - 1) &&
-    Number.isSafeInteger(d.portElapsed) &&
-    +d.portElapsed > 0 &&
-    +d.portElapsed < rule.duration
-      ? +d.portElapsed
-      : 0;
+  const progress = rule.duration - option.remaining;
   if (new Set([...Object.keys(d), "portMinute", "portJob", "portElapsed"]).size > 56)
     return finish("capacity");
   d.portMinute = String(w.minute);
