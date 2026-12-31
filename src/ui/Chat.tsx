@@ -248,6 +248,7 @@ function Pending({ g, job }: { g: Game; job: Task }) {
 export function Chat({ g }: { g: Game }) {
   const connection = useConnection();
   const list = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [following, follow] = useState(true);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ChatFilter>("all");
@@ -349,9 +350,17 @@ export function Chat({ g }: { g: Game }) {
         <label className="search chat-search">
           <Search size={15} />
           <input
+            ref={searchInput}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
             aria-label="搜索对话"
             placeholder="搜索指令或回复"
           />
@@ -360,7 +369,10 @@ export function Chat({ g }: { g: Game }) {
               type="button"
               className="chat-search-clear"
               aria-label="清除搜索"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}
             >
               <X size={14} />
             </button>
