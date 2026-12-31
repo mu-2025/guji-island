@@ -156,3 +156,25 @@ class ReleaseTests(unittest.TestCase):
             release.deploy(123, self.sha)
         self.wrangler.assert_called_once()
         self.assertIn("--dry-run", self.wrangler.call_args.args[0])
+
+
+class ProductionWorkflowTests(unittest.TestCase):
+    """Catch accidental changes to the manual release boundary without using credentials."""
+
+    def test_owner_dispatch_only(self):
+        workflows = Path(".github/workflows")
+        workflow = (workflows / "deploy.yml").read_text()
+        preflight, publish = workflow.split("\n  release:\n")
+        guard = publish.split("runs-on:", 1)[0]
+        self.assertEqual(" ".join(guard.split()), (
+            "if: >- github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' && "
+            "github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && !inputs.dry_run && "
+            "github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner"
+        ))
+        self.assertIn("name: cloudflare-production", publish)
+        self.assertIn("secrets.CLOUDFLARE_API_TOKEN", publish)
+        self.assertIn("inputs.dry_run || github.actor_id != github.repository_owner_id", preflight)
+        for path in workflows.glob("*.y*ml"):
+            other = preflight if path.name == "deploy.yml" else path.read_text()
+            self.assertNotIn("cloudflare-production", other, path.name)
+            self.assertNotIn("secrets.CLOUDFLARE_", other, path.name)

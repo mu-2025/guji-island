@@ -37,6 +37,6 @@ body:
     id: result
     attributes:
       label: 预期结果和实际结果
-      description: 如果涉及界面，请注明横屏或竖屏。
+      description: 如果涉及界面，请注明横屏或竖屏。可附脱敏后的截图或短视频。
     validations:
       required: true

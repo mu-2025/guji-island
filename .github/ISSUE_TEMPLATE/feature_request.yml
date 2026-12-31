@@ -24,3 +24,8 @@ body:
         - 两个版本
         - 在线轻量版
         - 本地完整版
+  - type: textarea
+    id: scope
+    attributes:
+      label: 这次做到哪里就够了？（选填）
+      description: 可以写出已有入口、希望保留的行为和暂时不做的部分。无需提前申请审批。

@@ -1,2 +1,7 @@
-# Review requests are advisory. The maintainer may merge their own PR after CI.
-* @mu-2025
+# Advisory only. Routine contributions do not request the owner's review.
+# Notify on changes that could alter the production boundary.
+/.github/workflows/ @mu-2025
+/.github/CODEOWNERS @mu-2025
+/scripts/deploy_lite.py @mu-2025
+/wrangler.jsonc @mu-2025
+/deploy/ @mu-2025

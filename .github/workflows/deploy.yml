@@ -9,7 +9,7 @@ on:
         required: false
         default: ''
       dry_run:
-        description: '仅预检，不发布（其他成员始终仅预检）'
+        description: '仅预检，不发布（所有者不勾选将直接发布，无二次审批；其他成员始终仅预检）'
         type: boolean
         default: false
       workers_free:
@@ -62,7 +62,8 @@ jobs:
   release:
     if: >-
       github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' &&
-      github.run_attempt == 1 && !inputs.dry_run && github.actor_id == github.repository_owner_id
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && !inputs.dry_run &&
+      github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 32
     concurrency:

@@ -28,6 +28,7 @@
 群码过期时，给公众号发送 **「开源社群」** 获取新群码。
 
 - 想把作品放进游戏？看看[如何添加造物和互动组合](docs/collection.md)。
+- 开发者和 Agent 先看[产品原则](PRODUCT.md)、[视觉与交互规范](DESIGN.md)和[分级与 PR 示例](CONTRIBUTING.md#按影响分级)。
 - 想改代码或文档？从[贡献指南](CONTRIBUTING.md)和[开发说明](docs/development.md)开始。
 - 想写文章或拍短片？这里有[品牌理念与创作指南](docs/brand.md)。
 
