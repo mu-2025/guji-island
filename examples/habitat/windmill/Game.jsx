@@ -13,6 +13,8 @@ import {
   BookOpen,
   GitBranch,
   ChevronRight,
+  Target,
+  Trophy,
 } from "lucide-react";
 import { clock, sky } from "../../../src/engine/types";
 import { RelationWorkshop } from "../../../src/ui/RelationWorkshop";
@@ -24,10 +26,12 @@ import { Bill, Switchboard } from "./Switchboard";
 
 import { initial, confirmChange, play } from "./retry";
 import { Review, Journal } from "./Review";
+import { goals, score } from "./objectives";
 
 export function NightGame({ exit, playtest = false }) {
   const freshRound = () => initial(playtest ? "playtest" : "sandbox");
   const [round, setRound] = useState(freshRound);
+  const [choice, choose] = useState(0);
   const { night, records, angle } = round;
   const [editing, edit] = useState(false);
   const [review, show] = useState(null);
@@ -40,6 +44,9 @@ export function NightGame({ exit, playtest = false }) {
   const { arrived, distance, fresh, elapsed } = readings(night);
   const finished = elapsed >= length;
   const w = night.world;
+  const target = playtest && score(round, choice);
+  const locked = target && target.goal.automatic && elapsed > 0;
+  const needsRule = target && !elapsed && !target.ready;
   function step() {
     setRound((current) => {
       if (readings(current.night).elapsed >= length) return current;
@@ -88,7 +95,7 @@ export function NightGame({ exit, playtest = false }) {
             <MoonStar />
             无风之夜
           </h1>
-          <p>风不够用了，你想先保住什么？</p>
+          <p>{playtest ? "电不够时，路灯和冷藏箱只能选一个。" : "风不够用了，你想先保住什么？"}</p>
         </div>
         <div className="buttons">
           <button
@@ -118,6 +125,39 @@ export function NightGame({ exit, playtest = false }) {
           )}
         </div>
       </header>
+      {target && (
+        <div
+          className="evening-goal"
+          data-result={finished ? (target.passed ? "pass" : "miss") : "playing"}
+        >
+          <div className="goal-select">
+            <label htmlFor="evening-level">{target.passed ? <Trophy /> : <Target />}今晚的目标</label>
+            <select
+              id="evening-level"
+              value={choice}
+              aria-label="选择挑战"
+              disabled={elapsed > 0 || running || !!draft}
+              onChange={(ev) => choose(+ev.target.value)}
+            >
+              {goals.map((g, i) => (
+                <option key={g.name} value={i}>
+                  {i + 1} · {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <b>
+              {finished ? (target.passed ? "挑战成功 · " : "还差一点 · ") : ""}
+              {target.target}
+            </b>
+            <p>
+              {target.feedback}
+              {target.goal.automatic && !elapsed && target.ready ? " 已准备好，开始后由法则接管。" : ""}
+            </p>
+          </div>
+        </div>
+      )}
       <div className="night-layout">
         <section className="night-stage">
           <div className="night-picture">
@@ -154,12 +194,16 @@ export function NightGame({ exit, playtest = false }) {
           </div>
           <progress aria-label="夜晚进度" max={length} value={elapsed} />
           <div className="night-tools">
-            <button className="primary" disabled={finished || !!draft} onClick={() => run(!running)}>
+            <button
+              className="primary"
+              disabled={finished || !!draft || needsRule}
+              onClick={() => run(!running)}
+            >
               {running && !finished ? <Pause /> : <Play />}
               {finished ? "这一晚结束了" : running ? "暂停" : !elapsed ? "开始这一晚" : "继续"}
             </button>
             <button
-              disabled={finished || !!draft}
+              disabled={finished || !!draft || needsRule}
               onClick={() => {
                 run(false);
                 step();
@@ -183,6 +227,7 @@ export function NightGame({ exit, playtest = false }) {
         </section>
         <Switchboard
           playtest={playtest}
+          locked={locked}
           edit={() => {
             run(false);
             edit(true);
@@ -229,15 +274,39 @@ export function NightGame({ exit, playtest = false }) {
       {editing && (
         <RelationWorkshop
           world={w}
+          guided={playtest}
+          until={dusk + length}
           close={() => edit(false)}
           commit={(plan) => approve({ op: "relation", request: plan.request })}
           undo={night.undo?.length ? () => approve({ op: "undo" }) : undefined}
-          forecast={(plan) => (
-            <Bill
-              forecast
-              bill={stepNight(adjust(night, { op: "relation", request: plan.request })).record.bill}
-            />
-          )}
+          forecast={(plan) => {
+            const before = stepNight(night).record;
+            const next = stepNight(adjust(night, { op: "relation", request: plan.request })).record;
+            const changed = next.lost !== before.lost || next.moved !== before.moved;
+            return (
+              <>
+                <Bill forecast bill={next.bill} />
+                {playtest && (
+                  <p className="effect-hint">
+                    {changed ? "对比原设置，下一分钟" : "下一分钟和原设置相同。"}
+                    小熊
+                    {arrived
+                      ? "已到家"
+                      : changed && next.moved !== before.moved
+                        ? "从走 " +
+                          Number(before.moved.toFixed(1)) +
+                          " 格改为走 " +
+                          Number(next.moved.toFixed(1)) +
+                          " 格"
+                        : "预计走 " + Number(next.moved.toFixed(1)) + " 格"}
+                    ， 鲜度
+                    {next.lost ? "从 " + fresh + "% 降到 " + next.fresh + "%" : "保持 " + fresh + "%"}
+                    。预演不会推进时间或用电。
+                  </p>
+                )}
+              </>
+            );
+          }}
         />
       )}
       {review && <Review round={round} {...review} close={() => show(null)} />}

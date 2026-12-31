@@ -92,10 +92,12 @@ function Manual({
   world,
   edit,
   preview,
+  guided,
 }: {
   world: World;
   edit?: string;
   preview: (v: RelationDraft) => void;
+  guided: boolean;
 }) {
   const program = editable(world).find((p) => p.id === edit);
   const devices = (["lit", "chilled"] as Output[]).flatMap((field) =>
@@ -116,6 +118,7 @@ function Manual({
   const [time, until] = useState(program?.spec.until ? clock(program.spec.until) : "19:09");
   const [amount, count] = useState("2");
   const [field, modify] = useState("duration");
+  const [more, expand] = useState(!guided || !!edit);
   const useSubject = [when, unless].some((g) => ["outside", "home", "nightOutside"].includes(g));
   const options = Object.entries(signals).map(([k, v]) => (
     <option key={k} value={k}>
@@ -188,13 +191,18 @@ function Manual({
               ))}
             </select>
           </label>
-          <label>
-            运行方式
-            <select value={enabled ? "run" : "pause"} onChange={(e) => enable(e.target.value === "run")}>
-              <option value="run">请求运行</option>
-              <option value="pause">暂停使用</option>
-            </select>
-          </label>
+          {more && (
+            <label>
+              运行方式
+              <select
+                value={enabled ? "run" : "pause"}
+                onChange={(e) => enable(e.target.value === "run")}
+              >
+                <option value="run">请求运行</option>
+                <option value="pause">暂停使用</option>
+              </select>
+            </label>
+          )}
         </>
       )}
       {(!edit || field === "when") && (
@@ -205,7 +213,12 @@ function Manual({
           </select>
         </label>
       )}
-      {(!edit || field === "unless") && (
+      {guided && !edit && !more && (
+        <Button variant="pale" onClick={() => expand(true)}>
+          更多设置 · 例外、期限和优先级
+        </Button>
+      )}
+      {more && (!edit || field === "unless") && (
         <label>
           以下情况除外
           <select value={unless} onChange={(e) => exclude(e.target.value as Signal | "")}>
@@ -214,7 +227,7 @@ function Manual({
           </select>
         </label>
       )}
-      {!edit && useSubject && (
+      {more && !edit && useSubject && (
         <label>
           观察居民
           <select value={subject} onChange={(e) => bind(e.target.value)}>
@@ -229,7 +242,7 @@ function Manual({
           </select>
         </label>
       )}
-      {(!edit || field === "priority") && (
+      {more && (!edit || field === "priority") && (
         <label>
           优先级
           <select value={priority} onChange={(e) => rank(+e.target.value)}>
@@ -241,7 +254,7 @@ function Manual({
           </select>
         </label>
       )}
-      {(!edit || field === "duration") && (
+      {more && (!edit || field === "duration") && (
         <>
           <label>
             生效期限
@@ -287,23 +300,113 @@ function Manual({
   );
 }
 
+function PhraseHelp({
+  world,
+  choose,
+  until,
+}: {
+  world: World;
+  choose: (s: string) => void;
+  until?: number;
+}) {
+  const lighting = endpoints(world, "lit").length > 0;
+  const cooling = endpoints(world, "chilled").length > 0;
+  const outside = world.entities.some((e) => e.role === "walker" && visible(e));
+  const exampleTime = Math.min(
+    until ?? Infinity,
+    world.minute + 8,
+    world.minute - (world.minute % 1440) + 1439,
+  );
+  const time = exampleTime > world.minute ? "到 " + clock(exampleTime) : "";
+  const examples = [
+    ...(lighting ? ["优先照明" + time] : []),
+    ...(cooling ? [outside ? "大家到家后优先冷藏" : "优先冷藏" + time] : []),
+    ...(editable(world).length
+      ? [time ? "改" + time : "暂停这条法则"]
+      : outside && lighting
+        ? ["有人在外时优先照明"]
+        : cooling
+          ? ["暂停冷藏"]
+          : lighting
+            ? ["关灯"]
+            : []),
+  ];
+  if (!examples.length) return <p>还没有可用的灯或食物。先在「万物」添加照明或冷藏能力。</p>;
+  return (
+    <div className="phrase-help">
+      <p>说清想让什么运行、什么时候运行。下面的例句可以点选后改写。</p>
+      <div>
+        {[...new Set(examples)].map((s) => (
+          <Button
+            variant="pale"
+            key={s}
+            onClick={(ev) => {
+              choose(s);
+              ev.currentTarget.form?.querySelector("textarea")?.focus();
+            }}
+          >
+            {s}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Reading({ world, value, until }: { world: World; value: string; until?: number }) {
+  let feedback = "";
+  let ok = false;
+  try {
+    const clause = relationPhrase(value);
+    const p = previewRelation(world, clause);
+    if (p.status === "ready") {
+      const spec = p.next.spec;
+      const output = spec.to.endsWith(".lit") ? "照明" : "冷藏";
+      const condition = spec.when?.map(testName).join(spec.any ? "或" : "且") || "始终";
+      const except = spec.unless?.length ? "，除非" + spec.unless.map(testName).join("且") : "";
+      feedback =
+        (clause.op === "patch" ? "修改已有法则" : "新法则") +
+        " · " +
+        (p.next.on
+          ? condition + "，" + (spec.value ? "优先申请" : "暂停") + output + except
+          : "停用" + output + "法则") +
+        (spec.until ? "，" + deadline(spec) : "") +
+        "。";
+      if (until && spec.until && spec.until > until) feedback += "这一晚只演算到 " + clock(until) + "。";
+      if (p.conflicts.length) feedback += "已有同类法则，预览时可以核对。";
+      ok = true;
+    } else feedback = p.reason;
+  } catch {
+    feedback = "还没读懂。可以点选上面的例句，改动作、条件或截止时间。";
+  }
+  return (
+    <p className="phrase-reading" data-ready={ok} aria-live="polite">
+      {feedback}
+    </p>
+  );
+}
+
 export function RelationWorkshop({
   world,
   commit,
   close,
   undo,
   forecast,
+  guided = true,
+  until,
 }: {
   world: World;
   commit: (plan: Ready) => void;
   close: () => void;
   undo?: () => void;
   forecast?: (plan: Ready) => ReactNode;
+  guided?: boolean;
+  until?: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [edit, modify] = useState<string>();
   const [phrase, type] = useState("");
-  const [text, mode] = useState(false);
+  const [text, mode] = useState(guided);
   const [pending, set] = useState<{ input: RelationDraft; plan: Preview }>();
   const [message, say] = useState("");
   useLayoutEffect(() => {
@@ -386,6 +489,17 @@ export function RelationWorkshop({
               </Button>
             ))}
           <div className="desk-row">
+            {text && phrase.trim() && (
+              <Button
+                variant="pale"
+                onClick={() => {
+                  set(undefined);
+                  say("");
+                }}
+              >
+                继续改写
+              </Button>
+            )}
             <Button variant="pale" onClick={reset}>
               取消
             </Button>
@@ -431,14 +545,26 @@ export function RelationWorkshop({
                 }
               }}
             >
+              <PhraseHelp
+                world={world}
+                until={until}
+                choose={(value) => {
+                  say("");
+                  type(value);
+                }}
+              />
               <textarea
                 required
                 maxLength={150}
                 aria-label="法则短句"
-                placeholder="写一句中英文法则，或只改已有法则的期限"
+                placeholder="点选上面的例句，或自己写一句"
                 value={phrase}
-                onChange={(e) => type(e.target.value)}
+                onChange={(e) => {
+                  say("");
+                  type(e.target.value);
+                }}
               />
+              {phrase.trim() && !message && <Reading value={phrase} world={world} until={until} />}
               <details>
                 <summary>支持的短句格式</summary>
                 <p>入夜后开灯到 19:09。下句可以说「改到 19:06」。</p>
@@ -450,7 +576,7 @@ export function RelationWorkshop({
               </Button>
             </form>
           ) : (
-            <Manual key={edit ?? "add"} edit={edit} world={world} preview={preview} />
+            <Manual key={edit ?? "add"} edit={edit} world={world} preview={preview} guided={guided} />
           )}
           <div className="desk-row">
             <h3>现有法则 · {list.length}</h3>

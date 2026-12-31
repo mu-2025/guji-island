@@ -18,6 +18,7 @@ try {
   const { dusk, length } = await load("examples/habitat/windmill/scenario");
   const { previewRelation, verifyRelation } = await load("src/engine/relations");
   const { relationPhrase } = await load("src/engine/phrases");
+  const { score } = await load("examples/habitat/windmill/objectives");
   const { one, attr, isNight } = await load("src/engine/types");
   const { advance } = await load("src/engine/rules");
   const { native } = await load("src/engine/library");
@@ -55,6 +56,51 @@ try {
     return next;
   };
   const panel = submit(submit(initial(), create), duration);
+  for (const [zh, en] of [
+    ["大家到家后优先冷藏", "Keep food cold when everyone is home."],
+    ["天黑后有人在外时开灯", "Turn on the lamp when someone is outside after dark."],
+    ["有人在外时，优先照明", "Keep the light on while someone is outside."],
+    ["停风时暂停冷藏", "Pause cooling when the wind stops."],
+  ])
+    assert.deepEqual(relationPhrase(zh), relationPhrase(en));
+  for (const bad of [
+    "有人在外时优先照明，再开另一盏灯",
+    "我想优先照明到天亮",
+    "大家到家后优先冷藏 when it rains",
+  ])
+    assert.throws(() => relationPhrase(bad));
+  {
+    const untilEnd = (r) => {
+      while (r.records.length < length) r = play(r);
+      return r;
+    };
+    const begin = () => initial("playtest");
+    const cold = () => confirmChange(begin(), { op: "priority", first: "catch.chilled" });
+    const timed = () => submit(cold(), relationPhrase("优先照明到 19:13"));
+    for (const unchanged of [begin(), cold()]) {
+      const final = untilEnd(unchanged);
+      assert(!score(final, 0).passed);
+    }
+    assert(!score(begin(), 2).ready);
+    assert(!score(timed(), 2).passed);
+    assert(!score(submit(timed(), relationPhrase("暂停冷藏")), 2).ready);
+    for (const [i, r] of [
+      [0, submit(begin(), relationPhrase("大家到家后优先冷藏"))],
+      [1, submit(cold(), relationPhrase("优先照明到 19:12"))],
+      [2, timed()],
+    ]) {
+      const end = untilEnd(r),
+        copy = structuredClone(end);
+      assert(score(end, i).passed, "objective " + i);
+      assert.deepEqual(score(replay(encode(end), "playtest").round, i), score(end, i));
+      assert.deepEqual(end, copy);
+    }
+    const changed = confirmChange(play(timed()), { op: "wire", port: "post.lit", device: "beacon" });
+    const end = untilEnd(changed);
+    const result = score(end, 2);
+    assert(result.onTime && result.enough && !result.passed && !result.ready);
+    assert(!score(replay(encode(end), "playtest").round, 2).passed);
+  }
   const offline = submit(submit(initial(), phrase), two);
   const cn = submit(
     submit(initial(), relationPhrase("优先冷藏，除非天黑后有人在外面。")),
