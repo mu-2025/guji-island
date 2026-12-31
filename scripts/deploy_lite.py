@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -17,6 +18,29 @@ REPO = "mu-2025/guji-island"
 
 def github(path):
     return subprocess.check_output(["gh", "api", "--hostname", "github.com", f"repos/{REPO}/actions/{path}"])
+
+
+def main_run(sha):
+    """Wait for the exact main push selected at dispatch, never an earlier success."""
+    if not sha or not re.fullmatch("[a-f0-9]{40}", sha):
+        raise ValueError("请填写完整的 40 位提交号，或留空使用 main 最新版。")
+    path = f"workflows/ci.yml/runs?event=push&branch=main&head_sha={sha}"
+    print(f"等待 main 构建 {sha}", flush=True)
+    # Allow one minute for GitHub to list a new push, then match the CI job's 20-minute timeout.
+    for elapsed in range(0, 20 * 60 + 1, 15):
+        if elapsed:
+            time.sleep(15)
+        runs = json.loads(github(path))["workflow_runs"]
+        if not runs:
+            if elapsed >= 60:
+                raise ValueError("未找到该提交的 main 构建，请核对提交号。")
+        elif len(runs) != 1 or runs[0]["head_sha"] != sha:
+            raise ValueError("无法唯一确定该提交的 main 构建。")
+        elif runs[0]["status"] == "completed":
+            if runs[0]["conclusion"] != "success":
+                raise ValueError("该提交的 main 构建未通过，已停止发布。")
+            return runs[0]["id"]
+    raise ValueError("等待 main 构建超时，请在构建成功后重新发起。")
 
 
 def download(run_id, publish):
@@ -38,7 +62,7 @@ def download(run_id, publish):
     matches = [item for item in json.loads(github(f"{path}/artifacts"))["artifacts"]
                if item["name"] == name and not item["expired"]]
     if len(matches) != 1:
-        raise ValueError("找不到唯一有效的主线产物，请检查运行 ID 或产物有效期。")
+        raise ValueError("找不到唯一有效的主线产物，请检查构建记录或产物有效期。")
     artifact = matches[0]
     data = github(f"artifacts/{artifact['id']}/zip")
     if artifact["digest"] != "sha256:" + hashlib.sha256(data).hexdigest():
@@ -88,6 +112,8 @@ def stage(root, sha, lite):
 
 def prepare(run_id, directory, expected_sha):
     """Prepare a fresh Actions directory without invoking Wrangler or loading credentials."""
+    if run_id is None:
+        run_id = main_run(expected_sha)
     sha, lite = download(run_id, expected_sha or None)
     subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=True)
     directory.mkdir()
@@ -108,10 +134,10 @@ def deploy(run_id, publish=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("run_id", type=int, help="GitHub Actions 运行链接末尾的数字")
+    parser.add_argument("run_id", type=int, nargs="?", help="Actions 运行 ID，工作流可按提交号自动查找")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--stage", type=Path, help="仅准备工作流的临时发布目录")
-    parser.add_argument("--expect", help="工作流确认的完整提交号，留空表示预检")
+    parser.add_argument("--expect", help="工作流指定的完整提交号")
     mode.add_argument("--publish", metavar="FULL_SHA", help="仅在取得该版本发布确认后填写完整提交号")
     args = parser.parse_args()
     try:
@@ -119,6 +145,8 @@ if __name__ == "__main__":
             prepare(args.run_id, args.stage, args.expect)
         elif args.expect is not None:
             parser.error("--expect 只能与 --stage 一起使用")
+        elif args.run_id is None:
+            parser.error("请指定运行 ID")
         else:
             deploy(args.run_id, args.publish)
     except (BadZipFile, KeyError, ValueError, OSError, subprocess.CalledProcessError) as error:

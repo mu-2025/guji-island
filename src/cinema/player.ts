@@ -1,4 +1,5 @@
 import { muted } from "../audio/mix";
+import { lite } from "../edition";
 import type { Game } from "../engine/game";
 import { recall, type Line, type Take } from "./memory";
 import { tracePath } from "./scan";
@@ -102,7 +103,7 @@ export class Player {
       ? "original"
       : this.dub
         ? "retake"
-        : this.line.origin === "voice"
+        : this.line.origin === "voice" || lite
           ? "silent"
           : "computer";
     if (this.mic) this.text = this.line.request.trim();
@@ -117,7 +118,7 @@ export class Player {
       const saved = this.mode === "original" ? this.mic : this.mode === "retake" ? this.dub : undefined;
       this.read = saved
         ? await original(input, saved)
-        : this.mode === "silent"
+        : this.mode === "silent" || lite
           ? unvoiced(input)
           : await narrate(input, this.tone, signal);
       this.options.voice = this.mode !== "silent";
@@ -170,8 +171,12 @@ export class Player {
       !this.voiceOK
         ? "录音暂时无法播放，已保留字幕。"
         : this.mode === "silent" && this.line.origin === "voice" && !this.mic
-          ? "这条对话没有保留原声，可以补录或导入。"
-          : "",
+          ? lite
+            ? "这条对话没有保留原声，短片将保留英文字幕和音效。"
+            : "这条对话没有保留原声，可以补录或导入。"
+          : lite && this.mode === "silent" && !this.mic && !this.dub
+            ? "在线版使用英文字幕和音效，不提供配音。"
+            : "",
       this.text !== this.line.request.trim() ? "片中台词已编辑，原话不变。" : "",
     ]
       .filter(Boolean)

@@ -13,6 +13,7 @@ export const shortcutRows: { keys: string[]; label: string }[] = [
   { keys: ["E"], label: "进入或完成编辑画布" },
   { keys: ["1", "2", "3", "4"], label: "打开万物 / 法则 / 足迹 / 时光" },
   { keys: ["P"], label: "拍照" },
+  { keys: ["V"], label: "录制短片" },
   { keys: ["?"], label: "打开或关闭游玩指南" },
   { keys: ["⌘ / Ctrl", "Z"], label: "撤销" },
   { keys: ["⌘ / Ctrl", "Shift", "Z"], label: "重做" },

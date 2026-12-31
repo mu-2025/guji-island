@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Scan,
 } from "lucide-react";
+import { lite } from "../edition";
 import type { Game } from "../engine/game";
 import { Player, initialLine, type RecordState } from "../cinema/player";
 import type { Line } from "../cinema/memory";
@@ -96,10 +97,10 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
     >
       <div className="movie-head">
         <button disabled={writing} onClick={g.closeReel} aria-label="返回对话">
-          <ArrowLeft size={20} />
+          <ArrowLeft size={19} />
         </button>
         <h2>创作回放</h2>
-        <span>{p?.legacy ? "根据旧存档重建" : "独立回放"}</span>
+        <span className="film-badge">{p?.legacy ? "根据旧存档重建" : "独立回放"}</span>
         {state.duration > 0 && <small>{state.phase}</small>}
       </div>
       <div className="movie-body">
@@ -178,82 +179,96 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
           </div>
         </div>
         <div className="film-config">
-          <div className="lens-list">
-            {styleList.map(([id, label]) => (
-              <button
-                key={id}
-                aria-pressed={opts?.style === id}
-                disabled={disabled}
-                onClick={() => p?.edit({ style: id })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="lens-line">
-            <label>
-              主角{" "}
-              <select
-                disabled={disabled}
-                value={opts?.focus || ""}
-                aria-label="回放主角"
-                onChange={(e) => p?.edit({ focus: e.target.value || undefined, peak: undefined })}
-              >
-                <option value="">自动取景</option>
-                {p &&
-                  Array.from(p.subjects).map(([id, label]) => (
-                    <option value={id} key={id}>
-                      {label}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              画幅
-              <select
-                aria-label="视频画幅"
-                disabled={disabled}
-                value={opts?.vertical ? "tall" : "wide"}
-                onChange={(e) => p?.edit({ vertical: e.target.value === "tall" })}
-              >
-                <option value="wide">横屏 16:9</option>
-                <option value="tall">竖屏 9:16</option>
-              </select>
-            </label>
-          </div>
-          {opts?.style === "orbit" && (
-            <div className="peak">
-              <button
-                disabled={disabled || !p || p.focusTime < 0}
-                onClick={() => {
-                  if (p && p.focusTime >= 0) void p.edit({ peak: p.focusTime });
-                }}
-              >
-                <Scan size={15} />
-                定格这一刻
-              </button>
-              {opts.peak == null ? (
-                <span>{p?.hasArc ? "自动 · 最高点" : "自动 · 高光"}</span>
-              ) : (
-                <button disabled={disabled} onClick={() => p?.edit({ peak: undefined })}>
-                  恢复自动
+          <section className="film-group">
+            <div className="film-label">镜头</div>
+            <div className="lens-list">
+              {styleList.map(([id, label]) => (
+                <button
+                  key={id}
+                  aria-pressed={opts?.style === id}
+                  disabled={disabled}
+                  onClick={() => p?.edit({ style: id })}
+                >
+                  {label}
                 </button>
-              )}
+              ))}
             </div>
+          </section>
+          <section className="film-group">
+            <div className="film-label">取景</div>
+            <div className="lens-line">
+              <label>
+                主角
+                <select
+                  disabled={disabled}
+                  value={opts?.focus || ""}
+                  aria-label="回放主角"
+                  onChange={(e) => p?.edit({ focus: e.target.value || undefined, peak: undefined })}
+                >
+                  <option value="">自动取景</option>
+                  {p &&
+                    Array.from(p.subjects).map(([id, label]) => (
+                      <option value={id} key={id}>
+                        {label}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                画幅
+                <select
+                  aria-label="视频画幅"
+                  disabled={disabled}
+                  value={opts?.vertical ? "tall" : "wide"}
+                  onChange={(e) => p?.edit({ vertical: e.target.value === "tall" })}
+                >
+                  <option value="wide">横屏 16:9</option>
+                  <option value="tall">竖屏 9:16</option>
+                </select>
+              </label>
+            </div>
+          </section>
+          {opts?.style === "orbit" && (
+            <section className="film-group">
+              <div className="film-label">高光</div>
+              <div className="peak">
+                <button
+                  disabled={disabled || !p || p.focusTime < 0}
+                  onClick={() => {
+                    if (p && p.focusTime >= 0) void p.edit({ peak: p.focusTime });
+                  }}
+                >
+                  <Scan size={15} />
+                  定格这一刻
+                </button>
+                {opts.peak == null ? (
+                  <span>{p?.hasArc ? "自动 · 最高点" : "自动 · 高光"}</span>
+                ) : (
+                  <button disabled={disabled} onClick={() => p?.edit({ peak: undefined })}>
+                    恢复自动
+                  </button>
+                )}
+              </div>
+            </section>
           )}
-          <div className="audio-switches">
-            <button
-              className="film-sub-toggle"
-              aria-label="英语字幕"
-              aria-pressed={opts?.captions}
-              disabled={disabled}
-              onClick={() => p?.edit({ captions: !opts?.captions })}
-            >
-              <Captions size={17} />
-              字幕
-            </button>
-            {p && <VoiceSource p={p} rec={recording} setRec={setRec} blocked={disabled} />}
-          </div>
+          <section className="film-group">
+            <div className="film-label">声音与字幕</div>
+            <div className="audio-switches">
+              {!lite && p && (
+                <VoiceSource p={p} rec={recording} setRec={setRec} blocked={disabled} />
+              )}
+              <button
+                className="film-sub-toggle"
+                aria-label="英语字幕"
+                aria-pressed={opts?.captions}
+                disabled={disabled}
+                onClick={() => p?.edit({ captions: !opts?.captions })}
+              >
+                <Captions size={16} />
+                字幕
+              </button>
+            </div>
+          </section>
           <details className="film-script">
             <summary>片中台词</summary>
             <textarea
@@ -279,9 +294,13 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
               只改短片里的英语，不改原对话。{line.request.length > 360 ? "长句已节选。" : ""}
             </small>
           </details>
-          {state.notice && <p className="film-note">{state.notice}</p>}
         </div>
       </div>
+      {state.notice && (
+        <p className="film-status" role="status">
+          {state.notice}
+        </p>
+      )}
       <div className="movie-foot">
         {writing ? (
           <>

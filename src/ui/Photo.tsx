@@ -1,19 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Game } from "../engine/game";
-import { clock, dayNo, sky, skies, stamp } from "../engine/types";
+import { sky, skies, stamp } from "../engine/types";
+import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
 import "./photo.css";
-
-type PhotoInfo = { name: string; minute: number; line: string };
-
-function filename(name: string, minute: number) {
-  const safe =
-    name
-      .replace(/[\\/:*?"<>|\s]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "guji-island";
-  return safe + "-第" + dayNo(minute) + "天-" + clock(minute).replace(":", "") + ".png";
-}
 
 function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean, caption: string) {
   const out = document.createElement("canvas");
@@ -22,36 +12,7 @@ function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean,
   const ctx = out.getContext("2d");
   if (!ctx) return;
   ctx.drawImage(source, 0, 0);
-  if (!watermark) return out;
-  const scale = Math.max(1, out.width / 1600);
-  const pad = Math.round(28 * scale);
-  const gradient = ctx.createLinearGradient(0, out.height * 0.7, 0, out.height);
-  gradient.addColorStop(0, "rgba(8, 36, 42, 0)");
-  gradient.addColorStop(1, "rgba(8, 36, 42, 0.58)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, Math.round(out.height * 0.7), out.width, Math.ceil(out.height * 0.3));
-  ctx.textBaseline = "bottom";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-  ctx.shadowBlur = Math.round(8 * scale);
-  ctx.shadowOffsetY = Math.round(2 * scale);
-  const brand = "咕叽岛 · Guji Island";
-  ctx.font = `600 ${Math.round(18 * scale)}px system-ui, -apple-system, "PingFang SC", sans-serif`;
-  const brandWidth = ctx.measureText(brand).width;
-  ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(255, 253, 245, 0.82)";
-  ctx.fillText(brand, out.width - pad, out.height - pad);
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#fffdf5";
-  ctx.font = `700 ${Math.round(34 * scale)}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
-  ctx.fillText(
-    caption.trim() || info.name,
-    pad,
-    out.height - pad - Math.round(40 * scale),
-    Math.max(80, out.width - pad * 2 - brandWidth - Math.round(18 * scale)),
-  );
-  ctx.fillStyle = "rgba(255, 253, 245, 0.9)";
-  ctx.font = `500 ${Math.round(22 * scale)}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
-  ctx.fillText(info.line, pad, out.height - pad);
+  if (watermark) drawWatermark(ctx, out.width, out.height, info, caption);
   return out;
 }
 
@@ -105,7 +66,7 @@ export function PhotoDialog({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = filename(info.name, info.minute);
+      a.download = baseName(info.name, info.minute) + ".png";
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       g.toast("图片已保存。");

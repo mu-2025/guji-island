@@ -1,5 +1,6 @@
 import { mp4, type Track } from "./mp4";
 import { HZ } from "./sound";
+import { videoMime } from "./format";
 const FPS = 30;
 function config(track: Track, data?: AllowSharedBufferSource) {
   if (!data) return;
@@ -151,12 +152,7 @@ async function realtime(opt: Recording) {
   const { ctx, canvas, signal, draw, duration, progress } = opt;
   if (!window.MediaRecorder || !canvas.captureStream)
     throw Error("这个浏览器不支持视频录制，建议用 Chrome 打开游戏。");
-  const mimeType = [
-    "video/mp4;codecs=avc1.420028,mp4a.40.2",
-    "video/webm;codecs=vp9,opus",
-    "video/webm",
-    "video/mp4",
-  ].find((f) => MediaRecorder.isTypeSupported(f));
+  const mimeType = videoMime(true);
   if (!mimeType) throw Error("这个浏览器暂不支持保存视频。");
   await ctx.resume();
   await draw(0);
