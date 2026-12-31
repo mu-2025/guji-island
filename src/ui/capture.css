@@ -44,18 +44,36 @@ dialog.repair.photo-dialog.capture-recording[open] {
   background: #d25732;
   animation: capture-pulse 1s ease-in-out infinite;
 }
+.capture-recording .photo-status.countdown,
+.capture-recording .photo-status.paused {
+  background: #fff3d6;
+  color: #8a5a12;
+}
+.capture-recording .photo-status.countdown::before,
+.capture-recording .photo-status.paused::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #c98a1e;
+}
+.capture-recording .photo-status.countdown::before {
+  animation: capture-pulse 1s ease-in-out infinite;
+}
 .capture-recording .repair-actions {
   margin: 0;
   padding: 0;
   border: 0;
-  gap: 6px;
+  gap: 5px;
   flex: none;
 }
 .capture-recording .repair-actions button {
   min-width: 0;
   min-height: 34px;
   flex: none;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 999px;
   font-size: 13px;
   white-space: nowrap;
@@ -66,17 +84,26 @@ dialog.repair.photo-dialog.capture-recording[open] {
   }
 }
 @media (max-width: 380px) {
+  dialog.repair.photo-dialog.capture-recording {
+    max-width: calc(100vw - 16px);
+    padding: 5px 6px;
+    gap: 6px;
+  }
   .capture-recording .photo-status {
-    padding: 6px 9px;
-    font-size: 12.5px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .capture-recording .repair-actions {
+    gap: 4px;
   }
   .capture-recording .repair-actions button {
-    padding: 5px 8px;
-    font-size: 12.5px;
+    padding: 5px 7px;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .capture-recording .photo-status.recording::before {
+  .capture-recording .photo-status.recording::before,
+  .capture-recording .photo-status.countdown::before {
     animation: none;
   }
 }

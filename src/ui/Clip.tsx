@@ -21,6 +21,8 @@ type ClipSession = {
   done: Promise<ClipResult | null>;
   stop: () => void;
   cancel: () => void;
+  pause: () => boolean;
+  resume: () => boolean;
 };
 const MAX_CLIP_SECONDS = 120;
 
@@ -62,7 +64,13 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
     resolveDone = resolve;
     rejectDone = reject;
   });
-  const idle: ClipSession = { done, stop: () => {}, cancel: () => {} };
+  const idle: ClipSession = {
+    done,
+    stop: () => {},
+    cancel: () => {},
+    pause: () => false,
+    resume: () => false,
+  };
   if (!window.MediaRecorder || !source.captureStream) {
     rejectDone(Error("这个浏览器不支持录制视频，建议用 Chrome 打开游戏。"));
     return idle;
@@ -112,9 +120,14 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
   let raf = 0;
   let timer = 0;
   let startedAt = performance.now();
+  let paused = false;
+  let pausedAt = 0;
+  let pausedTotal = 0;
   let settled = false;
   let keep = false;
   let cancelled = false;
+
+  const elapsedMs = () => (paused ? pausedAt : performance.now()) - startedAt - pausedTotal;
 
   const cleanup = () => {
     cancelAnimationFrame(raf);
@@ -161,7 +174,7 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
       blob,
       ext: videoExt(mimeType),
       hasAudio: !!audio && audio.stream.getAudioTracks().length > 0,
-      seconds: Math.max(0.1, (performance.now() - startedAt) / 1000),
+      seconds: Math.max(0.1, elapsedMs() / 1000),
     });
   };
   const stop = () => {
@@ -193,20 +206,46 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
     settle(null);
   };
   const draw = () => {
-    if (settled) return;
+    if (settled || paused) return;
     drawSource(ctx, source, canvas.width, canvas.height);
     if (opt.watermark) drawWatermark(ctx, canvas.width, canvas.height, opt.info, opt.caption);
     raf = requestAnimationFrame(draw);
   };
   const tick = () => {
-    if (settled || cancelled) return;
-    const elapsed = (performance.now() - startedAt) / 1000;
+    if (settled || cancelled || paused) return;
+    const elapsed = elapsedMs() / 1000;
     opt.onProgress?.(elapsed);
     if ((opt.seconds != null && elapsed >= opt.seconds) || elapsed >= MAX_CLIP_SECONDS) {
       stop();
       return;
     }
     timer = window.setTimeout(tick, 100);
+  };
+  const pause = () => {
+    if (settled || cancelled || paused || recorder.state !== "recording") return false;
+    try {
+      recorder.pause();
+    } catch {
+      return false;
+    }
+    paused = true;
+    pausedAt = performance.now();
+    cancelAnimationFrame(raf);
+    window.clearTimeout(timer);
+    return true;
+  };
+  const resume = () => {
+    if (settled || cancelled || !paused || recorder.state !== "paused") return false;
+    try {
+      recorder.resume();
+    } catch {
+      return false;
+    }
+    paused = false;
+    pausedTotal += performance.now() - pausedAt;
+    draw();
+    timer = window.setTimeout(tick, 100);
+    return true;
   };
   recorder.ondataavailable = (event) => {
     if (event.data.size) chunks.push(event.data);
@@ -219,11 +258,11 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
     recorder.start(250);
   } catch {
     fail(Error("录制启动失败，请重试。"));
-    return { done, stop, cancel };
+    return { done, stop, cancel, pause, resume };
   }
   startedAt = performance.now();
   timer = window.setTimeout(tick, 100);
-  return { done, stop, cancel };
+  return { done, stop, cancel, pause, resume };
 }
 
 export function ClipPanel({
@@ -243,6 +282,7 @@ export function ClipPanel({
 }) {
   const preview = useRef<HTMLCanvasElement>(null);
   const session = useRef<ClipSession | undefined>(undefined);
+  const countdownRef = useRef<{ timer: number; end: number } | undefined>(undefined);
   const url = useRef<string | undefined>(undefined);
   const saved = useRef(false);
   const sound = useSound();
@@ -259,12 +299,19 @@ export function ClipPanel({
   const [watermark, setWatermark] = useState(true);
   const [caption, setCaption] = useState(info.name);
   const [withAudio, setWithAudio] = useState(true);
-  const [phase, setPhase] = useState<"idle" | "recording" | "finishing" | "done">("idle");
+  const [phase, setPhase] = useState<
+    "idle" | "countdown" | "recording" | "paused" | "finishing" | "done"
+  >("idle");
+  const [countdown, setCountdown] = useState(3);
   const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<ClipResult & { url: string }>();
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   useEffect(() => {
-    const activeRecording = phase === "recording" || phase === "finishing";
+    const activeRecording =
+      phase === "countdown" ||
+      phase === "recording" ||
+      phase === "paused" ||
+      phase === "finishing";
     onBusyChange?.(activeRecording);
     onCollapsedChange?.(activeRecording);
   }, [phase, onBusyChange, onCollapsedChange]);
@@ -277,6 +324,10 @@ export function ClipPanel({
   };
   useEffect(
     () => () => {
+      if (countdownRef.current) {
+        window.clearInterval(countdownRef.current.timer);
+        countdownRef.current = undefined;
+      }
       const current = session.current;
       session.current = undefined;
       current?.cancel();
@@ -301,14 +352,19 @@ export function ClipPanel({
     draw();
     return () => cancelAnimationFrame(raf);
   }, [source, info, watermark, caption, ratio, result, active]);
+  const clearCountdown = () => {
+    if (!countdownRef.current) return;
+    window.clearInterval(countdownRef.current.timer);
+    countdownRef.current = undefined;
+  };
   const closeDialog = () => {
+    clearCountdown();
     const current = session.current;
     session.current = undefined;
     current?.cancel();
     close();
   };
-  const start = () => {
-    if (phase !== "idle") return;
+  const beginRecording = () => {
     setStatus(undefined);
     setElapsed(0);
     setPhase("recording");
@@ -352,23 +408,56 @@ export function ClipPanel({
         });
       });
   };
+  const start = () => {
+    if (phase !== "idle") return;
+    clearCountdown();
+    setStatus(undefined);
+    setElapsed(0);
+    setCountdown(3);
+    setPhase("countdown");
+    const end = performance.now() + 3000;
+    const timer = window.setInterval(() => {
+      const left = end - performance.now();
+      if (left <= 0) {
+        window.clearInterval(timer);
+        countdownRef.current = undefined;
+        setCountdown(0);
+        beginRecording();
+      } else {
+        setCountdown(Math.ceil(left / 1000));
+      }
+    }, 100);
+    countdownRef.current = { timer, end };
+  };
   const cancel = () => {
+    clearCountdown();
     const current = session.current;
     session.current = undefined;
     current?.cancel();
+    setCountdown(3);
     setPhase("idle");
     setElapsed(0);
     setStatus({ text: "已取消录制。" });
   };
-  const stop = () => {
+  const pause = () => {
     if (phase !== "recording") return;
+    if (session.current?.pause()) setPhase("paused");
+  };
+  const resume = () => {
+    if (phase !== "paused") return;
+    if (session.current?.resume()) setPhase("recording");
+  };
+  const stop = () => {
+    if (phase !== "recording" && phase !== "paused") return;
     setPhase("finishing");
     session.current?.stop();
   };
   const again = () => {
+    clearCountdown();
     release(0);
     saved.current = false;
     setResult(undefined);
+    setCountdown(3);
     setElapsed(0);
     setPhase("idle");
     setStatus(undefined);
@@ -386,13 +475,17 @@ export function ClipPanel({
   };
   const remaining = limit != null ? Math.max(0, Math.ceil(limit - elapsed)) : 0;
   const line =
-    phase === "recording"
-      ? limit != null
-        ? `正在录制 · 还剩 ${remaining} 秒`
-        : `正在录制 · 已录 ${Math.floor(elapsed)} 秒`
-      : phase === "finishing"
-        ? "正在完成短片…"
-        : status?.text;
+    phase === "countdown"
+      ? `准备录制 · ${countdown} 秒后开始`
+      : phase === "recording"
+        ? limit != null
+          ? `正在录制 · 还剩 ${remaining} 秒`
+          : `正在录制 · 已录 ${Math.floor(elapsed)} 秒`
+        : phase === "paused"
+          ? `已暂停 · 已录 ${Math.floor(elapsed)} 秒`
+          : phase === "finishing"
+            ? "正在完成短片…"
+            : status?.text;
   const error = phase === "idle" || phase === "done" ? status?.error : false;
   return (
     <>
@@ -505,7 +598,7 @@ export function ClipPanel({
               </label>
             )}
             <p>
-              短片只在本机生成，不会上传。可选画幅、环境声音与水印；自由录制最长 2
+              短片只在本机生成，不会上传。开始前会倒计时 3 秒，录制中可暂停或继续；自由录制最长 2
               分钟，保持页面前台直到录制结束。
             </p>
           </>
@@ -516,6 +609,8 @@ export function ClipPanel({
           className={
             "photo-status" +
             (phase === "recording" ? " recording" : "") +
+            (phase === "paused" ? " paused" : "") +
+            (phase === "countdown" ? " countdown" : "") +
             (error ? " error" : "")
           }
           role="status"
@@ -535,10 +630,36 @@ export function ClipPanel({
             </button>
           </>
         )}
+        {phase === "countdown" && (
+          <>
+            <button className="action pale" onClick={cancel}>
+              取消录制
+            </button>
+            <button className="action" disabled>
+              准备中…
+            </button>
+          </>
+        )}
         {phase === "recording" && (
           <>
             <button className="action pale" onClick={cancel}>
               取消录制
+            </button>
+            <button className="action pale" onClick={pause} aria-label="暂停录制">
+              暂停
+            </button>
+            <button className="action" onClick={stop}>
+              停止录制
+            </button>
+          </>
+        )}
+        {phase === "paused" && (
+          <>
+            <button className="action pale" onClick={cancel}>
+              取消录制
+            </button>
+            <button className="action pale" onClick={resume} aria-label="继续录制">
+              继续
             </button>
             <button className="action" onClick={stop}>
               停止录制
