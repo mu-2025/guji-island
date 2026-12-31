@@ -17,7 +17,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   const { start, make, native, capacity } = await load("engine/library");
   const { candidate } = await load("repair/candidate");
   const { parse } = await load("engine/proposal");
-  const { edit } = await load("engine/changes");
+  const { edit, inspectWork } = await load("engine/changes");
   const { CreationQueue } = await load("engine/queue");
   const { dialogue, setDialogue } = await load("engine/dialogue");
   const waiting = async (done) => {
@@ -401,7 +401,89 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     }
   }
   // Exercise the public queue before using implementation-specific helpers.
-  const { acceptRemoval, keepObject, intent } = await load("engine/intent");
+  const { acceptRemoval, keepObject, intent, checkWrites, Refused } = await load("engine/intent");
+  const { prepare } = await load("engine/revisions");
+  // The chat view rechecks the latest clarification against a changing island.
+  const { RepairDesk } = await load("repair/desk");
+  {
+    const { g, send } = fixture();
+    await send("Paint it teal.", reply([], "Which shade of teal?"));
+    const item = g.w.archive.at(-1);
+    assert.equal(item.replyOnly.selected, "house");
+    const desk = new RepairDesk(g);
+    const available = () => desk.canRepair(item.request, item.replyOnly.selected);
+    const house = g.w.entities.find((e) => e.id === "house");
+    const initial = house.data.color;
+    assert.equal(available(), true);
+    house.fx.tint = "#b288ef";
+    assert.equal(available(), false);
+    delete house.fx.tint;
+    house.data.color = "#309c94";
+    assert.equal(available(), false);
+    desk.absent(item);
+    assert.equal(desk.issue, undefined);
+    house.data.color = initial;
+    assert.equal(available(), true);
+  }
+  // Politeness must not turn an explicit makeover into a read-only question.
+  for (const stale of [false, true]) {
+    const { send, commits, repairs } = fixture();
+    const resize = { op: "change", id: "house", data: { size: 1.5 } };
+    const during = (g) => {
+      if (stale) g.selectionVersion += 2;
+    };
+    await send("Could you reshape it to one and a half times its size?", reply([resize]), {
+      during,
+    });
+    assert.equal(commits.length, stale ? 0 : 1);
+    assert.equal(repairs.length, 0);
+  }
+  for (const text of [
+    "Transform the cottage into a castle.",
+    "Could you transform the cottage into a castle?",
+    "Can you please redesign Nest with a tower?",
+    "Would you turn it into a castle?",
+    "Will you edit Nest to add a tower?",
+  ]) {
+    const { g } = fixture();
+    const scope = intent(g.w, native, text, g.selected);
+    assert.equal(scope.kind, "creative", text);
+    const work = parse(
+      reply(
+        [],
+        "A tower.",
+        "一座塔。",
+        undefined,
+        '@@revise {"id":"house"}\nroot.add(new THREE.Mesh());\n',
+      ),
+    );
+    checkWrites(scope, work);
+    prepare(g.w, native, work, g.selected, text);
+    checkWrites(scope, work);
+    edit(g.w, inspectWork(work, native), work, text);
+    assert(g.w.entities.find((e) => e.id === "house").visual, text);
+    assert(!g.w.entities.find((e) => e.id === "tree").visual, text);
+    assert.throws(() => checkWrites(scope, parse(reply([remove]))), Refused);
+    if (text.endsWith("?")) {
+      assert.throws(() => checkWrites(scope, parse(reply([paint("tree")]))), Refused);
+      const wrong = '@@revise {"id":"tree"}\nroot.add(new THREE.Mesh());\n';
+      assert.throws(
+        () => checkWrites(scope, parse(reply([], "A tower.", "一座塔。", undefined, wrong))),
+        Refused,
+      );
+    }
+  }
+  for (const text of [
+    "Could you explain how to transform the cottage into a castle?",
+    "Would you give me a hint?",
+    "Can you change it?",
+    "Could you move to Nowhere?",
+    "Can you make sense of this color?",
+    "Could you transform it?",
+    "Could you transform the missing cottage into a castle?",
+    "Could you please not transform it?",
+  ])
+    await blocked("dialogue", text, reply([paint("tree")]));
   for (const text of [
     "Create a flower that glows only when it rains.",
     "Add a sky whale.",

@@ -1,5 +1,5 @@
 import { lite } from "../edition";
-import { destructive, intent } from "../engine/intent";
+import { destructive, intent, Refused } from "../engine/intent";
 import { notice } from "./explain";
 import type { Game } from "../engine/game";
 import { hash, one, visual, type Law, type World } from "../engine/types";
@@ -66,8 +66,14 @@ export class RepairDesk {
     this.show(d, summary);
   }
   canRepair(request: string, selected?: string) {
-    const scope = intent(this.g.w, this.g.library, request, selected);
-    return scope.kind !== "chat" && !(scope.kind === "single" && destructive(scope.change));
+    try {
+      const scope = intent(this.g.w, this.g.library, request, selected);
+      return scope.kind !== "chat" && !(scope.kind === "single" && destructive(scope.change));
+    } catch (error) {
+      // A law may have changed the target since the last clarification.
+      if (error instanceof Refused) return false;
+      throw error;
+    }
   }
   absent(item: World["archive"][number]) {
     if (!item.replyOnly || this.g.w.archive.at(-1) !== item) return;

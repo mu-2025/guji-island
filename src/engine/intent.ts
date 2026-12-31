@@ -26,7 +26,8 @@ export class Refused extends Error {
 }
 
 export type Intent =
-  | { kind: "chat" | "creative" }
+  | { kind: "chat" }
+  | { kind: "creative"; subject?: string }
   | { kind: "single"; change: Change }
   | { kind: "create"; addition: Change }
   | { kind: "replace"; id: string; addition: Change };
@@ -109,7 +110,17 @@ export function intent(
     return read;
   if (create.test(s)) return { kind: "creative" };
   const order = bindOrder(w, lib, text, selected);
-  if (/^(?:can|could|would|will) you\b/i.test(text) && (!order || "status" in order)) return read;
+  if (/^(?:hey guji |guji, )?(?:can|could|would|will) you\b/i.test(text.trim())) {
+    if (order) return "status" in order ? read : { kind: "creative" };
+    // bindOrder only covers movement and delivery. For a free-form edit,
+    // require an action, a visible subject and a description of the change.
+    if (!action.test(s)) return read;
+    const match =
+      /^\S+ (.+?) (?:into|with|to|as|like|using|by|from) .+$/.exec(s) ??
+      /^\S+ ((?:(?:the|my) )?\S+) .+$/.exec(s);
+    const item = match && target(w, lib, selected, match[1]);
+    return item && visible(item) ? { kind: "creative", subject: item.id } : read;
+  }
   if (order || action.test(s) || rule.test(s)) return { kind: "creative" };
   return read;
 }
@@ -166,6 +177,16 @@ export function checkWrites(scope: Intent, work: Work) {
   } else if (scope.kind === "single") {
     if (writes && (extras || work.species.length || ops.length !== 1 || !exact(ops[0], scope.change)))
       throw new Refused("这次没改动小岛。请核对对象和要做的改动。");
+  } else if (scope.kind === "creative" && scope.subject) {
+    // A revision can be a header on arrival and an operation after prepare().
+    if (
+      work.laws.length ||
+      work.uses?.length ||
+      work.revisions?.some((r) => r.id !== scope.subject) ||
+      ops.some((op) => op.id !== scope.subject || (op.op !== "revise" && op.op !== "change")) ||
+      work.species.some((s) => !ops.some((op) => op.op === "revise" && op.kind === s.kind))
+    )
+      throw new Refused();
   } else if (scope.kind === "chat" ? writes : ops.some(destructive)) throw new Refused();
 }
 

@@ -557,10 +557,12 @@ export class CreationQueue {
       );
       const same = (a?: Entity, b?: Entity) =>
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
+      const subject = scope?.kind === "creative" ? scope.subject : undefined;
       const validate = () => {
-        if ((scope?.kind === "single" && scope.change.op !== "env") || j.replace || offerId) {
-          const id = scope?.kind === "single" ? scope.change.id : (j.replace?.target.id ?? offerId);
-          const op = scope?.kind === "single" ? scope.change.op : "remove";
+        const change = scope?.kind === "single" ? scope.change : undefined;
+        if ((change && change.op !== "env") || subject || j.replace || offerId) {
+          const id = change?.id ?? subject ?? j.replace?.target.id ?? offerId;
+          const op = change?.op;
           const w = this.game.w;
           const target =
             op === "forget"
@@ -578,10 +580,12 @@ export class CreationQueue {
             !canPropose(j.connectionId)
           )
             throw new Refused("对象或连接已变动。这次没改动小岛，请重新确认。");
-          if (scope?.kind === "single") {
+          if (change || subject) {
             const now = intent(w, this.game.library, title, j.selected, j.audio ? undefined : j.replyTo);
-            if (now.kind !== "single" || now.change.id !== id || now.change.op !== op)
-              throw new Refused("对象已变动，请重新指定。");
+            const matches = change
+              ? now.kind === "single" && now.change.id === id && now.change.op === op
+              : now.kind === "creative" && now.subject === subject;
+            if (!matches) throw new Refused("对象已变动，请重新指定。");
             checkWrites(now, work);
           }
         }
