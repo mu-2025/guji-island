@@ -127,7 +127,7 @@ export function terrain(w: World, lib: Library, h: Habitat) {
   };
 }
 export type MapView = ReturnType<typeof terrain>;
-function sees(v: MapView, a: Point, b: Point, range: number, subject?: string) {
+export function sees(v: MapView, a: Point, b: Point, range: number, subject?: string) {
   const d = distance(a, b);
   if (d > range) return false;
   const n = Math.ceil((d * 2) / v.h.unit),
