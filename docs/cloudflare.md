@@ -85,7 +85,7 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ### 首次配置
 
-在 GitHub 仓库 Settings → Environments 创建 `cloudflare-production`，将 Deployment branches and tags 设为 Selected branches and tags，只添加分支 `main`。在该环境的 Environment secrets 中配置两项。
+在 GitHub 仓库 Settings → Environments 创建 `cloudflare-production`，将 Deployment branches and tags 设为 Selected branches and tags，只添加分支 `main`。将 Required reviewers 只设为仓库所有者 `mu-2025`。允许本人批准自己的发布（不勾选 Prevent self-review），关闭管理员绕过保护规则的选项。仅在该环境的 Environment secrets 中配置两项。
 
 - `CLOUDFLARE_ACCOUNT_ID` 为现有 Worker `guji-island` 所属的账户 ID。
 - `CLOUDFLARE_API_TOKEN` 为该账户的专用令牌。按 [Cloudflare CI 指南](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 限定目标账户，为现有静态 Worker 授予 Workers Scripts 编辑权限。域名绑定由控制台维护。
@@ -94,7 +94,12 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ### 手动发布
 
-确认目标版本后，打开 Deploy Cloudflare → Run workflow，选择 `main`。**不填、不勾选，直接点击 Run workflow 就会发布触发时的 main 最新提交。** 如果[主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)还在运行，工作流会等待最多约 20 分钟。构建失败、超时或缺少有效产物都会停止发布，不会改用较早的成功版本。
+打开 Deploy Cloudflare → Run workflow，选择 `main`。提交号留空时锁定触发时的最新提交。
+
+- **正式发布**仅限仓库所有者 `mu-2025` 发起。保持默认值点击 Run workflow，核对运行标题中的提交号和发起人，再点击 Review deployments，勾选 `cloudflare-production` 并选择 Approve and deploy。只批准本人发起且已确认版本的发布。
+- **仅预检**可由有写入权限的成员发起。除所有者外，其他成员即使保持默认值也只运行预检，不申请生产环境审批，也无法通过该任务访问生产凭据。
+
+审批通过后，正式发布会执行与预检相同的检查，全部通过才部署。如果[主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)还在运行，工作流会等待最多约 20 分钟。构建失败、超时或缺少有效产物都会停止发布，不会改用较早的成功版本。
 
 | 可选项 | 何时使用 |
 | --- | --- |

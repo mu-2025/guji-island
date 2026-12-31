@@ -1,15 +1,15 @@
 name: Deploy Cloudflare
-run-name: ${{ inputs.dry_run && '仅预检' || '发布' }} · ${{ inputs.publish_sha || github.sha }}
+run-name: ${{ (inputs.dry_run || github.actor_id != github.repository_owner_id) && '仅预检' || '发布' }} · ${{ inputs.publish_sha || github.sha }}
 on:
   workflow_dispatch:
     inputs:
       publish_sha:
-        description: '留空发布 main 最新版。指定版本可填完整 40 位提交号'
+        description: '留空选 main 最新版，或填 40 位提交号。仅仓库所有者可发布'
         type: string
         required: false
         default: ''
       dry_run:
-        description: '仅预检，不发布'
+        description: '仅预检，不发布（其他成员始终仅预检）'
         type: boolean
         default: false
       workers_free:
@@ -25,42 +25,59 @@ defaults:
   run:
     shell: bash
 
-concurrency:
-  group: guji-cloudflare-production
-  cancel-in-progress: false
-
 jobs:
-  release:
-    if: github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+  preflight:
+    if: >-
+      github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 && (inputs.dry_run || github.actor_id != github.repository_owner_id)
     runs-on: ubuntu-latest
     timeout-minutes: 32
-    environment:
-      name: cloudflare-production
-      # The dispatched ref may differ from the selected build. Record the real SHA in the summary.
-      deployment: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Wait for main CI, verify artifact and stage static files
+      - &stage
+        name: Wait for main CI, verify artifact and stage static files
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ inputs.publish_sha || github.sha }}
         run: |
           python3 -m scripts.deploy_lite --stage "$RUNNER_TEMP/island" --expect "$EXPECTED_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Install Wrangler and preflight without credentials
+      - &preflight
+        name: Install Wrangler and preflight without credentials
         run: |
           npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund wrangler@4.176.2
           cd "$RUNNER_TEMP/island"
           "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --dry-run
           echo "预检通过，目标 Worker 为 guji-island。" >> "$GITHUB_STEP_SUMMARY"
+      - run: echo "仅预检，未发布。只有仓库所有者可发起正式发布。" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    if: >-
+      github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 && !inputs.dry_run && github.actor_id == github.repository_owner_id
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    concurrency:
+      group: guji-cloudflare-production
+      cancel-in-progress: false
+    environment:
+      name: cloudflare-production
+      # The dispatched ref may differ from the selected build. Record the real SHA in the summary.
+      deployment: false
+    steps:
+      - *checkout
+      - *stage
+      - *node
+      - *preflight
       - name: Publish confirmed build
-        if: ${{ !inputs.dry_run }}
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
