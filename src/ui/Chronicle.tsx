@@ -2,6 +2,8 @@ import { lite } from "../edition";
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
+  ChevronRight,
   Feather,
   GitBranch,
   HelpCircle,
@@ -16,8 +18,9 @@ import {
   MousePointer2,
   LockKeyhole,
   Eye,
+  Search,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { rows } from "../engine/records";
 import { type Trace, one, stamp, clock, dayNo } from "../engine/types";
@@ -82,13 +85,17 @@ function EventCard({
       </i>
       <div>
         <small>
-          {stamp(t.time)} · {types[t.source]}
+          {dated ? stamp(t.time) : clock(t.time)} · {types[t.source]}
         </small>
         <b>{t.title}</b>
       </div>
       <Chevron />
     </button>
   );
+}
+function matches(t: Trace, needle: string, g: Game) {
+  const names = t.actors.map((id) => one(g.w, id)?.name ?? "").join(" ");
+  return [t.title, t.en, t.why, names].some((text) => text?.toLowerCase().includes(needle));
 }
 function Dawn({ g }: { g: Game }) {
   const base = g.snapshots.find((t) => t.key === g.reportKey);
@@ -156,15 +163,44 @@ function Dawn({ g }: { g: Game }) {
 }
 export function Events({ g }: { g: Game }) {
   const [type, filter] = useState(g.operationsOnly ? "operation" : "");
+  const [query, search] = useState("");
+  const [collapsed, collapse] = useState<Set<number>>(() => new Set());
+  const list = useRef<HTMLDivElement>(null);
   const manual = type === "operation";
-  const data = rows(
-    manual
-      ? (g.w.operations ?? []).slice().reverse()
-      : g.w.history.filter((e) => !type || (!e.operation && e.source === type)).reverse(),
-  );
+  const needle = query.trim().toLowerCase();
+  const base = manual
+    ? (g.w.operations ?? []).slice().reverse()
+    : g.w.history.filter((e) => !type || (!e.operation && e.source === type)).reverse();
+  const data = rows(needle ? base.filter((t) => matches(t, needle, g)) : base);
+  const groups: { day: number; items: typeof data }[] = [];
+  for (const item of data) {
+    const day = dayNo(item.entry.time);
+    const last = groups.at(-1);
+    if (last && last.day === day) last.items.push(item);
+    else groups.push({ day, items: [item] });
+  }
+  const toggleDay = (day: number) =>
+    collapse((prev) => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
+  const jump = (day: number) => {
+    collapse((prev) => {
+      if (!prev.has(day)) return prev;
+      const next = new Set(prev);
+      next.delete(day);
+      return next;
+    });
+    list.current?.querySelector<HTMLElement>(`[data-day="${day}"]`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
   return (
     <>
-      {!manual && <Dawn g={g} />}
+      {!manual && !needle && <Dawn g={g} />}
       <div className="options">
         {[
           ["", "全部"],
@@ -174,29 +210,75 @@ export function Events({ g }: { g: Game }) {
           ["player", "我"],
           ["operation", "操作"],
         ].map(([k, label]) => (
-          <button key={k} aria-pressed={type === k} onClick={() => filter(k)}>
+          <button
+            key={k}
+            aria-pressed={type === k}
+            onClick={() => {
+              filter(k);
+              collapse(new Set());
+            }}
+          >
             {label}
           </button>
         ))}
       </div>
+      <label className="search event-search">
+        <Search size={15} />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            collapse(new Set());
+          }}
+          aria-label="搜索足迹"
+          placeholder="搜索标题、描述或角色名"
+        />
+      </label>
       {data.length === 0 ? (
         <p>
-          {manual
-            ? "这里会记下你亲手移动、调色和调整大小的操作。"
-            : "还没有足迹。试着让时间快进，或给岛上添一位新邻居。"}
+          {needle
+            ? "没有找到匹配的足迹。"
+            : manual
+              ? "这里会记下你亲手移动、调色和调整大小的操作。"
+              : "还没有足迹。试着让时间快进，或给岛上添一位新邻居。"}
         </p>
+      ) : needle ? (
+        <small>找到 {data.length} 条足迹。</small>
       ) : (
         !manual && <small>点一件事，看看它为什么发生。</small>
       )}
-      <div className="list">
-        {data.map(({ entry: t, count }, index) => (
-          <div key={t.no}>
-            {manual && (!index || dayNo(data[index - 1].entry.time) !== dayNo(t.time)) && (
-              <h3 className="operation-day">第 {dayNo(t.time)} 天</h3>
-            )}
-            <EventCard t={t} count={count} g={g} dated={!manual} />
+      {groups.length > 1 && (
+        <div className="day-jump">
+          <span>跳到</span>
+          <div className="day-jump-list">
+            {groups.map(({ day }) => (
+              <button key={day} type="button" aria-label={`跳到第 ${day} 天`} onClick={() => jump(day)}>
+                第 {day} 天
+              </button>
+            ))}
           </div>
-        ))}
+        </div>
+      )}
+      <div className="list" ref={list}>
+        {groups.map(({ day, items }) => {
+          const closed = collapsed.has(day);
+          return (
+            <section key={day} data-day={day} className="day-group">
+              <h3 className="day-heading">
+                <button type="button" aria-expanded={!closed} onClick={() => toggleDay(day)}>
+                  {closed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                  第 {day} 天
+                  <small>{items.length} 条</small>
+                </button>
+              </h3>
+              {!closed &&
+                items.map(({ entry: t, count }) => (
+                  <EventCard key={t.no} t={t} count={count} g={g} dated={false} />
+                ))}
+            </section>
+          );
+        })}
       </div>
     </>
   );
