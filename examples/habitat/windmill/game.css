@@ -140,11 +140,25 @@
   width: 23px;
   color: #b76523;
 }
-.night-stats > div + div {
+.night .fish-report {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  opacity: 1;
   border-left: 1px solid #dce6df;
 }
-.night-stats > div + div svg {
+.night-stats .fish-report svg {
   color: #21768c;
+}
+.night .fish-report:enabled:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.night-stats .fish-report svg:last-child {
+  width: 14px;
 }
 .night-stats span {
   color: #577574;
@@ -385,6 +399,10 @@
   .night-tools {
     padding: 12px;
     gap: 5px;
+  }
+  .night .fish-report {
+    gap: 3px;
+    padding: 0;
   }
   .night select,
   .night button {

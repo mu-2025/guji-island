@@ -19,7 +19,7 @@ pnpm build:habitat
 先查[系统地图](systems.md)，确认主要修改位置和数据来源。再看[并行任务草案](parallel-work.md)，选择能独立验证的范围。原 Issue 保留完整玩法的验收条件，草案里的字母仅用于讨论。
 
 - 执行结果见 [#116](https://github.com/mu-2025/guji-island/pull/116)，有限供给可用[无风之夜](living-world.md#无风之夜)复验。
-- [#59](https://github.com/mu-2025/guji-island/issues/59) 的只读因果查询和二维供需视图可以先用合成数据。正式联调再接实际结果、快照和编辑操作。
+- [#59](https://github.com/mu-2025/guji-island/issues/59) 可在短局查看[已记录的原因](world-service.md#从同一快照重试)，用不同优先级对比两个快照副本。
 - [#61](https://github.com/mu-2025/guji-island/issues/61) 保留自由试玩。先验证玩家能否解释一次意外、主动改出新规则，再扩大模拟范围。后续依赖见[各 Issue 的拆分建议](parallel-work.md#对已有-issue-的拆分建议)。
 
 ## 系统与协议

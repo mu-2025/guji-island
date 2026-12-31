@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts/previews.ts", "examples/habitat/windmill/scenario.ts"]
+  "include": ["src", "scripts/previews.ts", "examples/habitat/windmill/*.ts"]
 }

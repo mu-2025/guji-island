@@ -1,0 +1,175 @@
+.night .wind-why {
+  margin: 0 0 14px auto;
+  font-size: 14px;
+  color: #076254;
+}
+.night dialog.wind-review {
+  width: 590px;
+  max-width: calc(100% - 24px);
+  max-height: min(890px, 94dvh);
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.wind-review h2 {
+  font-size: 20px;
+}
+.review-row,
+.review-actions,
+.wind-trail li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.review-row {
+  margin-bottom: 14px;
+}
+.review-row label,
+.review-actions label {
+  gap: 10px;
+}
+.review-actions {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #edf4ee;
+  margin: 14px 0;
+}
+.wind-trail {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0 0 0 19px;
+}
+.wind-trail li {
+  position: relative;
+  font-size: 14px;
+  border-left: 2px dashed #bfd4c7;
+  padding: 0 0 15px 20px;
+}
+.wind-trail li:last-child {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.wind-trail li::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  border: 3px solid #1c8671;
+  background: #fffef9;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.wind-trail li:first-child::before {
+  background: #f5bd52;
+  border-color: #b96a27;
+}
+.wind-trail span,
+.wind-trail small {
+  display: block;
+  color: #55706e;
+}
+.wind-trail small {
+  font-size: 12px;
+}
+.wind-trail strong {
+  font-size: 15px;
+}
+.wind-results {
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  border-spacing: 0;
+  margin: 12px 0 18px;
+}
+.wind-results th,
+.wind-results td {
+  padding: 7px;
+  border-bottom: 1px solid #dbebe4;
+}
+.wind-results thead th {
+  color: #567873;
+}
+.wind-results tbody tr:last-child {
+  background: #e7f4eb;
+  color: #116157;
+}
+.wind-review .night-scene {
+  border-radius: 16px;
+}
+.wind-review .power-bill {
+  margin: 8px 0 15px;
+}
+.seek-step {
+  gap: 10px;
+  font-size: 13px;
+  color: #516a66;
+  margin: 9px 0;
+}
+.seek-step input {
+  flex: 1;
+  min-width: 0;
+}
+.journal-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.journal-file {
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+  color: #536b6a;
+  font-size: 14px;
+}
+.journal-file input {
+  width: 100%;
+  padding: 9px;
+  border: 1px dashed #a1bcb8;
+  border-radius: 10px;
+}
+@media (max-width: 610px) {
+  .night header .buttons svg {
+    display: none;
+  }
+  .night header .buttons button {
+    min-height: 37px;
+  }
+  .night dialog.wind-review {
+    padding: 14px;
+  }
+  .wind-review h2 {
+    font-size: 17px;
+  }
+  .wind-review .review-actions > * {
+    width: 100%;
+  }
+  .review-row label,
+  .review-actions label {
+    justify-content: space-between;
+    flex: 1;
+  }
+  .wind-trail {
+    padding-left: 7px;
+  }
+  .wind-trail li {
+    font-size: 13px;
+    padding-left: 13px;
+  }
+  .wind-trail li > div {
+    gap: 2px;
+  }
+  .wind-trail strong {
+    font-size: 14px;
+  }
+  .wind-results {
+    font-size: 12px;
+  }
+  .wind-results th,
+  .wind-results td {
+    padding: 6px 3px;
+  }
+  .wind-review .buttons {
+    gap: 5px;
+  }
+}

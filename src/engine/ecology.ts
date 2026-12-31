@@ -1,4 +1,5 @@
 import { offers } from "./living/semantics";
+import { recordDecay } from "./living/meter-events";
 import { live, type Habitat } from "./living/brain";
 import { moveGroups } from "./living/groups";
 import { inland, make, spot } from "./library";
@@ -459,11 +460,13 @@ function atmosphere(w: World) {
   if (before !== sky(w).weather) {
     w.envCause = trace(w, {
       title: "天气转为" + skies[next],
+      ...(w.circuit ? { basis: "observed" as const } : {}),
       why: "风与天气法则推进，上一段天气结束了。",
       en: "The weather changed from " + before + " to " + next + ".",
       source: "nature",
       actors: [],
     }).no;
+    if (w.circuit && w.envFx.wind == null) (w.evidence ??= {})["sky.wind"] = w.envCause;
   }
 }
 export function ecology(
@@ -476,8 +479,12 @@ export function ecology(
 ) {
   atmosphere(w);
   for (const q of w.entities) {
-    if (num(q, "servings") > 0 && num(q, "decay") > 0 && !attr(q, "chilled"))
-      q.data.fresh = cap(num(q, "fresh", 100) - num(q, "decay"), 0, 100);
+    if (num(q, "servings") > 0 && num(q, "decay") > 0 && !attr(q, "chilled")) {
+      const before = num(q, "fresh", 100);
+      q.data.fresh = cap(before - num(q, "decay"), 0, 100);
+      if (w.circuit?.loads.some((l) => l.target === q.id && l.field === "chilled"))
+        recordDecay(w, q.id, before, q.data.fresh);
+    }
   }
   for (const e of w.entities) {
     const target = attr(e, "follow");

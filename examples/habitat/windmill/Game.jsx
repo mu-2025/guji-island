@@ -10,20 +10,26 @@ import {
   StepForward,
   Wind,
   Clock3,
+  BookOpen,
+  GitBranch,
+  ChevronRight,
 } from "lucide-react";
-import { clock, num, one } from "../../../src/engine/types";
-import { startNight, adjust, stepNight, readings, dusk, length } from "./scenario";
+import { clock } from "../../../src/engine/types";
+import { adjust, readings, dusk, length } from "./scenario";
 import { NightScene } from "./Landscape";
 import "./game.css";
 
 import { Bill, Switchboard } from "./Switchboard";
 
-function initial() {
-  return { night: startNight(), records: [], angle: 0 };
-}
+import { initial, confirmChange, play } from "./retry";
+import { Review, Journal } from "./Review";
 
 export function NightGame({ exit }) {
-  const [{ night, records, angle }, setRound] = useState(initial);
+  const [round, setRound] = useState(initial);
+  const { night, records, angle } = round;
+  const [review, show] = useState(null);
+  const [journal, manage] = useState(false);
+  const [error, report] = useState("");
   const [speed, setSpeed] = useState(1);
   const [running, run] = useState(false);
   const [draft, setDraft] = useState(null);
@@ -34,12 +40,7 @@ export function NightGame({ exit }) {
   function step() {
     setRound((current) => {
       if (readings(current.night).elapsed >= length) return current;
-      const { next, record } = stepNight(current.night);
-      return {
-        night: next,
-        records: [...current.records, record],
-        angle: current.angle + num(one(next.world, "mill"), "rotorSpeed") * 120,
-      };
+      return play(current);
     });
   }
   useEffect(() => {
@@ -57,10 +58,20 @@ export function NightGame({ exit }) {
     setDraft(same ? null : change);
   };
   const commit = () => {
-    setRound((current) => ({ ...current, night: adjust(current.night, draft) }));
+    try {
+      setRound(confirmChange(round, draft));
+      report("");
+    } catch (e) {
+      report(e.message);
+    }
     setDraft(null);
   };
+  function inspect(index) {
+    run(false);
+    show({ index });
+  }
   const latest = records.at(-1);
+  const loss = records.findLastIndex((r) => r.lost > 0);
   return (
     <main className="night">
       <header>
@@ -80,6 +91,16 @@ export function NightGame({ exit }) {
           >
             <RotateCcw />
             重置
+          </button>
+          <button
+            disabled={!!draft}
+            onClick={() => {
+              run(false);
+              manage(true);
+            }}
+          >
+            <BookOpen />
+            记录
           </button>
           <button onClick={exit}>
             <ArrowLeft />
@@ -109,11 +130,17 @@ export function NightGame({ exit }) {
               <span>小熊</span>
               <b>{arrived ? clock(arrived) + " 到家" : "距家 " + Number(distance.toFixed(1)) + " 格"}</b>
             </div>
-            <div>
+            <button
+              className="fish-report"
+              aria-label="查看鲜度变化"
+              disabled={!latest || !!draft}
+              onClick={() => inspect(loss >= 0 ? loss : records.length - 1)}
+            >
               <Fish />
               <span>鲜鱼</span>
               <b>{fresh ? "鲜度 " + fresh + "%" : "已变质 · 0%"}</b>
-            </div>
+              {latest && <ChevronRight />}
+            </button>
           </div>
           <progress aria-label="夜晚进度" max={length} value={elapsed} />
           <div className="night-tools">
@@ -150,6 +177,7 @@ export function NightGame({ exit }) {
             <Clock3 />
             每分钟的账单
           </h2>
+          {error && <p role="alert">{error}</p>}
           {!latest && <p>开始或走 1 分钟，就能在这里看到实际用电和变化。</p>}
           {records
             .slice()
@@ -163,10 +191,31 @@ export function NightGame({ exit }) {
                   </span>
                 </summary>
                 <Bill bill={r.bill} />
+                <button
+                  className="wind-why"
+                  disabled={!!draft}
+                  onClick={() => inspect(r.bill.minute - dusk)}
+                >
+                  <GitBranch />
+                  {r.lost ? "为什么鲜度下降？" : "查看原因"} · 从这里重试
+                </button>
               </details>
             ))}
         </section>
       </div>
+      {review && <Review round={round} {...review} close={() => show(null)} />}
+      {journal && (
+        <Journal
+          round={round}
+          close={() => manage(false)}
+          restore={({ round: prior, comparison }) => {
+            manage(false);
+            report("");
+            setRound(prior);
+            if (comparison) show({ index: comparison.left.start - dusk, restored: comparison });
+          }}
+        />
+      )}
       <dialog ref={dialog} aria-label="重置这一晚">
         <h2>从 {clock(dusk)} 重新开始？</h2>
         <p>本轮的接线、优先级和账单将清空。</p>
@@ -178,6 +227,7 @@ export function NightGame({ exit }) {
             className="primary"
             onClick={() => {
               setRound(initial());
+              report("");
               setDraft(null);
               dialog.current.close();
             }}

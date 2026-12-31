@@ -10,6 +10,7 @@ import type { Stage } from "../art/stage";
 import { blank } from "./proposal";
 import { restoreCopy } from "./backup";
 import { edit } from "./changes";
+import { forkSnapshot } from "./snapshots";
 import { splitRecords } from "./records";
 import { native, start } from "./library";
 import { CreationQueue, type Task } from "./queue";
@@ -472,14 +473,12 @@ export class Game {
   }
   async create(name: string, mode: World["mode"], at?: Snapshot) {
     if (this.switching) return;
-    const from = at ? at.world.name + " · " + stamp(at.time) : undefined;
     await this.persist();
     const title =
       name.trim().slice(0, 30) ||
       (at ? at.world.name + " · 分支" : mode === "blank" ? "白色房间" : "新芽岛");
-    const w = at ? structuredClone(at.world) : start(title, mode, seed());
-    w.name = title;
-    await this.openBook({ id: store.uuid(), world: w, from }, true);
+    const book = at ? forkSnapshot(at, title) : { id: store.uuid(), world: start(title, mode, seed()) };
+    await this.openBook(book, true);
     if (at) {
       this.pause();
       this.toast("已另存分支，原来的世界还在。");
