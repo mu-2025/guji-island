@@ -10,8 +10,10 @@ export function VoiceFeedback({
     <>
       {bin && (
         <div className="voice-bin" ref={bin} aria-hidden="true">
+          <svg className="voice-lid" viewBox="0 0 24 24">
+            <path d="M3 6h18M9 6V3h6v3" />
+          </svg>
           <svg viewBox="0 0 24 24">
-            <path className="voice-lid" d="M3 6h18M9 6V3h6v3" />
             <path d="M5 9l1 11q0 1 2 1h8q2 0 2-1l1-11M10 10v7m4-7v7" />
           </svg>
         </div>

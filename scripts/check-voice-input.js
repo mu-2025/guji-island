@@ -172,9 +172,32 @@ async (page) => {
     await down(input);
     await wave.waitFor();
     await overBin();
+    const target = await page.locator(".voice-bin").boundingBox();
+    const dropX = target.x + target.width / 2, dropY = target.y + target.height / 2;
     await up();
     await input.waitFor();
     await check(2, 4, 1);
+
+    await page.evaluate(() => {
+      navigator.permissions.query = () => new Promise((resolve) => {
+        window.resumeQuery = () => resolve({ state: "granted" });
+      });
+    });
+    await down(mic);
+    await page.waitForFunction(() => window.resumeQuery !== undefined);
+    await pointer("Move", y - dropY, dropX - x);
+    await page.evaluate(() => window.resumeQuery());
+    await wave.waitFor();
+    const cancel = page.getByText("松开取消", { exact: true });
+    await cancel.waitFor({ timeout: 2000 });
+    const size = page.viewportSize();
+    await page.setViewportSize({ ...size, width: size.width + 120 });
+    await cancel.waitFor({ state: "hidden", timeout: 2000 });
+    await wave.waitFor();
+    await overBin();
+    await up();
+    await input.waitFor();
+    await check(2, 5, 1);
     console.log(mobile ? "touch" : "mouse", "input and permissions passed");
   }
 };

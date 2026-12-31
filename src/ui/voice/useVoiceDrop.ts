@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 
 export function useVoiceDrop(enabled: boolean) {
   const bin = useRef<HTMLDivElement>(null);
-  const frame = useRef(0);
+  const frame = useRef<number | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const [inside, setInside] = useState(false);
   const selected = useRef(false);
 
+  const cancelFrame = () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  };
   const clear = () => {
-    cancelAnimationFrame(frame.current);
+    cancelFrame();
+    pointer.current = null;
     if (selected.current) setInside(false);
     selected.current = false;
   };
-  useEffect(() => {
-    if (!enabled) clear();
-    return () => cancelAnimationFrame(frame.current);
-  }, [enabled]);
 
   // Pointer capture keeps events on the mic, even over the drop target.
   const hit = (x: number, y: number, preview: boolean) => {
@@ -30,14 +32,30 @@ export function useVoiceDrop(enabled: boolean) {
     }
     return gap <= 0;
   };
+  const preview = () => {
+    const point = pointer.current;
+    if (!point) return;
+    const next = hit(point.x, point.y, true);
+    if (next === selected.current) return;
+    selected.current = next;
+    setInside(next);
+  };
+  useLayoutEffect(() => {
+    if (!enabled) return clear();
+    preview();
+    window.addEventListener("resize", preview);
+    return () => {
+      window.removeEventListener("resize", preview);
+      cancelFrame();
+    };
+  }, [enabled]);
+
   const move = ({ clientX, clientY }: PointerEvent) => {
-    if (!bin.current) return;
-    cancelAnimationFrame(frame.current);
+    pointer.current = { x: clientX, y: clientY };
+    if (!bin.current || frame.current !== null) return;
     frame.current = requestAnimationFrame(() => {
-      const next = hit(clientX, clientY, true);
-      if (next === selected.current) return;
-      selected.current = next;
-      setInside(next);
+      frame.current = null;
+      preview();
     });
   };
   const releasedInside = (event: PointerEvent) => hit(event.clientX, event.clientY, false);

@@ -212,6 +212,7 @@
   transform: scale(calc(.75 + .25 * var(--near)));
 }
 .voice-bin svg {
+  grid-area: 1 / 1;
   width: 19px;
   height: 19px;
   fill: none;
@@ -220,7 +221,7 @@
   overflow: visible;
 }
 .voice-lid {
-  transform-origin: 4px 7px;
+  transform-origin: 3px 5.5px;
   transform: rotate(calc(-13deg * var(--near)));
 }
 .voice-buddy {
