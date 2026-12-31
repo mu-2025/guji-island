@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
 import { captureAudio, useSound } from "../audio/mix";
@@ -227,16 +226,17 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
   return { done, stop, cancel };
 }
 
-export function ClipDialog({
+export function ClipPanel({
   g,
   source,
   close,
+  onBusyChange,
 }: {
   g: Game;
   source: HTMLCanvasElement;
   close: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const session = useRef<ClipSession | undefined>(undefined);
   const url = useRef<string | undefined>(undefined);
@@ -259,11 +259,9 @@ export function ClipDialog({
   const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<ClipResult & { url: string }>();
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
+  useEffect(() => {
+    onBusyChange?.(phase === "recording" || phase === "finishing");
+  }, [phase, onBusyChange]);
   const release = (delay: number) => {
     const current = url.current;
     url.current = undefined;
@@ -390,25 +388,8 @@ export function ClipDialog({
         ? "正在完成短片…"
         : status?.text;
   const error = phase === "idle" || phase === "done" ? status?.error : false;
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="repair photo-dialog clip-dialog"
-      aria-labelledby="clip-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        closeDialog();
-      }}
-      onClick={(e) => {
-        if (e.target !== e.currentTarget || phase === "recording" || phase === "finishing") return;
-        const b = e.currentTarget.getBoundingClientRect();
-        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
-          closeDialog();
-      }}
-    >
-      <div className="repair-heading">
-        <h2 id="clip-title">录制短片</h2>
-      </div>
+  return (
+    <>
       <div className="repair-content photo-content">
         {result ? (
           <video
@@ -582,7 +563,6 @@ export function ClipDialog({
           </>
         )}
       </div>
-    </dialog>,
-    document.body,
+    </>
   );
 }

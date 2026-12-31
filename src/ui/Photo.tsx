@@ -1,5 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
 import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
@@ -16,17 +15,19 @@ function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean,
   return out;
 }
 
-export function PhotoDialog({
+export function PhotoPanel({
   g,
   source,
   close,
+  onBusyChange,
 }: {
   g: Game;
   source: HTMLCanvasElement;
   close: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
+  const [shot] = useState(() => g.stage?.snapshot() ?? source);
   const [watermark, setWatermark] = useState(true);
   const [busy, setBusy] = useState<"save" | "copy" | null>(null);
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
@@ -39,19 +40,17 @@ export function PhotoDialog({
     };
   });
   const [caption, setCaption] = useState(info.name);
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
+  useEffect(() => {
+    onBusyChange?.(!!busy);
+  }, [busy, onBusyChange]);
   useLayoutEffect(() => {
     const target = preview.current;
-    const out = compose(source, info, watermark, caption);
+    const out = compose(shot, info, watermark, caption);
     if (!target || !out) return;
     target.width = out.width;
     target.height = out.height;
     target.getContext("2d")?.drawImage(out, 0, 0);
-  }, [source, info, watermark, caption]);
+  }, [shot, info, watermark, caption]);
   const save = () => {
     const target = preview.current;
     if (!target || busy) return;
@@ -100,25 +99,8 @@ export function PhotoDialog({
       );
     }, "image/png");
   };
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="repair photo-dialog"
-      aria-labelledby="photo-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
-      onClick={(e) => {
-        if (e.target !== e.currentTarget || busy) return;
-        const b = e.currentTarget.getBoundingClientRect();
-        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
-          close();
-      }}
-    >
-      <div className="repair-heading">
-        <h2 id="photo-title">拍照</h2>
-      </div>
+  return (
+    <>
       <div className="repair-content photo-content">
         <canvas ref={preview} className="photo-preview" aria-label="当前画面预览" />
         <label className="photo-toggle">
@@ -170,7 +152,6 @@ export function PhotoDialog({
           {busy === "save" ? "正在保存…" : "保存图片"}
         </button>
       </div>
-    </dialog>,
-    document.body,
+    </>
   );
 }

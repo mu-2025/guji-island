@@ -30,7 +30,6 @@ import {
   Sprout,
   Sun,
   Undo2,
-  Video,
 } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Stage } from "../art/stage";
@@ -395,28 +394,12 @@ export function Tools({
   );
 }
 
-export function ViewTools({
-  g,
-  onPhoto,
-  onClip,
-}: {
-  g: Game;
-  onPhoto: () => void;
-  onClip: () => void;
-}) {
-  const photoButton = (
+export function ViewTools({ g, onCapture }: { g: Game; onCapture: () => void }) {
+  const captureButton = (
     <Btn
       icon={Camera}
-      label="拍照"
-      fire={onPhoto}
-      off={g.recording || g.switching || g.arriving}
-    />
-  );
-  const clipButton = (
-    <Btn
-      icon={Video}
-      label="录制短片"
-      fire={onClip}
+      label="拍照与短片"
+      fire={onCapture}
       off={g.recording || g.switching || g.arriving}
     />
   );
@@ -441,13 +424,11 @@ export function ViewTools({
           <Btn icon={Plus} label="放大" fire={() => g.stage?.zoom(1.3)} />
           <Btn icon={Focus} label="回到全景" fire={() => g.stage?.home()} />
           <span className="divider" />
-          {photoButton}
-          {clipButton}
+          {captureButton}
         </div>
       ) : (
         <div className="views shell" role="group" aria-label="拍照与短片">
-          {photoButton}
-          {clipButton}
+          {captureButton}
         </div>
       )}
     </>

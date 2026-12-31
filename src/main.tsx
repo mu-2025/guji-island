@@ -33,8 +33,7 @@ import { Composer } from "./ui/Composer";
 import { Repair } from "./ui/Repair";
 import "./ui/repair.css";
 import { Tooltip } from "./ui/Tooltip";
-import { PhotoDialog } from "./ui/Photo";
-import { ClipDialog } from "./ui/Clip";
+import { CaptureDialog, type CaptureTab } from "./ui/Capture";
 import { shortcutTabs } from "./ui/shortcuts";
 import { Btn, labels, Scene, Tools, Top, ViewTools } from "./ui/controls";
 import "./ui/panel.css";
@@ -127,19 +126,18 @@ function ConfirmRemoval({ job }: { job: Task }) {
 function App() {
   useSyncExternalStore(g.subscribe, g.value);
   const [editing, setEditing] = useState(false);
-  const [shot, setShot] = useState<HTMLCanvasElement>();
-  const [clipSource, setClipSource] = useState<HTMLCanvasElement>();
-  const takePhoto = useCallback(() => {
-    const copy = g.stage?.snapshot();
-    if (!copy) return g.toast("画面还没有准备好，请稍候再试。");
-    setShot(copy);
-  }, []);
-  const openClip = useCallback(() => {
+  const [capture, setCapture] = useState<{
+    source: HTMLCanvasElement;
+    tab: CaptureTab;
+  }>();
+  const openCapture = useCallback((tab: CaptureTab = "photo") => {
     if (g.recording || g.switching || g.arriving) return;
     const canvas = g.stage?.gl.domElement;
     if (!canvas) return g.toast("画面还没有准备好，请稍候再试。");
-    setClipSource(canvas);
+    setCapture({ source: canvas, tab });
   }, []);
+  const takePhoto = useCallback(() => openCapture("photo"), [openCapture]);
+  const openClip = useCallback(() => openCapture("clip"), [openCapture]);
   const canEdit =
     !g.hidden &&
     !g.switching &&
@@ -313,7 +311,7 @@ function App() {
         {g.performanceMonitor && !g.hidden && !g.arriving && !g.reel && g.tab !== "map" && (
           <PerformanceMonitor key={g.book.id} g={g} />
         )}
-        <ViewTools g={g} onPhoto={takePhoto} onClip={openClip} />
+        <ViewTools g={g} onCapture={takePhoto} />
         {!g.hidden && (
           <>
             <Top g={g} />
@@ -341,9 +339,13 @@ function App() {
       </div>
       {!lite && g.repair.issue && <Repair g={g} />}
       {g.active?.removal && <ConfirmRemoval job={g.active} />}
-      {shot && <PhotoDialog g={g} source={shot} close={() => setShot(undefined)} />}
-      {clipSource && (
-        <ClipDialog g={g} source={clipSource} close={() => setClipSource(undefined)} />
+      {capture && (
+        <CaptureDialog
+          g={g}
+          source={capture.source}
+          initialTab={capture.tab}
+          close={() => setCapture(undefined)}
+        />
       )}
       {g.reel && (
         <Suspense fallback={<div className="toast">正在打开回放…</div>}>

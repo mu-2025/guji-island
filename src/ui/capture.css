@@ -1,0 +1,34 @@
+.capture-dialog .capture-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+.capture-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #edf2ea;
+  flex: none;
+}
+.capture-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.capture-tabs button[aria-selected="true"] {
+  background: white;
+  color: var(--teal);
+  box-shadow: 0 1px 5px #14221c14;
+}
+.capture-tabs button:disabled {
+  opacity: 0.6;
+}
