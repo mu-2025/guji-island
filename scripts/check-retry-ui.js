@@ -24,6 +24,15 @@ async (page) => {
   await button("查看鲜度变化").press("Enter");
   check((await dialog.innerText()).includes("已变质"), "last loss");
   await box.selectOption("26");
+  await page.setViewportSize({ width: 390, height: 844 });
+  check(
+    await box.evaluate((el) => {
+      const label = el.closest("label");
+      return label && label.getBoundingClientRect().height <= el.getBoundingClientRect().height + 2;
+    }),
+    "minute label wrapped vertically",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
   const text = await dialog.innerText();
   check(
     text.includes("风力减弱") && text.includes("让位给路灯") && text.includes("冷藏箱 未运行"),

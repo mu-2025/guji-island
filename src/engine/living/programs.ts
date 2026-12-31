@@ -1,5 +1,6 @@
 import { offers } from "./semantics";
 import { port } from "./electricity";
+import { powerWrite } from "./meter-events";
 import { contact } from "./physics";
 import {
   type Change,
@@ -540,7 +541,9 @@ export function settle(w: World, active: Program[]) {
       const metered = w.circuit?.loads.some((l) => port(l) === c.to);
       const t = trace(w, {
         source: p.kind === "task" ? "player" : "law",
-        ...(metered ? { basis: "observed" as const } : {}),
+        ...(metered || (k === "power" && w.circuit?.sources.some((s) => s.id === id))
+          ? { basis: "observed" as const }
+          : {}),
         rule: p.kind === "relate" ? p.id : undefined,
         title: metered
           ? "用电请求 · " + c.to
@@ -563,7 +566,10 @@ export function settle(w: World, active: Program[]) {
       });
       p.event = t.no;
     }
-    if (p.event) (w.evidence ??= {})[c.to] = p.event;
+    if (p.event) {
+      (w.evidence ??= {})[c.to] = p.event;
+      if (k === "power" && c.effect !== "overlay") powerWrite(w, id, p.event);
+    }
     p.left--;
   }
   if (w.programs) {
