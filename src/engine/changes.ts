@@ -1,4 +1,5 @@
-import { startHunt } from "./living/hunt";
+import { bindOrder, interrupt, receipt } from "./outcomes";
+import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
 import { groupSites, poseFor, travelMode } from "./living/groups";
 import { checkLimit, install, detach, replayOverlays } from "./living/programs";
@@ -96,6 +97,8 @@ type Placement = { miniature: boolean; suggested: boolean; corrections: string[]
 export function applyOp(w: World, lib: Library, op: Change, placement?: Placement) {
   if (["task", "relate", "cancel", "toggle", "persist"].includes(op.op)) {
     install(w, op);
+    if (op.id && (op.op === "cancel" || (op.op === "toggle" && !op.on)))
+      interrupt(w, op.id, "cancelled");
     return [];
   }
   const d = data(op.data);
@@ -211,6 +214,7 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
       }
       throw Error("这条法则已经改变，请重新选择。");
     }
+    if (op.op === "forget" || !op.on) interrupt(w, law.id, "cancelled");
     if (op.op === "forget") w.laws = w.laws.filter((l) => l !== law);
     else {
       law.on = !!op.on;
@@ -222,9 +226,20 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
   const e = one(w, op.id);
   if (!e) throw Error("这个实体已经不在当前世界里了。");
   checkChange(e, op, d);
+  if (op.op === "remove") interrupt(w, e.id, "removed");
+  else if (
+    op.op === "place" ||
+    op.op === "move" ||
+    op.op === "touch" ||
+    op.op === "hunt" ||
+    op.op === "mobility" ||
+    op.x != null ||
+    op.z != null
+  )
+    interrupt(w, e.id, op.op === "mobility" && !op.movable ? "locked" : "cancelled");
   delete d.movable;
   if (op.op === "place" || op.op === "move" || op.op === "mobility" || op.x != null || op.z != null)
-    delete e.hunt;
+    cancelHunt(w, e);
   switch (op.op) {
     case "hunt":
       return [e.id, startHunt(w, e, op.target)];
@@ -289,7 +304,8 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
       break;
     case "remove":
       if (e.id === "guji") throw Error("咕叽是这个世界的居民，不能移除。");
-      for (const other of w.entities) if (other.hunt?.target === e.id) delete other.hunt;
+      for (const other of w.entities)
+        if (other === e || other.hunt?.target === e.id) cancelHunt(w, other);
       detach(w, e.id);
       w.entities = w.entities.filter((q) => q !== e);
       for (const q of w.entities)
@@ -351,7 +367,14 @@ function carryOccupants(w: World, ops: Change[]) {
   return moved;
 }
 export function previewPlace(w: World, lib: Library, op: Change) {
-  const view = { ...w, entities: structuredClone(w.entities) };
+  // Drag previews may interrupt movement in the copy only.
+  const view = {
+    ...w,
+    entities: structuredClone(w.entities),
+    orders: undefined,
+    archive: [],
+    history: [],
+  };
   carryOccupants(view, [op]);
   applyOp(view, lib, op);
   return view;
@@ -359,6 +382,14 @@ export function previewPlace(w: World, lib: Library, op: Change) {
 export function edit(w: World, lib: Library, work: Work, request: string) {
   if (work.origin !== "control" && work.ops.some((o) => o.op === "mobility" || o.op === "place"))
     throw Error("请在造物详情里调整位置锁。");
+  if (work.proposal && work.ops.some((o) => o.op === "hunt")) throw Error("捕食需要玩家单独下令。");
+  const binding =
+    work.proposal && bindOrder(w, lib, request, work.proposal.selected ?? work.replyOnly?.selected);
+  if (binding && (work.ops.length || work.laws.length)) {
+    if ("status" in binding) throw Error(binding.cn);
+    if (work.ops.some((p) => p.op === "move" && p.id !== binding.actor))
+      throw Error("移动指令与行动者不符，请重新指定。");
+  }
   const moved = carryOccupants(w, work.ops);
   const placement: Placement | undefined =
     work.origin === "typed" || work.origin === "voice"
@@ -400,7 +431,10 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       memory: {},
     };
     if (prev < 0) w.laws.push(fresh);
-    else w.laws[prev] = fresh;
+    else {
+      interrupt(w, item.id, "cancelled");
+      w.laws[prev] = fresh;
+    }
   }
   checkLimit(w);
   if (w.programs?.some((p) => one(w, p.id) || w.laws.some((l) => l.id === p.id)))
@@ -422,10 +456,14 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         }
   }
   replayOverlays(w);
-  if (work.ops.length || work.laws.length) {
+  const report = receipt(w, work, request, binding);
+  const { en, cn } = report ?? work;
+  let turn;
+  if (work.ops.length || work.laws.length || report?.status === "failed") {
     const note = trace(w, {
-      title: clean(work.cn, 120) || "世界发生了变化",
-      en: clean(work.en, 350),
+      status: report?.status,
+      title: clean(cn, 120) || "世界发生了变化",
+      en: clean(en, 350),
       actors: ids.slice(0, 28),
       why: clean(request, 790),
       source: "player",
@@ -433,6 +471,16 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       facts: placement?.corrections.length ? placement.corrections : undefined,
       rule: work.laws[0]?.id,
     });
+    turn = note.no;
+    for (const op of work.ops)
+      if (op.op === "hunt") {
+        const hunt = one(w, op.id)?.hunt;
+        // Repeated commands share one reservation and its terminal outcome.
+        if (hunt) {
+          hunt.turn ??= note.no;
+          turn = hunt.turn;
+        }
+      }
     if (note.operation) {
       const op = work.ops[0];
       if (op?.op === "place" && op.x != null && op.z != null)
@@ -457,13 +505,15 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
   }
   if (work.origin === "control") return ids;
   w.archive.push({
+    turn,
+    status: report?.status,
     replyOnly: work.replyOnly,
     coach: work.coach,
     origin: work.origin ?? "control",
     time: w.minute,
     request: clean(request, 12000),
-    answer: clean(work.en, 500),
-    cn: clean(work.cn, 400),
+    answer: clean(en, 500),
+    cn: clean(cn, 400),
     via: work.via,
     seconds: work.seconds,
   });
