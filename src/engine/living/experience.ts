@@ -14,7 +14,11 @@ const ref = (r: Instance) => fields(r, ["id", "binding"]) && key(r.id) && key(r.
 const same = (a: Instance, b: Instance) => a.id === b.id && a.binding === b.binding;
 const exists = (w: World, r: Instance) => {
   const e = one(w, r.id);
-  return e && visible(e) && e.data.portBinding === r.binding;
+  return (
+    e &&
+    visible(e) &&
+    (e.port || r.binding.startsWith("b") ? e.port?.binding : e.data.portBinding) === r.binding
+  );
 };
 export function validPortEvent(t: Trace) {
   const p = t.portEvent;

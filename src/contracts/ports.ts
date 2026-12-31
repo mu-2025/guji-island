@@ -1,4 +1,4 @@
-// Standalone, offline experiment. Only a trusted scene defines slots and recipes.
+// Local world contracts. Proposals cannot declare inventory or executions.
 // Amounts are whole units and duration is measured in world minutes.
 export type Resource = { key: string; unit: string; capacity: number };
 export type Amount = { owner: "actor" | "provider"; key: string; unit: string; amount: number };
@@ -16,6 +16,30 @@ export type Recipe = {
 };
 export type Catalog = { version: 1; resources: Resource[]; recipes: Recipe[] };
 export type Demand = { key: string; unit: string; minimum: number };
+// One explicit attachment to an entity. Player properties and overlays
+// are not allowed to impersonate this ledger.
+export type Ability = {
+  version: 1;
+  group: string;
+  provides: string[];
+  when: Recipe["when"];
+  stock: (Resource & { amount: number })[];
+  renew?: { key: string; every: number };
+  descendants?: boolean;
+  wire?: "source" | "lit" | "chilled";
+  priority?: number;
+};
+export type PortState = {
+  binding: string;
+  profile: Ability;
+  portMinute?: string;
+  portJob?: string;
+  portElapsed?: number;
+};
+export type AbilityEdit =
+  | { kind: "install"; profile: Ability }
+  | { kind: "supply"; binding: string; key: string; amount: number }
+  | { kind: "detach"; binding: string };
 export type Offer = {
   id: string;
   target: Instance;

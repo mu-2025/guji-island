@@ -1,0 +1,54 @@
+.ability-editor {
+  overflow-wrap: anywhere;
+}
+.ability-editor summary {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--teal);
+}
+.ability-editor label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.ability-editor select,
+.ability-editor input.field {
+  min-width: 0;
+  flex: 1;
+  max-width: 100%;
+  font: inherit;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #bddacf;
+  border-radius: 10px;
+  padding: 8px;
+}
+.ability-editor details {
+  font-size: 13px;
+  padding: 8px 0;
+}
+.ability-editor .wide {
+  margin-top: 10px;
+}
+.ability-editor .split {
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.ability-editor .stock-box {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  margin-top: 8px;
+}
+.ability-editor meter {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 4px 0 9px;
+}
+.ability-editor [role="alert"] {
+  color: #913d27;
+}

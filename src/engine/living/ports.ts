@@ -30,14 +30,14 @@ import {
 import { offers } from "./semantics";
 import { index, reach, sees, terrain, type Habitat, type MapView } from "./perception";
 
-// Experimental port quantities have one source of truth: the owning entity's
-// data. Gameplay attributes, overlays, names and tags are never balances.
+// Original isolated scenes use flat fields. An installed profile always takes
+// precedence and never discovers an unregistered object's data as a provider.
 const field = (k: string) => "stock_" + k;
 const denomination = (k: string) => "unit_" + k;
-const validKey = (s: string) => key(s) && s.length <= 32;
+export const validKey = (s: string) => key(s) && s.length <= 32;
 const count = (n: number, max = 100000) => Number.isSafeInteger(n) && n > 0 && n <= max;
 const matches = (a: Instance, b: Instance) => a.id === b.id && a.binding === b.binding;
-const exact = (v: object, keys: string[]) =>
+export const exact = (v: object, keys: string[]) =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k));
 function invalid(message: string): never {
   throw Error(message);
@@ -123,7 +123,7 @@ export function validateCatalog(schema: Catalog) {
 }
 
 export function identity(e: Entity): Instance {
-  const binding = e.data.portBinding;
+  const binding = e.port?.binding ?? e.data.portBinding;
   if (typeof binding !== "string" || !key(binding)) invalid("对象尚未接入端口。");
   return { id: e.id, binding };
 }
@@ -141,6 +141,7 @@ export function enroll(
     !key(e.id) ||
     one(w, e.id) !== e ||
     !validKey(group) ||
+    e.port ||
     e.data.portBinding != null ||
     !Number.isSafeInteger(w.seq + 1) ||
     !Array.isArray(resources) ||
@@ -184,12 +185,19 @@ export function goal(view: ActionView, schema: Catalog, demand: Demand) {
   return { key: name, minimum: demand.minimum };
 }
 function bound(q: Entity, recipe: Recipe) {
-  if (!key(q.id) || !key(q.data.portBinding)) return false;
+  if (!key(q.id) || !key(q.port?.binding ?? q.data.portBinding)) return false;
   return "group" in recipe.target
-    ? q.data.portGroup === recipe.target.group
+    ? (q.port?.profile.group ?? q.data.portGroup) === recipe.target.group
     : matches(identity(q), recipe.target);
 }
 function readBalance(e: Entity, slot: Resource) {
+  if (e.port) {
+    const balance = e.port.profile.stock.find((r) => r.key === slot.key);
+    if (!balance || balance.unit !== slot.unit || balance.capacity !== slot.capacity) return;
+    return Number.isSafeInteger(balance.amount) && balance.amount >= 0 && balance.amount <= slot.capacity
+      ? balance.amount
+      : undefined;
+  }
   const k = slot.key;
   if (e.data[denomination(k)] !== slot.unit) return;
   const n = e.data[field(k)];
@@ -227,10 +235,10 @@ function quote(
         slot = resources.get(item.key)!;
       const n = readBalance(e, slot);
       if (n === undefined) {
-        fault =
-          e.data[denomination(item.key)] !== undefined && e.data[denomination(item.key)] !== slot.unit
-            ? "unit"
-            : "inventory";
+        const unit = e.port
+          ? e.port.profile.stock.find((r) => r.key === item.key)?.unit
+          : e.data[denomination(item.key)];
+        fault = unit !== undefined && unit !== slot.unit ? "unit" : "inventory";
         continue;
       }
       stock[k] = n;
@@ -285,13 +293,15 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
   const sight = cap(num(actor, "sight", 4.5), 0.1, 18);
   const rejected: Unavailable[] = [];
   let exceeded = false;
-  const entries = w.entities.filter((e) => e !== actor && e.data.portBinding).sort(order);
+  const entries = w.entities
+    .filter((e) => e !== actor && (actor.port ? e.port : !e.port && e.data.portBinding))
+    .sort(order);
   scan: for (const a of [...schema.recipes].sort(order)) {
     let found = false;
     for (const target of entries) {
       if (!bound(target, a)) continue;
       found = true;
-      const id = [a.id, target.id, target.data.portBinding].join("/");
+      const id = [a.id, target.id, identity(target).binding].join("/");
       const reject = (reason: Status) => {
         if (rejected.length < 32) rejected.push({ id, reason });
       };
@@ -303,7 +313,10 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
         reject("capability");
         continue;
       }
-      if (a.when !== "always" && isNight(w.minute) !== (a.when === "night")) {
+      const phase = target.port?.profile.when ?? "always";
+      if (
+        [a.when, phase].some((when) => when !== "always" && isNight(w.minute) !== (when === "night"))
+      ) {
         reject("closed");
         continue;
       }
@@ -327,16 +340,16 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
       }
       Object.assign(view.stock, offer.stock);
       Object.assign(view.capacities, offer.capacities);
-      const d = actor.data;
+      const d = actor.port ?? actor.data;
       if (
         d.portJob === id &&
         d.portMinute === String(w.minute - 1) &&
         distance(actor, target) <= a.range &&
         Number.isSafeInteger(d.portElapsed) &&
-        +d.portElapsed > 0 &&
-        +d.portElapsed < a.duration
+        Number(d.portElapsed) > 0 &&
+        Number(d.portElapsed) < a.duration
       )
-        offer.action.remaining -= +d.portElapsed;
+        offer.action.remaining -= Number(d.portElapsed);
       view.actions.push(offer.action);
     }
     if (!found && rejected.length < 32) rejected.push({ id: a.id, reason: "missing" });
@@ -402,7 +415,7 @@ export function usePort(
   if (index(h, actor) < 0) return finish("unreachable");
   if (!isCurrent(w, actor, proposal)) return finish("stale");
   receipt.action = proposal.action;
-  const d = actor.data;
+  const d = actor.port ?? actor.data;
   if (d.portMinute === String(w.minute)) return finish("duplicate");
   if (held(w, actor)) return finish("held");
   const { view, rejected, exceeded } = inspectPorts(w, actor, schema, terrain(w, lib, h));
@@ -453,7 +466,11 @@ export function usePort(
       });
     }
   }
-  for (const change of receipt.changes) one(w, change.owner)!.data[field(change.key)] = change.after;
+  for (const change of receipt.changes) {
+    const owner = one(w, change.owner)!;
+    if (owner.port) owner.port.profile.stock.find((r) => r.key === change.key)!.amount = change.after;
+    else owner.data[field(change.key)] = change.after;
+  }
   receipt.event = trace(w, {
     ...(actor.role === "walker"
       ? { portEvent: portEvent(w.minute, ref, option.target, proposal.action, "completed") }

@@ -1,4 +1,5 @@
 import { invalidatePower } from "./living/meter-events";
+import { renewAbilities } from "./living/abilities";
 import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
@@ -339,6 +340,7 @@ export function advance(
   const assisted = applyReports(w, lib, reports, false, failed, observations);
   settle(w, pending);
   physics(w, lib, assisted, habitat);
+  renewAbilities(w);
   if (w.circuit) {
     const bill = settlePower(w, w.circuit);
     bills?.push(bill);
