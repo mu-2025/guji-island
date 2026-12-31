@@ -23,6 +23,11 @@ export function checkGarden({ flowers, tree }) {
     }
   }
   check(flowers(e), 10, 22, 2640);
-  check(tree(e), 12, 20, 4976);
+  const oak = tree(e);
+  check(oak, 7, 20, 4976);
+  oak.root.userData.snow.update(0.08, 0);
+  check(oak, 12, 20, 4976);
+  oak.root.userData.snow.update(0, 0);
+  check(oak, 7, 20, 4976);
   check(flowers(e, true), 13, 25, 3786);
 }

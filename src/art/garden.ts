@@ -416,21 +416,18 @@ export function tree(e: Entity): Figure {
   const lobes: { pos: [number, number, number]; rad: [number, number, number] }[] = [];
   oval(crown, paint, [0.067, 0.912, 0], [0.739, 0.72, 0.724], [0, 0, 0.16], 22);
   lobes.push({ pos: [0.067, 0.912, 0], rad: [0.739, 0.72, 0.724] });
+  const shades = [alt, deep, paint];
+  const clusters = shades.map(() => new Array<T.Mesh>());
   for (let i = 0; i < 7; i++) {
     const a = (i * TAU) / 7;
     const r = 0.434 + rng() * 0.187;
     const p: [number, number, number] = [0.53 * Math.sin(a), 0.533 + rng() * 0.22, 0.467 * Math.cos(a)];
-    oval(
-      crown,
-      i % 3 === 0 ? alt : i % 3 === 1 ? deep : paint,
-      p,
-      [r, r * 0.99, r],
-      [0.16, a, 0.42],
-      16,
-    );
+    const k = i % shades.length;
+    clusters[k].push(oval(crown, shades[k], p, [r, r * 0.99, r], [0.16, a, 0.42], 16));
     lobes.push({ pos: p, rad: [r, r * 0.99, r] });
   }
-  oval(crown, alt, [-0.199, 1.29, -0.066], [0.428, 0.427, 0.419]);
+  clusters[0].push(oval(crown, alt, [-0.199, 1.29, -0.066], [0.428, 0.427, 0.419]));
+  const canopy = clusters.map((set) => copies(crown, set));
   lobes.push({ pos: [-0.199, 1.29, -0.066], rad: [0.428, 0.427, 0.419] });
   const leaves: T.Mesh[][] = [[], []];
   const paints = [mat("#fff087"), mat("#c4e45b")];
@@ -494,7 +491,9 @@ export function tree(e: Entity): Figure {
   return {
     root,
     step(t, e, _night, _m, wind) {
-      for (const show of details) show(num(e, "opacity", 1) >= 1);
+      const opaque = num(e, "opacity", 1) >= 1;
+      for (const show of details) show(opaque);
+      for (const show of canopy) show(opaque && snowShared.uSnow.value <= 0.002);
       crown.rotation.z = 0.023 * Math.sin(1.95 * t + hash(e.id)) * Math.min(3, wind + 0.25);
       for (let i = 0; i < fruit.length; i++) fruit[i].visible = i < num(e, "fruit");
     },
