@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { Game } from "../engine/game";
 import { gotoInput, section } from "./Atlas";
+import { Shortcuts } from "./ShortcutHelp";
 
 const commands = [
   ["Add a sky whale.", "召唤星空鲸"],
@@ -99,6 +100,7 @@ export function LiteHelp({ g }: { g: Game }) {
         拖动旋转视角，滚轮或双指缩放。点「编辑」后才能拖动物体或名字，拖 ↕ 调高度，点「完成」退出。
         「时光」可以从过去的时刻分出新世界。
       </p>
+      <Shortcuts />
       {section("世界保存在这里")}
       <p>
         点左上角切换世界，选择「新建」创建世界，或在「世界备份」里导入和导出。存档只在这个网址的当前浏览器中，隐私模式退出、清除网站数据或浏览器回收空间都可能导致丢失。请定期导出备份。

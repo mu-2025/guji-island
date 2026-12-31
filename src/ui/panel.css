@@ -414,6 +414,46 @@ input[hidden] {
 .paper p:last-child {
   margin-bottom: 0;
 }
+.shortcut-list {
+  display: grid;
+  gap: 7px;
+  margin: 6px 0 12px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.shortcut-row > span:first-child {
+  flex: 1;
+  min-width: 140px;
+}
+.shortcut-keys {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+.shortcut-keys kbd {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  background: #eef3ea;
+  border: 1px solid #d8e3d8;
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  padding: 1px 7px;
+  min-width: 24px;
+  text-align: center;
+  white-space: nowrap;
+}
 .built-in {
   border-bottom: 1px solid var(--line);
   padding: 13px 0 0;

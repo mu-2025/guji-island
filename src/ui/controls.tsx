@@ -32,8 +32,7 @@ import {
   Sun,
   Undo2,
 } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { PhotoDialog } from "./Photo";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Stage } from "../art/stage";
 import { type Game, type Tab } from "../engine/game";
 import { lift, MAX_LIFT } from "../engine/position";
@@ -402,18 +401,12 @@ export function Tools({
   );
 }
 
-export function ViewTools({ g }: { g: Game }) {
-  const [shot, setShot] = useState<HTMLCanvasElement>();
-  const photo = () => {
-    const copy = g.stage?.snapshot();
-    if (!copy) return g.toast("画面还没有准备好，请稍候再试。");
-    setShot(copy);
-  };
+export function ViewTools({ g, onPhoto }: { g: Game; onPhoto: () => void }) {
   const photoButton = (
     <Btn
       icon={Camera}
       label="拍照"
-      fire={photo}
+      fire={onPhoto}
       off={g.recording || g.switching || g.arriving}
     />
   );
@@ -445,7 +438,6 @@ export function ViewTools({ g }: { g: Game }) {
           {photoButton}
         </div>
       )}
-      {shot && <PhotoDialog g={g} source={shot} close={() => setShot(undefined)} />}
     </>
   );
 }

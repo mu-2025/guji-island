@@ -11,6 +11,7 @@ import { hints, MAX_CUSTOM, seasons } from "../engine/library";
 import type { Recipe } from "../engine/types";
 import { clock, MAX_OBJECTS, one } from "../engine/types";
 import { gotoInput, section } from "./Atlas";
+import { Shortcuts } from "./ShortcutHelp";
 function Toggle({ on, label, toggle }: { on: boolean; label: string; toggle: () => void }) {
   return (
     <button role="switch" aria-label={label} aria-checked={on} onClick={toggle} className="switch">
@@ -348,6 +349,7 @@ export function Help({ g }: { g: Game }) {
       <p>
         鼠标悬停或长按图标可以查看用途。点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。点右下角相机可保存当前画面，隐藏界面后拍会更干净；图片只在本机生成，不会上传。
       </p>
+      <Shortcuts />
       {section("英语助手")}
       <p>打开英语助手，点耳机练习听读，或把中文翻译成英语。点「跟着说」会显示提词，等你自己开口。</p>
       <p>

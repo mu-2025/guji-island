@@ -11,6 +11,7 @@ import { ArrowLeft, Pause, Sunrise, X } from "lucide-react";
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -32,6 +33,8 @@ import { Composer } from "./ui/Composer";
 import { Repair } from "./ui/Repair";
 import "./ui/repair.css";
 import { Tooltip } from "./ui/Tooltip";
+import { PhotoDialog } from "./ui/Photo";
+import { shortcutTabs } from "./ui/shortcuts";
 import { Btn, labels, Scene, Tools, Top, ViewTools } from "./ui/controls";
 import "./ui/panel.css";
 import "./ui/small.css";
@@ -123,6 +126,12 @@ function ConfirmRemoval({ job }: { job: Task }) {
 function App() {
   useSyncExternalStore(g.subscribe, g.value);
   const [editing, setEditing] = useState(false);
+  const [shot, setShot] = useState<HTMLCanvasElement>();
+  const takePhoto = useCallback(() => {
+    const copy = g.stage?.snapshot();
+    if (!copy) return g.toast("画面还没有准备好，请稍候再试。");
+    setShot(copy);
+  }, []);
   const canEdit =
     !g.hidden &&
     !g.switching &&
@@ -138,6 +147,7 @@ function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
+      if (g.status !== "ready") return;
       if (g.tab === "map" || g.repair.issue || g.reel || g.active?.removal) return;
       if (g.dragging) {
         if (e.key === "Escape") {
@@ -158,21 +168,95 @@ function App() {
         else if (g.replyTo) g.cancelReply();
         else g.select();
         g.notify();
+        return;
       }
+      const target = e.target;
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable) ||
         e.isComposing
       )
         return;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) g.redo();
-        else g.undo();
+      if ((e.metaKey || e.ctrlKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "z") {
+          e.preventDefault();
+          if (e.shiftKey) g.redo();
+          else g.undo();
+          return;
+        }
+        if (k === "y" && !e.shiftKey) {
+          e.preventDefault();
+          g.redo();
+          return;
+        }
+      }
+      const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+      if (plain) {
+        if (e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") {
+          if (g.stage) {
+            e.preventDefault();
+            if (e.key === "+" || e.key === "=") g.stage.zoom(1.3);
+            else g.stage.zoom(0.77);
+          }
+          return;
+        }
+        if (!e.repeat) {
+          if (e.key === "?") {
+            e.preventDefault();
+            if (g.hidden) {
+              g.hidden = false;
+              g.notify();
+            }
+            g.panel(g.tab === "help" ? undefined : "help");
+            return;
+          }
+          const k = e.key.toLowerCase();
+          if (k === "h") {
+            if (g.stage) {
+              e.preventDefault();
+              g.stage.home();
+            }
+            return;
+          }
+          if (k === "e") {
+            if (g.recording || g.switching || g.moving || g.replyTo) return;
+            e.preventDefault();
+            if (g.hidden) {
+              g.hidden = false;
+              g.notify();
+            }
+            if (!editing) {
+              g.panel();
+              g.toast("拖动物体或名字平移，拖 ↕ 调高度。");
+            }
+            setEditing(!editing);
+            return;
+          }
+          if (k === "p") {
+            if (g.recording || g.switching || g.arriving) return;
+            e.preventDefault();
+            takePhoto();
+            return;
+          }
+          const tab = shortcutTabs[k as keyof typeof shortcutTabs];
+          if (tab) {
+            e.preventDefault();
+            if (g.hidden) {
+              g.hidden = false;
+              g.notify();
+            }
+            g.panel(tab);
+            return;
+          }
+        }
       }
       if (
+        plain &&
         e.code === "Space" &&
-        !(e.target instanceof Element && e.target.closest("button, summary, select, a"))
+        !(target instanceof Element && target.closest("button, summary, select, a"))
       ) {
         e.preventDefault();
         if (g.speed) g.pause();
@@ -181,7 +265,7 @@ function App() {
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [editing]);
+  }, [editing, takePhoto]);
   if (g.status !== "ready")
     return (
       <div className="landing">
@@ -215,7 +299,7 @@ function App() {
         {g.performanceMonitor && !g.hidden && !g.arriving && !g.reel && g.tab !== "map" && (
           <PerformanceMonitor key={g.book.id} g={g} />
         )}
-        <ViewTools g={g} />
+        <ViewTools g={g} onPhoto={takePhoto} />
         {!g.hidden && (
           <>
             <Top g={g} />
@@ -243,6 +327,7 @@ function App() {
       </div>
       {!lite && g.repair.issue && <Repair g={g} />}
       {g.active?.removal && <ConfirmRemoval job={g.active} />}
+      {shot && <PhotoDialog g={g} source={shot} close={() => setShot(undefined)} />}
       {Film && g.reel && (
         <Suspense fallback={<div className="toast">正在打开回放…</div>}>
           <Film g={g} line={g.reel} />
