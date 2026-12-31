@@ -62,6 +62,8 @@ export const siteAvailable =
   import.meta.env.MODE === "lite" && import.meta.env.VITE_WORLD_SERVICE === "v1";
 export const siteEndpoint = "island:world-v1";
 
+export const usingSite = () => siteAvailable && connection?.endpoint === siteEndpoint;
+
 export async function enableSite() {
   if (!siteAvailable) throw Error("此版本未配置本站服务。");
   const entry = {

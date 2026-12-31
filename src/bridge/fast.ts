@@ -65,6 +65,14 @@ const norm = (s: string) =>
     .replace(/[,.!?。！？，]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
+// In a conversation these short answers may receive a text-only reply.
+// Keep normal time controls and the outcome checks for action requests.
+export function chatReply(text: string) {
+  const s = norm(text).replace(/,? please$/, "");
+  if (/^(continue|go on|tell me more|keep going)$/.test(s)) return true;
+  const color = s.replace(/^(actually|no),? /, "").replace(/ instead$/, "");
+  return Object.hasOwn(colors, color);
+}
 const forms = (s: string) => [
   s,
   s + "s",

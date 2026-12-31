@@ -1,4 +1,5 @@
-import { complete } from "./browserAI";
+import { dialogue } from "../engine/dialogue";
+import { complete, usingSite } from "./browserAI";
 import { lite } from "../edition";
 import { capacity, native } from "../engine/library";
 import { describe } from "../engine/rules";
@@ -143,8 +144,8 @@ export function context(
     moreKinds: ranked.slice(36, 200).map(({ s }) => [s.kind, s.en, s.tags.slice(0, 5)]),
   };
 }
-// The browser edition never sends saved worlds, off-island designs, history or audio.
-// Only an explicit reply quotes the associated exchange.
+// Never send the browser archive. Only a chain of explicitly opted-in replies
+// can supply earlier exchanges. The site v1 endpoint accepts a single quote.
 export async function browserTurn(
   id: number,
   w: World,
@@ -154,6 +155,9 @@ export async function browserTurn(
   signal: AbortSignal,
   replyTo?: ReplyTo,
 ) {
+  const session = dialogue(replyTo);
+  if (session && session.connectionId !== id) throw Error("AI 已切换，请重新选择要回复的对话。");
+  const conversation = usingSite() ? [] : session?.earlier ?? [];
   const active: Library = { ...native };
   for (const e of w.entities) {
     active[e.kind] = lib[e.kind];
@@ -163,7 +167,7 @@ export async function browserTurn(
   return complete(
     id,
     text,
-    { ...scene, name: undefined, conversation: [], recent: [], replyTo },
+    { ...scene, name: undefined, conversation, recent: [], replyTo },
     signal,
   );
 }
@@ -183,6 +187,8 @@ export async function requestRaw(
   if (lite) throw Error("轻量版不连接 AI 服务。");
   const query = replyTo ? [replyTo.original, replyTo.answer, text].join(" ") : text;
   const scene = context(w, lib, selected, repair ? String(repair.original) : query, recipes);
+  const session = dialogue(replyTo);
+  if (session) scene.conversation = session.earlier;
   if (repair) {
     scene.conversation = [];
     scene.recent = [];

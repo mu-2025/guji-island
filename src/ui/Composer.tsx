@@ -1,7 +1,8 @@
 import { Chat, ChatPortrait } from "./Chat";
 import { AISettings } from "./AISettings";
 import { Dictation } from "./Dictation";
-import { useConnection } from "../bridge/browserAI";
+import { dialogue, followUpLimit, setDialogue } from "../engine/dialogue";
+import { useConnection, usingSite } from "../bridge/browserAI";
 import { lite } from "../edition";
 import {
   ArrowUp,
@@ -272,6 +273,14 @@ export function Composer({ g }: { g: Game }) {
     }
   };
   const reply = g.replyTo;
+  const session = dialogue(reply);
+  const latest = g.w.archive.at(-1);
+  useLayoutEffect(() => {
+    if (session && session.connectionId !== connection?.id) {
+      g.replyTo = undefined;
+      g.toast("AI 已切换，连续对话已结束。");
+    }
+  }, [g, session, connection?.id]);
   const target = one(g.w, rec ? speakingTo.current : reply ? reply.selected : g.selected);
   const removalQuestion =
     reply &&
@@ -330,8 +339,34 @@ export function Composer({ g }: { g: Game }) {
       ) : reply ? (
         <div className="rehearsal shell reply-context">
           <div>
-            <small>回复咕叽 · {rec ? "正在听你说" : "用英语打字或说话"}</small>
-            <strong lang="en">{reply.answer}</strong>
+            <small>
+              {session ? `连续对话 · 第 ${session.earlier.length + 1}/${followUpLimit} 次` : "回复咕叽"}
+              {rec && " · 正在听你说"}
+            </small>
+            <strong lang="en">
+              {reply.answer}
+              {session && g.cn && latest?.answer === reply.answer && latest.request === reply.request && (
+                <span lang="zh">{latest.cn}</span>
+              )}
+            </strong>
+            {!rec && (lite ? connection : service && !offline) && (
+              <label className="follow-up">
+                <input
+                  type="checkbox"
+                  aria-label="连续对话"
+                  aria-describedby="dialogue-scope"
+                  checked={!!session}
+                  onChange={(e) => {
+                    setDialogue(reply, e.currentTarget.checked, connection?.id);
+                    g.notify();
+                  }}
+                />
+                <span id="dialogue-scope">
+                  {!session && `连续对话 ${followUpLimit} 次 · `}
+                  {usingSite() ? "向本站 AI 发送原问题和上轮问答" : "向当前 AI 发送本段问答"}
+                </span>
+              </label>
+            )}
             {removalQuestion && !rec && !g.draft && (
               <div className="reply-suggestions">
                 <button onClick={() => suggest(acceptRemoval)}>同意并继续</button>
@@ -340,7 +375,9 @@ export function Composer({ g }: { g: Game }) {
             )}
           </div>
           {g.tab !== "log" && !rec && <ExpandChat g={g} />}
-          {!rec && <Btn icon={X} label="取消回复" size={16} fire={g.cancelReply} />}
+          {!rec && (
+            <Btn icon={X} label={session ? "结束连续对话" : "取消回复"} size={16} fire={g.cancelReply} />
+          )}
         </div>
       ) : g.tab === "log" ? null : g.active ? (
         <JobLine g={g} j={g.active} key={g.active.start} />
