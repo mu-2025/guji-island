@@ -47,6 +47,7 @@ async (page) => {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.duration > 40) window.music = this.context;
       window.played.push([this.buffer.duration, performance.now()]);
       this.disconnect();
       return start.apply(this, args);
@@ -60,15 +61,39 @@ async (page) => {
     );
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route("**/assets/cove-*.mp3", (route) => route.abort(), { times: 1 });
+  // Hold the first requests until the island is interactive, then fail music
+  // once and the prompt sheet twice. Waves must play independently.
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  let music = 0, prompts = 0;
+  await page.route("**/assets/*.mp3", async (route) => {
+    const url = route.request().url();
+    const fail = (url.includes("/cove-") && ++music === 1) ||
+      (url.includes("/prompts-") && ++prompts <= 2);
+    await pending;
+    return fail ? route.abort() : route.continue();
+  });
   await page.goto(base + "/?profile=" + profile);
   await button("进入小岛").click();
-  await button("重试声音").waitFor();
-  await page.waitForTimeout(2300);
-  if (!(await arrival.isVisible())) throw Error("Timer hid an error");
-  await button("重试声音").click();
-  await arrival.waitFor({ state: "hidden" });
+  await page.locator("canvas[data-painted=yes]").waitFor();
+  await arrival.waitFor({ state: "hidden", timeout: 5000 });
   await button("暂停").click();
+  await button("播放").waitFor();
+  if (await page.evaluate(() => window.played.length)) throw Error("Audio escaped the hold");
+  release();
+  await page.waitForFunction(() => window.played.some(([d]) => d > 40));
+  if (!(await page.evaluate(() => window.played.some(([d]) => d === 13))))
+    throw Error("Waves blocked by failed music");
+  await button("声音管理").click();
+  await button("重试声音").waitFor();
+  await page.waitForTimeout(1500);
+  if (music !== 2 || prompts !== 2 || (await arrival.isVisible()))
+    throw Error("Unbounded retry or blocked entry");
+  await button("重试声音").click();
+  await button("重试声音").waitFor({ state: "hidden" });
+  await button("关闭").click();
+  if (await page.evaluate(() => window.music.state !== "suspended"))
+    throw Error("Loading or retrying audio resumed a paused island");
   const box = page.locator(".compose textarea");
   const command = async (text) => {
     const prev = await page.locator(".answer strong").innerText();
@@ -83,6 +108,7 @@ async (page) => {
   await command("Add an elephant.");
   await button("听咕叽说").click();
   await page.waitForFunction(() => window.played.some(([d]) => d < 3));
+  if (music !== 2 || prompts !== 3) throw Error("Did not reuse recovered music and clips");
   const delay = await page.evaluate(() => window.played.find(([d]) => d < 3)[1] - window.clickTime);
   await button("停止朗读").click();
   await command("What time is it?");

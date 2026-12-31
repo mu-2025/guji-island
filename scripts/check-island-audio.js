@@ -23,6 +23,8 @@ async (page) => {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.duration > 40) window.music = this.context;
+      if (this.buffer.duration < 3) window.reader = this.context;
       window.starts.push({
         rate: this.buffer.sampleRate,
         duration: this.buffer.duration,
@@ -37,6 +39,26 @@ async (page) => {
   await page.locator("canvas[data-painted=yes]").waitFor();
   await page.locator(".island-arrival").waitFor({ state: "hidden", timeout: 180000 });
   const status = () => page.evaluate(() => window.starts);
+  await page.waitForFunction(() => window.music?.currentTime > 0 && window.starts.some((s) => s.loop));
+  const clock = () => page.evaluate(() => window.music.currentTime);
+  const switchTabs = () => page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const tracks = (await status()).length;
+  await button("暂停").click();
+  await button("播放").waitFor();
+  const paused = await clock();
+  await switchTabs();
+  await button("声音管理").click();
+  await button("关闭").click();
+  await page.waitForTimeout(300);
+  if ((await clock()) > paused + 0.05) throw Error("Island audio advanced while paused");
+  await button("播放").click();
+  await page.waitForFunction((time) => window.music.currentTime > time + 0.1, paused);
+  if ((await status()).length !== tracks) throw Error("Resume restarted island tracks");
   const command = async (text) => {
     const box = page.locator(".compose textarea");
     await box.fill(text);
@@ -46,6 +68,15 @@ async (page) => {
   await command("Make it rain.");
   await button("听咕叽说").click();
   await page.waitForFunction(() => window.starts.some((s) => s.duration < 3));
+  await button("暂停").click();
+  await page.waitForFunction(() => window.reader.state === "suspended");
+  const speechTime = await page.evaluate(() => window.reader.currentTime);
+  await switchTabs();
+  await page.waitForTimeout(200);
+  if ((await page.evaluate(() => window.reader.currentTime)) !== speechTime)
+    throw Error("Reading advanced while paused");
+  await button("播放").click();
+  await page.waitForFunction((time) => window.reader.currentTime > time, speechTime);
   await button("停止朗读").click();
   await command("Add an elephant.");
   await page

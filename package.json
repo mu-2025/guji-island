@@ -9,8 +9,8 @@
     "build:lite": "node scripts/build.mjs && tsc --noEmit && vite build --mode lite && node scripts/check-lite.mjs && node scripts/check-browser-ai.mjs && node scripts/check-storage.mjs && node scripts/check-reader.mjs && node scripts/check-speech.mjs",
     "start": "python3 guji_island.py",
     "test": "python3 -m unittest discover -s tests",
-    "check:collection": "node scripts/build.mjs && node scripts/check-collection.mjs && node scripts/check-living.mjs && node scripts/check-capabilities.mjs && node scripts/check-hunt.mjs && node scripts/check-planning.mjs && node scripts/check-contracts.mjs && node scripts/check-world-service.mjs",
-    "check:contracts": "node scripts/build.mjs && node scripts/check-contracts.mjs && node scripts/check-world-service.mjs",
+    "check:collection": "node scripts/build.mjs && node scripts/check-collection.mjs && node scripts/check-living.mjs && node scripts/check-capabilities.mjs && node scripts/check-hunt.mjs && node scripts/check-planning.mjs && node scripts/check-contracts.mjs && node scripts/check-world-service.mjs && node scripts/check-outcomes.mjs",
+    "check:contracts": "node scripts/build.mjs && node scripts/check-contracts.mjs && node scripts/check-world-service.mjs && node scripts/check-outcomes.mjs",
     "build:habitat": "node scripts/build-habitat.mjs"
   },
   "dependencies": {

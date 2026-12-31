@@ -75,6 +75,7 @@ export type Law = {
 export type Source = "player" | "nature" | "law" | "guji" | "system";
 export type Operation = "move" | "height" | "lock" | "size" | "paint" | "visibility" | "other";
 export interface Trace {
+  status?: import("./outcomes").Status;
   operation?: Operation;
   no: number;
   time: number;
@@ -108,7 +109,10 @@ export interface World {
   laws: Law[];
   history: Trace[];
   operations?: Trace[];
+  orders?: import("./outcomes").Order[];
   archive: {
+    status?: import("./outcomes").Status;
+    turn?: number;
     take?: string;
     recording?: string;
     replyOnly?: { selected?: string; original?: string };
@@ -201,6 +205,7 @@ export type ReplyTo = {
   selected?: string;
 };
 export type Work = {
+  proposal?: { selected?: string };
   progress?: [number, number][];
   keepPaused?: string;
   replyOnly?: { selected?: string; original?: string };

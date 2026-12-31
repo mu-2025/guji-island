@@ -266,7 +266,7 @@ export function Chat({ g }: { g: Game }) {
       ? []
       : rows.filter(({ item }) => {
           if (filter === "replay" && !available(g.w, g.snapshots, item)) return false;
-          if (filter === "chat" && !item.replyOnly) return false;
+          if (filter === "chat" && (!item.replyOnly || item.status === "failed")) return false;
           if (!needle) return true;
           return (
             item.request.toLowerCase().includes(needle) ||

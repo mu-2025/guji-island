@@ -1,3 +1,4 @@
+import { validateOrders } from "./outcomes";
 import { validateHunts } from "./living/hunt";
 import { validatePrograms } from "./living/programs";
 import { validateMind } from "./living/brain";
@@ -135,6 +136,7 @@ function validateWorld(world: World, lib: Library) {
     }
   validateHunts(world);
   validatePrograms(world);
+  validateOrders(world);
   check(typeof world.traits === "object" && !!world.traits);
 }
 export const BACKUP_APP = "guji-island";

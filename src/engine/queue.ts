@@ -8,6 +8,7 @@ import { capacity } from "./library";
 import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
+import { bindOrder, staleConfirmation } from "./outcomes";
 import { mealCommand, quick } from "../bridge/fast";
 import { hear } from "../bridge/protocol";
 import { blank, parse } from "./proposal";
@@ -92,6 +93,10 @@ export class CreationQueue {
     const result = job.replyTo
       ? mealCommand(this.game.w, text, job.selected, job.replyTo)
       : quick(this.game.w, this.game.library, text, job.selected);
+    if (!result && staleConfirmation(this.game.w, text, job.replyTo?.original)) {
+      this.game.toast("请重新指定行动者和目标，旧回复不能启动行动。");
+      return true;
+    }
     if (!result) return false;
     if (typeof result === "string") {
       const previous = this.game.note;
@@ -381,10 +386,14 @@ export class CreationQueue {
         const meal = mealCommand(snapshot, title, j.selected, j.replyTo);
         if (meal) {
           work = meal;
+        } else if (staleConfirmation(snapshot, title, j.replyTo?.original)) {
+          work = blank("Please name the actor and target again.", "未执行，请重新指定行动者和目标。");
         } else if (work.ops.some((op) => op.op === "hunt")) {
           throw Error("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
         }
       }
+      if (work.proposal) work.proposal.selected = j.selected;
+      const binding = work.proposal && bindOrder(snapshot, this.game.library, title, j.selected);
       work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
       if (!modeling) {
         await installDesigns(work, this.game.library, snapshot);
@@ -410,6 +419,17 @@ export class CreationQueue {
       const same = (a?: Entity, b?: Entity) =>
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
       const validate = () => {
+        if (binding && !("status" in binding)) {
+          const now = bindOrder(this.game.w, this.game.library, title, j.selected);
+          if (
+            !now ||
+            "status" in now ||
+            now.actor !== binding.actor ||
+            now.target !== binding.target ||
+            [binding.actor, binding.target].some((id) => !same(one(snapshot, id), one(this.game.w, id)))
+          )
+            throw Error("行动者或目标刚刚改变，请按新状态再试。");
+        }
         if (j.recovery && this.game.w !== j.recovery.world) throw Error("世界已改变。");
         for (const op of work.ops) {
           if (op.op === "hunt" && !same(one(snapshot, op.target), one(this.game.w, op.target)))

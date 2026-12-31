@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { clearAudioFailures, loadBundledAudio } from "./bundled";
 import { profileId } from "../engine/settings";
 import type { Sky } from "../engine/types";
 import cove from "./cove.mp3";
@@ -81,12 +82,12 @@ const live = new Map<Track, { node: AudioBufferSourceNode; level: GainNode }>();
 const loading = new Set<Track>();
 let context: AudioContext | undefined;
 let master: GainNode | undefined;
-let scene: { weather: Sky; wind: number; night: boolean; quiet: boolean } | undefined;
+let scene: { weather: Sky; wind: number; night: boolean; quiet: boolean; paused: boolean } | undefined;
 let speaking = false;
 let nextDayTrack: Track = "cove";
 
 export function unlockSound() {
-  if (settings.muted || !window.AudioContext) return;
+  if (scene?.paused || settings.muted || !window.AudioContext) return;
   if (context?.state === "running") return;
   try {
     if (!context) {
@@ -101,11 +102,28 @@ export function unlockSound() {
   }
 }
 
-export function landscape(weather: Sky, wind: number, night: boolean, quiet: boolean) {
-  scene = { weather, wind, night, quiet };
+export function landscape(weather: Sky, wind: number, night: boolean, quiet: boolean, paused: boolean) {
+  const wasPaused = !!scene?.paused;
+  scene = { weather, wind, night, quiet, paused };
+  // Freeze the mixer clock, including tracks still decoding, without replacing the sources.
+  if (paused !== wasPaused) {
+    if (context) void (paused ? context.suspend() : context.resume()).catch(() => {});
+    else if (!paused) unlockSound();
+  }
   sync();
+  warmThunder();
+}
+function warmThunder() {
+  if (context && canStrike()) {
+    void decode(context, "thunder").catch(() => {});
+    void decode(context, "bolt").catch(() => {});
+  }
+}
+export function wantsPrompts() {
+  return !!scene && !scene.quiet && !!volume("voice");
 }
 export function leaveIsland() {
+  clearAudioFailures();
   staged.clear();
   scene = undefined;
   sync();
@@ -138,35 +156,26 @@ function mix() {
   return targets;
 }
 
-// Keep only the current soundscape decoded while the arrival screen is open.
+// Keep the short thunder samples ready for subsequent strikes.
 const staged = new Map<Track, Promise<AudioBuffer>>();
 function decode(ctx: AudioContext, track: Track) {
   const cached = staged.get(track);
   if (cached) return cached;
-  const request = fetch(files[track], { signal: AbortSignal.timeout(25000) })
-    .then((r) => {
-      if (!r.ok) throw Error(track);
-      return r.arrayBuffer();
-    })
-    .then((bytes) => ctx.decodeAudioData(bytes))
-    .catch((error) => {
-      staged.delete(track);
-      throw error;
-    });
+  const request = loadBundledAudio(ctx, files[track], 25000, () =>
+    track === "thunder" || track === "bolt" ? !!canStrike() : !!mix()[track],
+  ).catch((error) => {
+    if (staged.get(track) === request) staged.delete(track);
+    throw error;
+  });
   staged.set(track, request);
   return request;
 }
-export async function readyTracks(weather: Sky, wind: number, night: boolean) {
-  const tracks = Object.keys(levels(weather, wind, night, nextDayTrack)) as Track[];
-  if (weather === "storm" && volume("thunder")) tracks.push("thunder", "bolt");
-  if (!tracks.length) return;
+
+export function retryTracks() {
+  clearAudioFailures();
   unlockSound();
-  const ctx = context;
-  if (!ctx) throw Error("audio");
-  await Promise.all(tracks.map((track) => decode(ctx, track)));
-}
-export function needsGesture() {
-  return !!context && context.state !== "running" && !muted();
+  sync();
+  warmThunder();
 }
 export function captureAudio() {
   if (settings.muted || !window.AudioContext) return;
@@ -174,7 +183,6 @@ export function captureAudio() {
   if (!context || !master) return;
   const destination = context.createMediaStreamDestination();
   master.connect(destination);
-  if (context.state === "suspended") void context.resume().catch(() => {});
   const stream = destination.stream;
   return {
     stream,
@@ -193,7 +201,7 @@ let strike: "thunder" | "bolt" | undefined;
 let nextStrike = 0;
 let distant = true;
 export function onLightning() {
-  if (!context || context.state !== "running" || !canStrike() || speaking || strike) return;
+  if (!context || context.state !== "running" || scene?.paused || !canStrike() || speaking || strike) return;
   if (context.currentTime < nextStrike) return;
   nextStrike = context.currentTime + 9;
   strike = distant ? "thunder" : "bolt";
@@ -241,6 +249,8 @@ async function start(ctx: AudioContext, track: Track) {
 
 function sync() {
   if (!context || !master) return;
+  // Visibility and reader updates can both reach here while a paused tab is hidden.
+  if (scene?.paused && document.hidden) return;
   if (!canStrike()) strike = undefined;
   const wanted = mix();
   const now = context.currentTime;

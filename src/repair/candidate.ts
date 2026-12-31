@@ -105,6 +105,7 @@ export function candidate(g: Game, issue: Issue, work: Work, original?: Work) {
   if (issue.kind !== "draft") scope(g, issue, work, original);
   const w = g.w;
   const selected = issue.kind === "draft" ? issue.selected : issue.kind === "art" ? issue.id : undefined;
+  if(work.proposal) work.proposal.selected = selected;
   prepare(w, g.library, work, selected, issue.request);
   if (issue.kind === "draft") scope(g, issue, work, original);
   reuse(w, work, g.recipes);

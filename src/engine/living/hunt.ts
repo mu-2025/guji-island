@@ -6,10 +6,12 @@ import {
   num,
   one,
   size,
+  trace,
   visible,
   type Entity,
   type World,
 } from "../types";
+import { updateAnswer } from "../outcomes";
 import { worldY } from "../position";
 import { appetite } from "./semantics";
 
@@ -19,7 +21,7 @@ export const predator = (e: Entity) =>
   e.kind === "island_crocodile_v1" ? "crocodile" : e.kind === "island_shark_v1" ? "shark" : undefined;
 export const smallFish = (e: Entity) => e.kind === "island_fish_v1" || e.kind === "island_shoal_v1";
 
-export type Hunt = { target: string; born: number; bite: number; elapsed: number };
+export type Hunt = { turn?: number; target: string; born: number; bite: number; elapsed: number };
 export const huntLimit = 360;
 const closing = 5;
 const free = (e: Entity) =>
@@ -38,12 +40,32 @@ export function canHunt(h: Entity, f: Entity) {
   );
 }
 
+export function cancelHunt(w: World, h: Entity) {
+  const a = h.hunt;
+  if (!a) return;
+  delete h.hunt;
+  if (a.turn)
+    updateAnswer(
+      w,
+      a.turn,
+      trace(w, {
+        source: "system",
+        status: "failed",
+        actors: [h.id, a.target],
+        parents: [a.turn],
+        title: "追逐已中断",
+        en: "The hunt stopped without a catch.",
+        why: "位置、目标或指令已改变。",
+      }),
+    );
+}
 export function startHunt(w: World, h: Entity, target?: string) {
   const f = one(w, target);
   if (!f || !canHunt(h, f)) throw Error("请检查捕食对象、位置锁和可食状态。");
   if (w.entities.some((e) => e !== h && e.hunt?.target === f.id))
     throw Error("已经有伙伴在追这条鱼了。");
   if (h.hunt?.target === f.id && h.hunt.born === f.born) return f.id;
+  cancelHunt(w, h);
   h.hunt = { target: f.id, born: f.born, bite: 0, elapsed: 0 };
   h.dest = undefined;
   h.action = "idle";
@@ -62,6 +84,7 @@ export function validateHunts(w: World) {
       !smallFish(f) ||
       f.born !== a.born ||
       claimed.has(f.id) ||
+      (a.turn !== undefined && (!Number.isSafeInteger(a.turn) || a.turn < 1 || a.turn > w.serial)) ||
       !Number.isInteger(a.bite) ||
       a.bite < 0 ||
       a.bite >= closing ||

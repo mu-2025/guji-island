@@ -40,10 +40,70 @@ export function checkBatches(IslandBatches) {
     assert.equal(packed.instanceCount, 3);
     const instanced = draws().find((o) => o.isInstancedMesh);
     assert.equal(instanced.count, 3);
+    assert.ok(packed.customDepthMaterial?.isMeshDepthMaterial);
+    assert.ok(instanced.customDepthMaterial?.isMeshDepthMaterial);
+    assert.notEqual(packed.customDepthMaterial, instanced.customDepthMaterial);
     assert.ok(instanced.castShadow && instanced.receiveShadow);
   });
   assert.ok([...repeated, ...distinct].every((o) => o.visible));
   assert.equal(draws().length, 0);
+  const writes = { matrix: 0, color: 0 };
+  let matrixVersion, colorVersion;
+  frame(() => {
+    for (const draw of draws()) {
+      for (const [setter, field] of [
+        ["setMatrixAt", "matrix"],
+        ["setColorAt", "color"],
+      ]) {
+        const original = draw[setter];
+        draw[setter] = function (...args) {
+          writes[field]++;
+          return original.apply(this, args);
+        };
+      }
+      if (draw.isInstancedMesh) {
+        matrixVersion = draw.instanceMatrix.version;
+        colorVersion = draw.instanceColor.version;
+      }
+    }
+  });
+  frame(() => {
+    const draw = draws().find((o) => o.isInstancedMesh);
+    assert.equal(draw.instanceMatrix.version, matrixVersion);
+    assert.equal(draw.instanceColor.version, colorVersion);
+  });
+  assert.deepEqual(writes, { matrix: 0, color: 0 });
+  one.position.z = 0.1;
+  frame(() => {
+    for (const draw of draws()) {
+      const m = new T.Matrix4();
+      draw.getMatrixAt(0, m);
+      assert.equal(m.elements[14], Math.fround(0.1));
+    }
+  });
+  assert.deepEqual(writes, { matrix: 4, color: 0 });
+  distinct[0].material.color.setRGB(0.1, 0.2, 0.3);
+  repeated[1].material.color.set("blue");
+  frame();
+  frame();
+  assert.deepEqual(writes, { matrix: 4, color: 2 });
+  repeated[0].visible = false;
+  frame(() => {
+    const draw = draws().find((o) => o.isInstancedMesh);
+    const m = new T.Matrix4(),
+      c = new T.Color();
+    draw.getMatrixAt(0, m);
+    draw.getColorAt(0, c);
+    assert.equal(m.elements[12], -1);
+    assert.ok(c.equals(repeated[1].material.color));
+  });
+  repeated[0].visible = true;
+  frame(() => {
+    const draw = draws().find((o) => o.isInstancedMesh);
+    const m = new T.Matrix4();
+    draw.getMatrixAt(0, m);
+    assert.equal(m.elements[12], 1);
+  });
   two.visible = false;
   one.position.x = 4;
   repeated[0].material.color.set("red");

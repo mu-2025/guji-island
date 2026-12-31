@@ -1,3 +1,4 @@
+import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
 import { physics } from "./living/physics";
@@ -122,6 +123,7 @@ export function applyReports(
   reports: Report[],
   strict = false,
   failed?: (l: Law) => void,
+  observations?: Observations,
 ) {
   const assist = new Set<string>();
   // Overlays last one tick. Unchanged rules must reaffirm them, so removing a law releases its effects.
@@ -133,12 +135,13 @@ export function applyReports(
     try {
       if (r.error) throw Error(r.error);
       const effects = safeEffects(r.effects, w, lib);
+      const observe = observations && observeRule(w, lib, law.id, observations);
+      const steps = new Set<string>();
       const layers: NonNullable<Law["layers"]> = [];
       const active = new Set<string>();
       const causes = new Set<string>(),
         affected = new Set<string>();
-      const explanations = new Set<string>(),
-        facts: string[] = [];
+      const facts: string[] = [];
       let fresh = false,
         utterance = "";
       for (const p of effects) {
@@ -213,7 +216,9 @@ export function applyReports(
             applyOp(w, lib, { op: "remove", id: e.id });
             fresh = true;
           } else if (p.op === "go") {
+            const { x, z } = e;
             stride(e, { x: p.x!, z: p.z! }, +d.speed);
+            if (x !== e.x || z !== e.z) steps.add(e.id);
             if (!e.fx.action) {
               e.fx.action = "遵循法则";
               layers.push({ id: e.id, values: { action: "遵循法则" } });
@@ -234,9 +239,10 @@ export function applyReports(
         } else continue;
         active.add(signature);
         if (!law.active.includes(signature)) fresh = true;
-        if (p.reason) explanations.add(p.reason);
+
         for (const id of p.because || []) if (one(w, id)) causes.add(id);
       }
+      observe?.(steps);
       law.layers = layers;
       law.memory = r.memory;
       if (fresh) {
@@ -248,12 +254,18 @@ export function applyReports(
             .slice(0, 3)
             .map((id) => one(w, id)?.name || id)
             .join("、");
-          const why = [...explanations].slice(0, 3).join("。") || law.en;
+          const why = "法则触发 · " + law.id;
           trace(w, {
-            title: law.title + (names ? " · " + names : ""),
+            title:
+              (utterance ? "角色台词" : steps.size ? "法则移动" : "法则触发") +
+              (names ? " · " + names : ""),
             facts,
             why,
-            en: utterance || law.en,
+            en: utterance
+              ? "Dialogue: “" + utterance + "”"
+              : steps.size
+                ? "A rule moved an object."
+                : "A rule fired.",
             source: "law",
             rule: law.id,
             actors: who,
@@ -316,8 +328,10 @@ export function advance(
   habitat?: import("./living/perception").Habitat,
   residents?: import("../contracts/resident").ResidentOptions,
 ) {
+  const before = w.serial;
   const pending = schedule(w);
-  const assisted = applyReports(w, lib, reports, false, failed);
+  const observations: Observations | undefined = w.orders?.length ? new Map() : undefined;
+  const assisted = applyReports(w, lib, reports, false, failed, observations);
   settle(w, pending);
   physics(w, lib, assisted, habitat);
   const hunters: Entity[] = [];
@@ -327,7 +341,7 @@ export function advance(
     assisted.add(h.id);
     if (h.hunt.bite) assisted.add(h.hunt.target);
   }
-  ecology(w, lib, assisted, habitat, residents);
+  ecology(w, lib, assisted, habitat, residents, observations);
   for (const e of [...w.entities]) {
     if (
       e.role === "object" &&
@@ -350,13 +364,18 @@ export function advance(
     if (caught) applyOp(w, lib, { op: "remove", id: caught.id });
     outcome = trace(w, {
       source: "nature",
+      status: caught ? "completed" : "failed",
       actors: [h.id, a.target],
       parents: [h.cause, fish?.cause].filter((v): v is number => v != null),
       title: caught ? h.name + " 吃掉了 " + caught.name : h.name + " 停止了追逐",
       en: caught ? h.name + " ate " + caught.name + "." : h.name + " couldn't catch the fish.",
       why: caught ? "追到小鱼并合上嘴，岛上少了一条鱼。" : "目标不可达或状态已改变，没有吃掉小鱼。",
     });
+    updateAnswer(w, a.turn, outcome);
   }
+  if (observations) outcome = resolveOrders(w, lib, observations) ?? outcome;
+  if (!outcome && w.serial !== before)
+    outcome = w.history.findLast((t) => t.no > before && t.status === "failed");
   w.minute++;
   return outcome;
 }

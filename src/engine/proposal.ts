@@ -56,6 +56,7 @@ export function parse(text: string): Work {
     .trim()
     .split("\n");
   const out = blank("", "");
+  out.proposal = {};
   const plans: Blueprint[] = [];
   let world = false;
   let onlyBlueprints = true;

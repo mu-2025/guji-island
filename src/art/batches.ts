@@ -9,6 +9,8 @@ type Batch = {
   mesh: T.InstancedMesh | T.BatchedMesh;
   paint: Paint;
   parts: Part[];
+  matrices: T.Matrix4[];
+  colors: T.Color[];
 };
 
 function compatible(m: Paint, ref: Paint) {
@@ -121,11 +123,12 @@ function makeBatch(parts: Part[], shared: boolean): Batch {
     for (const p of parts) packed.addInstance(packed.addGeometry(p.geometry));
     mesh = packed;
   }
+  mesh.customDepthMaterial = new T.MeshDepthMaterial();
   mesh.castShadow = first.castShadow;
   mesh.receiveShadow = first.receiveShadow;
   mesh.frustumCulled = false;
   mesh.visible = false;
-  return { parts, mesh, paint };
+  return { parts, mesh, paint, matrices: [], colors: [] };
 }
 
 export class IslandBatches {
@@ -213,29 +216,40 @@ export class IslandBatches {
     const autoUpdate = scene.matrixWorldAutoUpdate;
     try {
       scene.updateMatrixWorld();
-      for (const { parts, mesh, paint } of this.groups) {
+      for (const { parts, mesh, paint, matrices, colors } of this.groups) {
         if (mesh instanceof T.InstancedMesh && mesh.geometry.userData.deforming) continue;
         let count = 0;
+        let moved = false;
+        let recolored = false;
         for (let i = 0; i < parts.length; i++) {
           const p = parts[i];
+          const slot = mesh instanceof T.InstancedMesh ? count : i;
+          const changed = !matrices[slot]?.equals(p.matrixWorld);
           const active =
             visible(p) &&
             !p.geometry.userData.deforming &&
             compatible(p.material, paint) &&
-            supported(p.matrixWorld);
+            (!changed || supported(p.matrixWorld));
           if (mesh instanceof T.BatchedMesh) mesh.setVisibleAt(i, active);
           if (!active) continue;
-          const slot = mesh instanceof T.InstancedMesh ? count : i;
-          mesh.setMatrixAt(slot, p.matrixWorld);
-          mesh.setColorAt(slot, p.material.color);
+          if (changed) {
+            mesh.setMatrixAt(slot, p.matrixWorld);
+            (matrices[slot] ??= new T.Matrix4()).copy(p.matrixWorld);
+            moved = true;
+          }
+          if (!colors[slot]?.equals(p.material.color)) {
+            mesh.setColorAt(slot, p.material.color);
+            (colors[slot] ??= new T.Color()).copy(p.material.color);
+            recolored = true;
+          }
           count++;
           p.visible = false;
           hidden.push(p);
         }
         if (mesh instanceof T.InstancedMesh) {
           mesh.count = count;
-          mesh.instanceMatrix.needsUpdate = true;
-          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+          if (moved) mesh.instanceMatrix.needsUpdate = true;
+          if (recolored && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         }
         mesh.visible = count > 0;
       }
@@ -252,6 +266,7 @@ export class IslandBatches {
   dispose() {
     for (const { mesh, paint } of this.groups) {
       mesh.removeFromParent();
+      mesh.customDepthMaterial?.dispose();
       mesh.dispose();
       paint.dispose();
     }

@@ -69,7 +69,8 @@ def main():
     # Pick runtime files from the commit, not local launchers or a developer's service directory.
     paths = git("ls-tree", "-r", "--name-only", "HEAD", "--", "service").splitlines()
     for path in ["guji_island.py", "genesis.py", "LICENSE", "THIRD-PARTY-NOTICES.txt",
-                 "README.md", "docs/providers.md", "examples/agent.py", *paths]:
+                 "README.md", "docs/diagrams/01-architecture.png", "docs/diagrams/02-protocols.png",
+                 "docs/providers.md", "examples/agent.py", *paths]:
         if path.startswith("service/") and not (
             path.endswith(".py") or path in ("service/director.txt", "service/limits.json", "service/study.json")
         ):

@@ -467,8 +467,12 @@ function atmosphere(w: World) {
   }
 }
 export function ecology(
-  w: World, lib: Library, assisted: Set<string>, habitat?: Habitat,
+  w: World,
+  lib: Library,
+  assisted: Set<string>,
+  habitat?: Habitat,
   residents?: import("../contracts/resident").ResidentOptions,
+  observations?: import("./outcomes").Observations,
 ) {
   atmosphere(w);
   for (const q of w.entities) {
@@ -480,14 +484,25 @@ export function ecology(
     if (typeof target !== "string" || assisted.has(e.id) || !movable(e) || attr(e, "still")) continue;
     const other = one(w, target);
     if (other && other !== e && visible(other)) {
+      const order = w.orders?.find((o) => o.actor === e.id && o.program && o.target === other.id);
+      const { x, z } = e;
       navigate(w, e, other, other, lib, lib[other.kind].radius * size(other) + 0.38);
+      if (order && (x !== e.x || z !== e.z) && w.programs?.some((p) => p.id === order.program && p.won))
+        observations?.set(order, { moved: true });
       e.action = "follow";
       assisted.add(e.id);
     }
   }
-  moveGroups(w,lib,assisted);
+  moveGroups(w, lib, assisted);
   live(w, lib, assisted, habitat, residents);
   for (const e of [...w.entities]) {
+    const order =
+      observations &&
+      e.dest &&
+      e.action === "moving" &&
+      !assisted.has(e.id) &&
+      w.orders?.find((o) => o.actor === e.id && o.move);
+    const { x, z } = e;
     if (e.role === "walker" && attr(e, "autonomy") === true) {
       if (
         e.dest &&
@@ -496,15 +511,17 @@ export function ecology(
         navigate(w, e, e.dest, undefined, lib, 0)
       )
         wait(e, "idle", w.minute);
-      continue;
+    } else {
+      if (e.role === "plant" && w.traits.garden) plant(w, e);
+      if (
+        ((e.role === "walker" || e.role === "companion") && w.traits.life) ||
+        (e.role === "wing" && w.traits.travel)
+      )
+        resident(w, e, lib, assisted.has(e.id));
+      else if (e.dest && e.action === "moving" && !assisted.has(e.id) && stride(e, e.dest, pace(e)))
+        wait(e, "idle", w.minute + 30);
     }
-    if (e.role === "plant" && w.traits.garden) plant(w, e);
-    if (
-      ((e.role === "walker" || e.role === "companion") && w.traits.life) ||
-      (e.role === "wing" && w.traits.travel)
-    )
-      resident(w, e, lib, assisted.has(e.id));
-    else if (e.dest && e.action === "moving" && !assisted.has(e.id) && stride(e, e.dest, pace(e)))
-      wait(e, "idle", w.minute + 30);
+    if (order && (x !== e.x || z !== e.z) && (e.action === "moving" || e.action === "idle"))
+      observations?.set(order, { ...observations.get(order), moved: true });
   }
 }

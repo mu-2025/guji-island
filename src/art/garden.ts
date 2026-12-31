@@ -1,10 +1,6 @@
 import * as T from "three";
 import { type Entity, attr, dice, hash, num } from "../engine/types";
-import {
-  type SnowController,
-  attachSnowSurface,
-  createSnowUniforms,
-} from "./terrain";
+import { type SnowController, attachSnowSurface, createSnowUniforms } from "./terrain";
 import {
   type Figure,
   TAU,
@@ -12,6 +8,7 @@ import {
   blade,
   block,
   cyl,
+  gardenDepth,
   glow,
   hoop,
   join,
@@ -161,6 +158,7 @@ export function cottage(e: Entity): Figure {
       [0, 0, 0],
       0.14,
     );
+  const halos: T.Sprite[] = [];
   for (const s of [-1, 1]) {
     const wall = part(shell);
     wall.rotation.y = 0.97 * s;
@@ -177,8 +175,7 @@ export function cottage(e: Entity): Figure {
       oval(window, "#66ac43", [x, -0.231, 0.089], [0.083, 0.081, 0.069]);
       if (i % 2 === 0) petal(window, i === 2 ? "#fff1bf" : "#ef7779", [x, -0.218, 0.146], 0.068);
     }
-    const halo = glow(glass, [0, 0, 0.09], "#ffbe49", 0.98, 0);
-    halo.name = "halo";
+    halos.push(glow(glass, [0, 0, 0.09], "#ffbe49", 0.98, 0));
   }
   for (let i = 0; i < 18; i++) {
     const a = ((i + 0.44) * TAU) / 18;
@@ -359,10 +356,10 @@ export function cottage(e: Entity): Figure {
     step(t, e, night, _, wind) {
       const dim = attr(e, "lit") === false ? 0 : night;
       light.emissiveIntensity = 0.11 + dim * 1.9;
-      root.children.forEach((g) => {
-        const h = g.getObjectByName("halo") as T.Sprite | undefined;
-        if (h) h.material.opacity = dim * 0.55;
-      });
+      for (const halo of halos) {
+        halo.visible = dim > 0;
+        halo.material.opacity = dim * 0.55;
+      }
       steam.forEach((o, i) => {
         const u = (t * 0.32 + i * 0.25) % 1;
         o.position.set(
@@ -403,12 +400,12 @@ export function tree(e: Entity): Figure {
     });
   }
   const paint = mat(String(e.data.color), true);
-
+  const center = mat(String(e.data.color), true);
   const alt = mat("#ffe564", true);
   alt.userData.delta = 0.062;
   const deep = mat("#5dab39", true);
   deep.userData.delta = -0.075;
-  for (const foliage of [paint, alt, deep]) {
+  for (const foliage of [center, paint, alt, deep]) {
     attachSnowSurface(foliage, snowShared, {
       minY: -10,
       slope: 0.34,
@@ -418,31 +415,32 @@ export function tree(e: Entity): Figure {
     });
   }
   const lobes: { pos: [number, number, number]; rad: [number, number, number] }[] = [];
-  oval(crown, paint, [0.067, 0.912, 0], [0.739, 0.72, 0.724], [0, 0, 0.16], 22);
+  oval(crown, center, [0.067, 0.912, 0], [0.739, 0.72, 0.724], [0, 0, 0.16], 22);
   lobes.push({ pos: [0.067, 0.912, 0], rad: [0.739, 0.72, 0.724] });
+  const shades = [alt, deep, paint];
+  const clusters = shades.map(() => new Array<T.Mesh>());
   for (let i = 0; i < 7; i++) {
     const a = (i * TAU) / 7;
     const r = 0.434 + rng() * 0.187;
     const p: [number, number, number] = [0.53 * Math.sin(a), 0.533 + rng() * 0.22, 0.467 * Math.cos(a)];
-    oval(
-      crown,
-      i % 3 === 0 ? alt : i % 3 === 1 ? deep : paint,
-      p,
-      [r, r * 0.99, r],
-      [0.16, a, 0.42],
-      16,
-    );
+    const k = i % shades.length;
+    clusters[k].push(oval(crown, shades[k], p, [r, r * 0.99, r], [0.16, a, 0.42], 16));
     lobes.push({ pos: p, rad: [r, r * 0.99, r] });
   }
-  oval(crown, alt, [-0.199, 1.29, -0.066], [0.428, 0.427, 0.419]);
+  clusters[0].push(oval(crown, alt, [-0.199, 1.29, -0.066], [0.428, 0.427, 0.419]));
+  const canopy = clusters.map((set) => copies(crown, set));
   lobes.push({ pos: [-0.199, 1.29, -0.066], rad: [0.428, 0.427, 0.419] });
+  const leaves: T.Mesh[][] = [[], []];
+  const paints = [mat("#fff087"), mat("#c4e45b")];
   for (let i = 0; i < 10; i++) {
     const a = (i * TAU) / 10;
     const x = 0.75 * Math.sin(a),
       y = 0.59 + rng() * 0.371,
       z = 0.809 * Math.cos(a);
-    blade(crown, i % 3 ? "#c4e45b" : "#fff087", [x, y, z], 0.283, a, a < 4 ? 0.74 : -0.74);
+    const k = i % 3 ? 1 : 0;
+    leaves[k].push(blade(crown, paints[k], [x, y, z], 0.283, a, a < 4 ? 0.74 : -0.74));
   }
+  const details = leaves.map((set) => copies(crown, set));
   // Soft 3D snow pillows nestled atop each foliage cluster, swaying with the canopy.
   const crownSnow = part(crown);
   for (let i = 0; i < lobes.length; i++) {
@@ -494,11 +492,40 @@ export function tree(e: Entity): Figure {
   return {
     root,
     step(t, e, _night, _m, wind) {
+      const opaque = num(e, "opacity", 1) >= 1;
+      for (const show of details) show(opaque);
+      for (const show of canopy) show(opaque && snowShared.uSnow.value <= 0.002);
       crown.rotation.z = 0.023 * Math.sin(1.95 * t + hash(e.id)) * Math.min(3, wind + 0.25);
       for (let i = 0; i < fruit.length; i++) fruit[i].visible = i < num(e, "fruit");
     },
   };
 }
+// Keep each rigid set on its own moving joint. Translucent parts need individual depth sorting.
+function copies(parent: T.Group, parts: T.Mesh[]) {
+  const first = parts[0];
+  const batch = new T.InstancedMesh(first.geometry, first.material, parts.length);
+  batch.customDepthMaterial = gardenDepth;
+  batch.castShadow = batch.receiveShadow = true;
+  for (const [i, p] of parts.entries()) {
+    p.updateMatrix();
+    const local = p.matrix.clone();
+    if (p.parent !== parent) {
+      p.parent!.updateMatrix();
+      local.premultiply(p.parent!.matrix);
+    }
+    batch.setMatrixAt(i, local);
+  }
+  const originals = parts.map((p) => (p.parent === parent ? p : p.parent!));
+  parent.remove(...originals);
+  parent.add(batch);
+  return (opaque: boolean) => {
+    if (opaque === batch.visible) return;
+    batch.visible = opaque;
+    if (opaque) parent.remove(...originals);
+    else parent.add(...originals);
+  };
+}
+
 export function flowers(e: Entity, mushroom = false): Figure {
   const root = new T.Group(),
     b = part(root),
@@ -522,6 +549,7 @@ export function flowers(e: Entity, mushroom = false): Figure {
   }
   const different = hash(e.id) % 6;
   const buds: T.Group[] = [];
+  const details: ReturnType<typeof copies>[] = [];
   for (let j = 0; j < 3; j++) {
     const x = (j - 1) * 0.206,
       h = j === 1 ? 0.571 : j ? 0.309 : 0.384;
@@ -546,19 +574,30 @@ export function flowers(e: Entity, mushroom = false): Figure {
         ],
         16,
       );
+      const spots = mat("#fff3ce");
+      const dots = [];
       for (let i = 0; i < 5; i++)
-        oval(
-          dome,
-          "#fff3ce",
-          [0.404 * Math.sin(i * 1.255), 0.38, 0.409 * Math.cos(i * 1.255)],
-          [0.094, 0.07, 0.097],
-          [0, i * 1.255, 0],
-          8,
+        dots.push(
+          oval(
+            dome,
+            spots,
+            [0.404 * Math.sin(i * 1.255), 0.38, 0.409 * Math.cos(i * 1.255)],
+            [0.094, 0.07, 0.097],
+            [0, i * 1.255, 0],
+            8,
+          ),
         );
+      details.push(copies(dome, dots));
       oval(dome, "#fff0cb", [0, 0.547, 0], [0.133, 0.026, 0.127]);
     } else {
       join(f, "#4a983f", [0, 0, 0], [x * 0.24, h, 0], 0.022, 0.016);
-      petal(f, petals, [x * 0.24, h, 0], h * 0.391, [-0.62, x * 0.65, j * 0.711]);
+      const head = petal(f, petals, [x * 0.24, h, 0], h * 0.391, [-0.62, x * 0.65, j * 0.711]);
+      details.push(
+        copies(
+          head,
+          head.children.filter((p): p is T.Mesh => p instanceof T.Mesh && p.material === petals),
+        ),
+      );
     }
     for (let i = 0; i < 3; i++)
       blade(
@@ -575,6 +614,7 @@ export function flowers(e: Entity, mushroom = false): Figure {
   return {
     root,
     step(t, e, _n, _m, wind) {
+      for (const show of details) show(num(e, "opacity", 1) >= 1);
       food.visible = num(e, "fruit") > 0;
       b.rotation.z = Math.sin(t * 2.71 + different) * wind * 0.105;
       buds[1].rotation.y = 0.153 * Math.sin(t * 0.7 + different);
