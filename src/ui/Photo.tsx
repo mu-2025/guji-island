@@ -3,6 +3,7 @@ import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
 import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
 import { canShareFile, shareFile } from "./share";
+import { capturePrefs, loadCapturePrefs, saveCapturePrefs } from "./capturePrefs";
 import "./photo.css";
 
 function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean, caption: string) {
@@ -28,8 +29,9 @@ export function PhotoPanel({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const preview = useRef<HTMLCanvasElement>(null);
+  const touched = useRef(false);
   const [shot] = useState(() => g.stage?.snapshot() ?? source);
-  const [watermark, setWatermark] = useState(true);
+  const [watermark, setWatermark] = useState(() => capturePrefs().photoWatermark);
   const [busy, setBusy] = useState<"save" | "copy" | "share" | null>(null);
   const [shareable] = useState(() => canShareFile({ name: "photo.png", type: "image/png" }));
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
@@ -45,6 +47,15 @@ export function PhotoPanel({
   useEffect(() => {
     onBusyChange?.(!!busy);
   }, [busy, onBusyChange]);
+  useEffect(() => {
+    let alive = true;
+    loadCapturePrefs().then((prefs) => {
+      if (alive && !touched.current) setWatermark(prefs.photoWatermark);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useLayoutEffect(() => {
     const target = preview.current;
     const out = compose(shot, info, watermark, caption);
@@ -132,7 +143,10 @@ export function PhotoPanel({
             type="checkbox"
             checked={watermark}
             onChange={(e) => {
-              setWatermark(e.currentTarget.checked);
+              const checked = e.currentTarget.checked;
+              touched.current = true;
+              setWatermark(checked);
+              void saveCapturePrefs({ photoWatermark: checked });
               setStatus(undefined);
             }}
           />

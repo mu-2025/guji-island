@@ -7,6 +7,13 @@ export const profileId = profile && /^[a-z0-9-]{1,36}$/.test(profile) ? profile 
 // Independent of worlds, so the home page can load settings without opening a game.
 // Each setting has its own key. Adding a preference doesn't require a DB upgrade.
 export type Quality = "auto" | "high" | "low";
+export type CapturePrefs = {
+  photoWatermark: boolean;
+  clipLimit: number | null;
+  clipRatio: "source" | "wide" | "tall";
+  clipWatermark: boolean;
+  clipAudio: boolean;
+};
 type Settings = {
   chinese: boolean;
   performanceMonitor: boolean;
@@ -14,6 +21,7 @@ type Settings = {
   keepVoice: boolean;
   tone: Tone;
   phrases: Saved[];
+  capture: CapturePrefs;
   ai: { version: 1 | 2; key: CryptoKey; iv: Uint8Array<ArrayBuffer>; ciphertext: ArrayBuffer };
 };
 

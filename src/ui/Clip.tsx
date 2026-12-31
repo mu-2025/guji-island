@@ -5,6 +5,7 @@ import { captureAudio, useSound } from "../audio/mix";
 import { videoExt, videoMime } from "../cinema/format";
 import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
 import { canShareFile, shareFile } from "./share";
+import { capturePrefs, loadCapturePrefs, saveCapturePrefs } from "./capturePrefs";
 import "./clip.css";
 
 type ClipRatio = "source" | "wide" | "tall";
@@ -282,6 +283,7 @@ export function ClipPanel({
   onCollapsedChange?: (collapsed: boolean) => void;
 }) {
   const preview = useRef<HTMLCanvasElement>(null);
+  const touched = useRef(false);
   const session = useRef<ClipSession | undefined>(undefined);
   const countdownRef = useRef<{ timer: number; end: number } | undefined>(undefined);
   const url = useRef<string | undefined>(undefined);
@@ -295,11 +297,11 @@ export function ClipPanel({
       line: stamp(w.minute) + " · " + skies[sky(w).weather],
     };
   });
-  const [limit, setLimit] = useState<number | null>(5);
-  const [ratio, setRatio] = useState<ClipRatio>("source");
-  const [watermark, setWatermark] = useState(true);
+  const [limit, setLimit] = useState<number | null>(() => capturePrefs().clipLimit);
+  const [ratio, setRatio] = useState<ClipRatio>(() => capturePrefs().clipRatio);
+  const [watermark, setWatermark] = useState(() => capturePrefs().clipWatermark);
   const [caption, setCaption] = useState(info.name);
-  const [withAudio, setWithAudio] = useState(true);
+  const [withAudio, setWithAudio] = useState(() => capturePrefs().clipAudio);
   const [phase, setPhase] = useState<
     "idle" | "countdown" | "recording" | "paused" | "finishing" | "done"
   >("idle");
@@ -308,6 +310,19 @@ export function ClipPanel({
   const [result, setResult] = useState<ClipResult & { url: string }>();
   const [sharing, setSharing] = useState(false);
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
+  useEffect(() => {
+    let alive = true;
+    loadCapturePrefs().then((prefs) => {
+      if (!alive || touched.current) return;
+      setLimit(prefs.clipLimit);
+      setRatio(prefs.clipRatio);
+      setWatermark(prefs.clipWatermark);
+      setWithAudio(prefs.clipAudio);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     const activeRecording =
       phase === "countdown" ||
@@ -540,7 +555,9 @@ export function ClipPanel({
                       aria-pressed={limit === value}
                       disabled={phase !== "idle"}
                       onClick={() => {
+                        touched.current = true;
                         setLimit(value);
+                        void saveCapturePrefs({ clipLimit: value });
                         setStatus(undefined);
                       }}
                     >
@@ -565,7 +582,9 @@ export function ClipPanel({
                       aria-pressed={ratio === value}
                       disabled={phase !== "idle"}
                       onClick={() => {
+                        touched.current = true;
                         setRatio(value);
+                        void saveCapturePrefs({ clipRatio: value });
                         setStatus(undefined);
                       }}
                     >
@@ -581,7 +600,10 @@ export function ClipPanel({
                 checked={withAudio}
                 disabled={phase !== "idle"}
                 onChange={(e) => {
-                  setWithAudio(e.currentTarget.checked);
+                  const checked = e.currentTarget.checked;
+                  touched.current = true;
+                  setWithAudio(checked);
+                  void saveCapturePrefs({ clipAudio: checked });
                   setStatus(undefined);
                 }}
               />
@@ -596,7 +618,10 @@ export function ClipPanel({
                 checked={watermark}
                 disabled={phase !== "idle"}
                 onChange={(e) => {
-                  setWatermark(e.currentTarget.checked);
+                  const checked = e.currentTarget.checked;
+                  touched.current = true;
+                  setWatermark(checked);
+                  void saveCapturePrefs({ clipWatermark: checked });
                   setStatus(undefined);
                 }}
               />
