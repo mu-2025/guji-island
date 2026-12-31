@@ -167,11 +167,3 @@ html[data-layout="portrait"] .chart-wrap {
     margin-top: 12px;
   }
 }
-
-.compose .open-helper.command-list {
-  width: auto;
-  padding-inline: 9px;
-}
-.compose .open-helper.command-list span {
-  display: inline;
-}

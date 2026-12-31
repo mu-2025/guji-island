@@ -593,7 +593,43 @@ input::placeholder {
 }
 .force {
   color: #608981;
-  width: 33px;
+}
+.compose-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-radius: 24px;
+  background: #eaf3eb;
+}
+.compose-tools > .tool {
+  width: 44px;
+  height: 42px;
+  border-radius: 50%;
+}
+.compose-tools .open-helper {
+  color: #346659;
+}
+.compose-tools::before {
+  content: "";
+  order: 1;
+  width: 1px;
+  height: 16px;
+  background: #c9dcd2;
+}
+.compose-tools > :last-child {
+  order: 2;
+}
+@container game (max-width: 840px) {
+  .compose-tools > .tool {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-height: 600px) {
+  html[data-layout="landscape"] .compose-tools > .tool {
+    width: 30px;
+    height: 30px;
+  }
 }
 .answer,
 .jobs,

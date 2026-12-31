@@ -69,6 +69,9 @@ async (page) => {
   };
   const cancel = button("取消听写");
   const preview = page.locator(".voice-transcript");
+  const listening = async () => {
+    if (await preview.innerText() !== "正在听你说…") throw Error("Unexpected provider in recording hint");
+  };
   const input = page.locator(".compose textarea");
   const stats = () => page.evaluate(() => window.stats);
   await button("暂停").click();
@@ -91,14 +94,15 @@ async (page) => {
   await button("同意使用").click();
   if (Object.values(await stats()).some(Boolean)) throw Error("Activity immediately after consent");
   await hold();
-  await preview.filter({ hasText: "云端听写" }).waitFor();
+  await listening();
+  if ((await stats()).checks !== 1 || (await stats()).mics !== 1) throw Error("Expected cloud capture");
   await cancelHold();
   if ((await stats()).clips || (await page.evaluate(() => testTrack.readyState)) !== "ended")
     throw Error("Mic not released or clip uploaded on cancel");
   await page.setViewportSize({ width: 1280, height: 720 });
   const speak = async () => {
     await hold();
-    await preview.filter({ hasText: "云端听写" }).waitFor();
+    await listening();
     await page.waitForFunction(() => {
       const wave = document.querySelector(".voice-wave path");
       return wave && wave.getBoundingClientRect().height > 10;
@@ -116,7 +120,7 @@ async (page) => {
   await cancel.click();
   await page.evaluate(() => { window.late(); window.empty = true; });
   await hold();
-  await preview.filter({ hasText: "录音中" }).waitFor();
+  await listening();
   await page.mouse.up();
   const result = await stats();
   if (result.checks !== 4 || result.clips !== 2 || result.browser !== 1 || result.mics !== 3 || !result.aborted)

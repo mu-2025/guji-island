@@ -104,7 +104,7 @@ function Choices({ providers, close, prepare }: Options & { providers: Provider[
             )}
             游戏不保存录音。创作 AI 启用后可能收到指令文字。
           </div>
-          <small>{prepare ? "按住说话，松开发送，上滑取消。限 30 秒。" : "选择仅在本页有效。"}</small>
+          <small>{prepare ? "按住说话，松开发送，拖到垃圾桶松开取消。限 30 秒。" : "选择仅在本页有效。"}</small>
           <button className="sheet-action" onClick={() => unchanged ? close() : apply(selected)}>
             {unchanged ? "完成" : "同意使用"}
           </button>

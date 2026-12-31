@@ -560,15 +560,6 @@ html[data-layout="portrait"] .home-intro > small {
     margin-top: 9px;
   }
 }
-@container game (max-width: 365px) {
-  .compose .open-helper.command-list span {
-    display: none;
-  }
-  .compose .open-helper.command-list {
-    width: 30px;
-    padding-inline: 0;
-  }
-}
 
 .island-sheet:has(.ai-privacy, .ai-tabs) {
   --sheet-height: 90dvh;
