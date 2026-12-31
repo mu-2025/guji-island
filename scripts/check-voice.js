@@ -15,6 +15,8 @@ async (page) => {
   await page.addInitScript(() => {
     const profile = new URLSearchParams(location.search).get("profile");
     localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+    window.permission = "prompt";
+    navigator.permissions.query = async () => ({ state: window.permission });
     navigator.mediaDevices.getUserMedia = async () => {
       const ctx = new AudioContext({ sampleRate: 16000 });
       await ctx.resume();
@@ -45,6 +47,9 @@ async (page) => {
     throw Error("Voice and text must share one action");
   await input.fill("  ");
   const mic = button("开始用英语说话");
+  await mic.click();
+  if ((await page.evaluate(() => !!window.track)) || !(await input.isVisible()))
+    throw Error("A short tap started recording");
   const box = await mic.boundingBox();
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2;
@@ -58,7 +63,12 @@ async (page) => {
     await page.waitForFunction(() => window.track.readyState === "ended");
     if ((await input.inputValue()) !== "  ") throw Error("Draft lost");
   };
+  await hold();
+  await page.mouse.up();
+  await released();
+  if (clips || (await page.locator(".voice-wave").count())) throw Error("Grant started recording");
   await page.evaluate(() => {
+    window.permission = "granted";
     window.delayMic = true;
   });
   await hold();
@@ -87,8 +97,10 @@ async (page) => {
   await released();
   await page.getByRole("button", { name: "撤销", exact: true, disabled: false }).waitFor();
   if (clips !== 1) throw Error("Expected a single clip");
-  await mic.click();
-  await button("放弃录音").click();
+  await hold();
+  await page.locator(".voice-wave").waitFor();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
   await released();
-  if (clips !== 1) throw Error("Tap cancel sent audio");
+  if (clips !== 1) throw Error("Escape sent audio");
 };

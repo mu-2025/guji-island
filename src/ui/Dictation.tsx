@@ -1,3 +1,4 @@
+import type { VoiceInput } from "./voice/useVoiceInput";
 import { VoiceControl } from "./voice/VoiceControl";
 import { useVoiceLevel } from "./voice/VoiceBubble";
 import { useEffect, useRef, useState } from "react";
@@ -40,10 +41,12 @@ const errors: Record<string, string> = {
 };
 
 export function Dictation({
+  input,
   g,
   captureTarget,
   restoreTarget,
 }: {
+  input: VoiceInput;
   g: Game;
   captureTarget: () => void;
   restoreTarget: () => boolean;
@@ -88,9 +91,10 @@ export function Dictation({
       cancel();
     };
   }, [g.book.id]);
-  async function start() {
+  async function start(held: () => boolean) {
     if (session.current) return;
     if (!dictation.choice) return show(true);
+    if (!(await input.prepare(held)) || !held()) return;
     silence();
     const controller = new AbortController();
     const signal = controller.signal;
@@ -165,7 +169,7 @@ export function Dictation({
       } catch {
         finish(
           recognitionAPI()
-            ? "云端识别中断。再点麦克风，用浏览器重新说一次。"
+            ? "云端识别中断。再次按住麦克风，用浏览器重新说一次。"
             : "云端识别中断，请稍后重试或打字。",
         );
       }
@@ -215,8 +219,10 @@ export function Dictation({
         }
       } catch (error) {
         if (ended) return;
-        if (error instanceof DOMException && error.name === "NotAllowedError")
+        if (error instanceof DOMException && error.name === "NotAllowedError") {
+          input.resetPermission();
           return finish(errors["not-allowed"]);
+        }
       }
       if (recognitionAPI()) g.toast("云端听写暂不可用，已切换到浏览器听写。");
     }
@@ -245,6 +251,7 @@ export function Dictation({
     };
     recognition.onerror = ({ error }) => {
       if (disconnected) return;
+      if (error === "not-allowed") input.resetPermission();
       if (error === "network" || error === "no-speech") return endRecognition(errors[error]);
       finish(errors[error] || "识别中断，请重试或打字。");
     };
@@ -277,16 +284,15 @@ export function Dictation({
   return (
     <>
       <VoiceControl
+        input={input}
         phase={g.recording ? phase : "idle"}
         label="用英语听写"
-        tip="按住说英语，或轻点听写"
-        stopLabel="结束并发送"
+        tip="按住说英语，松开发送"
         cancelLabel="取消听写"
         status={status}
         transcript={transcript}
         interim={interim}
         level={level.ref}
-        canHold={!!dictation.choice}
         start={start}
         stop={() => session.current?.stop()}
         cancel={() => session.current?.cancel()}
@@ -313,20 +319,20 @@ export function Dictation({
       {ask && (
         <Sheet title="选择英语听写方式" close={() => show(false)}>
           <p>
-            云端听写会在松开发送或点方块后把本句录音发给 Cloudflare 的 Whisper
+            云端听写会在松开发送时把本句录音发给 Cloudflare 的 Whisper
             识别。额度不足时自动改用浏览器听写，浏览器可能把录音发给它的语音服务商。
           </p>
           <p>
-            每句最长 30 秒。本次选好后开始听写，点方块发送，点 ×
-            取消。下次也可按住说话，松开发送，上滑取消。游戏不保存录音。启用创作 AI
-            后，非内置指令和回复的文字会发给所选 AI。可在声音管理中重选。
+            每句最长 30
+            秒。选好后请允许使用麦克风。就绪后，按住空白输入框或麦克风说话，松开发送，上滑取消。游戏不保存录音。启用创作
+            AI 后，非内置指令和回复的文字会发给所选 AI。可在声音管理中重选。
           </p>
           <button
             className="sheet-action"
             onClick={() => {
               dictation.choice = "whisper";
               show(false);
-              void start();
+              void input.prepare();
             }}
           >
             同意并优先使用云端听写
@@ -337,7 +343,7 @@ export function Dictation({
               onClick={() => {
                 dictation.choice = "browser";
                 show(false);
-                void start();
+                void input.prepare();
               }}
             >
               仅用浏览器听写

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useVoiceInput } from "./voice/useVoiceInput";
 import { VoiceControl } from "./voice/VoiceControl";
 import { useVoiceLevel } from "./voice/VoiceBubble";
 import { record } from "../bridge/voice";
@@ -126,6 +127,7 @@ function JobLine({ g, j }: { g: Game; j: Task }) {
 export function Composer({ g }: { g: Game }) {
   const connection = useConnection();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const voice = useVoiceInput(g, ref);
   const audio = useRef<
     | {
         controller: AbortController;
@@ -241,7 +243,7 @@ export function Composer({ g }: { g: Game }) {
       el.style.height = Math.min(el.scrollHeight, 124) + "px";
     }
   }, [g.draft, rec, g.tab]);
-  const mic = async () => {
+  const mic = async (held: () => boolean) => {
     if (audio.current) return;
     if (service && !service.allowAudio && (!service.localSpeech || direct || g.replyTo)) {
       g.toast("语音创作未开启，请使用英文文字。");
@@ -251,6 +253,7 @@ export function Composer({ g }: { g: Game }) {
       g.warn("浏览器无法使用麦克风。请在本机浏览器打开或使用键盘。");
       return;
     }
+    if (!(await voice.prepare(held)) || !held()) return;
     const controller = new AbortController();
     const book = g.book.id;
     silence();
@@ -273,6 +276,7 @@ export function Composer({ g }: { g: Game }) {
       setPhase("listening");
     } catch {
       if (controller.signal.aborted) return;
+      voice.resetPermission();
       stop(false);
       g.warn("无法录音，请在浏览器中允许麦克风访问。你也可以直接输入。");
     }
@@ -353,7 +357,7 @@ export function Composer({ g }: { g: Game }) {
       ) : g.rehearsal ? (
         <div className="rehearsal shell">
           <div>
-            <small>{rec ? "正在听你说" : "跟着说 · 点麦克风开始"}</small>
+            <small>{rec ? "正在听你说" : "跟着说 · 按住麦克风"}</small>
             <strong lang="en">{g.rehearsal}</strong>
           </div>
           {!rec && (
@@ -405,30 +409,37 @@ export function Composer({ g }: { g: Game }) {
       <div className={"compose shell" + (rec ? " recording" : "")}>
         {!rec && (
           <>
-            <textarea
-              rows={1}
-              ref={ref}
-              aria-label={lite ? "英语指令" : "创造指令或问题"}
-              value={g.draft}
-              onChange={(e) => g.draftText(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  send();
+            <div className="voice-field" onPointerDown={voice.onPointerDown}>
+              <textarea
+                onFocus={voice.onFocus}
+                onBlur={voice.onBlur}
+                rows={1}
+                ref={ref}
+                aria-label={lite ? "英语指令" : "创造指令或问题"}
+                value={g.draft}
+                onChange={(e) => g.draftText(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                placeholder={
+                  voice.placeholder ||
+                  (reply
+                    ? "用英语回复…"
+                    : target
+                      ? "Make it bigger."
+                      : g.active
+                        ? "继续说，下一个想法是…"
+                        : voice.intro && (lite || service?.allowAudio || service?.localSpeech)
+                          ? "轻点打字，按住说话"
+                          : offline && !connection
+                            ? "试试 Make it rain."
+                            : "说出想法，或先点选物体…")
                 }
-              }}
-              placeholder={
-                reply
-                  ? "用英语回复…"
-                  : target
-                    ? "Make it bigger."
-                    : g.active
-                      ? "继续说，下一个想法是…"
-                      : offline && !connection
-                        ? "试试 Make it rain."
-                        : "说出想法，或先点选物体…"
-              }
-            />
+              />
+            </div>
             <button
               className={lite ? "open-helper command-list" : "open-helper"}
               aria-label="英语助手"
@@ -471,22 +482,23 @@ export function Composer({ g }: { g: Game }) {
           </button>
         ) : lite ? (
           <Dictation
+            input={voice}
             g={g}
             captureTarget={captureTarget}
             restoreTarget={() => restoreTarget(speakingTo.current)}
           />
         ) : (
           <VoiceControl
+            input={voice}
             phase={phase}
             label="开始用英语说话"
             tip={
               service?.allowAudio
-                ? "按住或轻点录音，原声可能发送给 AI"
+                ? "按住录音，原声可能发送给 AI"
                 : service?.localSpeech
-                  ? "按住或轻点录音，本机短句识别"
+                  ? "按住录音，本机短句识别"
                   : "语音创作未开启"
             }
-            stopLabel={phase === "limit" ? "发送语音" : "结束并发送语音"}
             cancelLabel="放弃录音"
             status={
               phase === "starting"

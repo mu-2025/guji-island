@@ -17,6 +17,15 @@
     overflow: auto;
   }
 }
+.voice-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  align-items: center;
+}
+.voice-field:has(textarea:placeholder-shown:not(:focus)),
+.voice-field textarea:placeholder-shown:not(:focus),
 .mic {
   touch-action: none;
   -webkit-touch-callout: none;

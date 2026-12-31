@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, LoaderCircle, Mic, Square, X } from "lucide-react";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { ArrowDown, ArrowUp, LoaderCircle, Mic, X } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type PointerEvent } from "react";
 import { VoiceBubble, type BubbleProps } from "./VoiceBubble";
+import type { VoiceInput } from "./useVoiceInput";
 
 const cancelHysteresisPx = 20;
 const holdMs = 250;
@@ -23,116 +24,165 @@ function Elapsed() {
 }
 
 type Props = BubbleProps & {
+  input: VoiceInput;
   label: string;
   tip: string;
-  stopLabel: string;
   cancelLabel: string;
-  canHold?: boolean;
-  start: () => void;
+  start: (held: () => boolean) => void;
   stop: () => void;
   cancel: () => void;
 };
 
+type Press = {
+  id: number | "keyboard";
+  x: number;
+  y: number;
+  threshold: number;
+  field?: HTMLTextAreaElement;
+  long: boolean;
+  cancel: boolean;
+  events: AbortController;
+};
+
 export function VoiceControl({
+  input,
   phase,
   label,
   tip,
-  stopLabel,
   cancelLabel,
   status,
   level,
   transcript,
   interim,
-  canHold = true,
   start,
   stop,
   cancel,
 }: Props) {
   const active = phase !== "idle";
-  const press = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    at: number;
-    threshold: number;
-    cancel: boolean;
-    dragged: boolean;
-  } | null>(null);
-  const handled = useRef(false);
-  const [gesture, setGesture] = useState<"tap" | "mouse" | "touch" | "cancel">("tap");
-  const held = gesture !== "tap";
+  const captureButton = useRef<HTMLButtonElement>(null);
+  const press = useRef<Press | null>(null);
+  const [gesture, setGesture] = useState<"mouse" | "touch" | "keyboard" | "cancel">("mouse");
   const dropping = gesture === "cancel";
-  const busy = phase === "starting" || phase === "waiting";
+  const waiting = phase === "waiting";
   const clear = () => {
+    press.current?.events.abort();
     press.current = null;
-    setGesture("tap");
   };
+  useEffect(() => clear, []);
   useEffect(() => {
-    if (!active) clear();
-  }, [active]);
+    if (phase === "listening") input.listening();
+  }, [phase]);
 
-  const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!e.isPrimary || e.button !== 0 || press.current) return;
-    handled.current = false;
-    if (active || !canHold) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const mouse = e.pointerType === "mouse";
-    press.current = {
-      id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      at: e.timeStamp,
-      threshold: mouse ? 48 : 64,
+  const begin = (e?: PointerEvent, field?: HTMLTextAreaElement) => {
+    if (active || input.pending || press.current) return;
+    if (e) {
+      if (!e.isPrimary || e.button !== 0) return;
+      e.preventDefault();
+      captureButton.current!.setPointerCapture(e.pointerId);
+    }
+    const kind = !e ? "keyboard" : e.pointerType === "mouse" ? "mouse" : "touch";
+    const p: Press = {
+      id: e?.pointerId ?? "keyboard",
+      x: e?.clientX ?? 0,
+      y: e?.clientY ?? 0,
+      threshold: kind === "mouse" ? 48 : 64,
+      long: false,
       cancel: false,
-      dragged: false,
+      field,
+      events: new AbortController(),
     };
-    handled.current = true;
-    setGesture(mouse ? "mouse" : "touch");
-    start();
+    press.current = p;
+    const { signal } = p.events;
+    // A touch can synthesize a click on a permission sheet opened under the finger.
+    if (e?.pointerType === "touch") {
+      e.target.addEventListener("touchstart", (event) => event.preventDefault(), {
+        once: true,
+        passive: false,
+        signal,
+      });
+    }
+    const interrupt = () => {
+      clear();
+      if (p.long) cancel();
+    };
+    window.addEventListener("blur", interrupt, { signal });
+    window.addEventListener("pagehide", interrupt, { signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) interrupt();
+      },
+      { signal },
+    );
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          interrupt();
+        }
+      },
+      { signal, capture: true },
+    );
+    const timer = window.setTimeout(() => {
+      if (document.hidden || (field && (field.value || field === document.activeElement)))
+        return clear();
+      p.long = true;
+      setGesture(kind);
+      start(() => press.current === p);
+    }, holdMs);
+    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
   };
-  const move = (e: PointerEvent<HTMLButtonElement>) => {
+  useImperativeHandle(input.hold, () => begin);
+
+  const move = (e: PointerEvent) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
     const dy = p.y - e.clientY;
-    if (Math.abs(e.clientX - p.x) > 18 || Math.abs(dy) > 18) p.dragged = true;
+    if (!p.long) {
+      if (Math.abs(e.clientX - p.x) > 18 || Math.abs(dy) > 18) clear();
+      return;
+    }
     const inCancelZone = p.cancel ? dy > p.threshold - cancelHysteresisPx : dy >= p.threshold;
     if (p.cancel !== inCancelZone) {
       p.cancel = inCancelZone;
       setGesture(inCancelZone ? "cancel" : e.pointerType === "mouse" ? "mouse" : "touch");
     }
   };
-  const up = (e: PointerEvent<HTMLButtonElement>) => {
+  const release = (e?: PointerEvent) => {
+    if (e) move(e);
     const p = press.current;
-    if (!p || p.id !== e.pointerId) return;
-    move(e);
+    if (!p || p.id !== (e?.pointerId ?? "keyboard")) return;
     clear();
-    if (!active) return;
-    const tap = e.timeStamp - p.at < holdMs;
+    if (!p.long) {
+      if (p.field) p.field.focus();
+      else input.hint();
+      return;
+    }
+    if (waiting || phase === "review") return;
+    if (!active) return cancel();
     if (
       p.cancel ||
-      (tap && p.dragged) ||
-      e.clientX < 0 ||
-      e.clientX >= innerWidth ||
-      e.clientY < 0 ||
-      e.clientY >= innerHeight
+      phase === "starting" ||
+      (e && (e.clientX < 0 || e.clientX >= innerWidth || e.clientY < 0 || e.clientY >= innerHeight))
     )
       return cancel();
-    if (!tap) {
-      if (phase === "starting") cancel();
-      else stop();
-    }
+    stop();
   };
-  const interrupted = (e: PointerEvent<HTMLButtonElement>) => {
+  const interrupted = (e: PointerEvent) => {
     if (press.current?.id !== e.pointerId) return;
     clear();
     cancel();
   };
-
-  let hint = "点方块发送";
-  if (dropping) hint = "移回继续";
-  else if (held) hint = gesture === "mouse" ? "松开发送 · 上拖取消" : "松开发送 · 上滑取消";
-  else if (phase === "limit") hint = "点箭头发送";
-  else if (busy) hint = "点 × 取消";
+  const hint = dropping
+    ? "移回继续"
+    : waiting
+      ? "识别中…"
+      : gesture === "keyboard"
+        ? "松开发送 · Esc 取消"
+        : gesture === "mouse"
+          ? "松开发送 · 上拖取消"
+          : "松开发送 · 上滑取消";
 
   return (
     <>
@@ -147,11 +197,11 @@ export function VoiceControl({
             dropping={dropping}
           />
           <span className="voice-action">
-            {held && (dropping ? <ArrowDown size={16} /> : <ArrowUp size={16} />)}
+            {!waiting && (dropping ? <ArrowDown size={16} /> : <ArrowUp size={16} />)}
             {hint}
           </span>
           {phase === "listening" && <Elapsed />}
-          {!held && (
+          {waiting && (
             <button className="tool voice-cancel" aria-label={cancelLabel} onClick={cancel}>
               <X size={18} />
             </button>
@@ -159,30 +209,43 @@ export function VoiceControl({
         </>
       )}
       <button
+        ref={captureButton}
         className="mic"
-        aria-label={active ? stopLabel : label}
-        aria-disabled={busy}
-        data-tip={active ? undefined : tip}
-        onPointerDown={down}
+        aria-label={input.pending ? "取消授权等待" : label}
+        aria-disabled={waiting || phase === "starting"}
+        data-tip={active || input.pending ? undefined : tip}
+        onPointerDown={(e) => (input.pending ? input.dismiss() : begin(e))}
         onPointerMove={move}
-        onPointerUp={up}
+        onPointerUp={release}
         onPointerCancel={interrupted}
         onLostPointerCapture={interrupted}
         onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (e.key !== " " || input.pending) return;
+          e.preventDefault();
+          if (!e.repeat) begin();
+        }}
+        onKeyUp={(e) => {
+          if (e.key === " ") release();
+        }}
+        onBlur={() => {
+          if (press.current?.id === "keyboard") {
+            clear();
+            cancel();
+          }
+        }}
         onClick={(e) => {
-          if (busy || press.current || (e.detail && handled.current)) return;
-          if (active) stop();
-          else start();
+          if (e.detail || active) return;
+          if (input.pending) input.dismiss();
+          else input.hint();
         }}
       >
-        {busy ? (
+        {input.pending ? (
+          <X size={22} />
+        ) : waiting || phase === "starting" ? (
           <LoaderCircle className="spin" />
-        ) : !active || held ? (
-          <Mic size={24} />
-        ) : phase === "limit" ? (
-          <ArrowUp size={21} />
         ) : (
-          <Square size={16} fill="currentColor" />
+          <Mic size={24} />
         )}
       </button>
     </>

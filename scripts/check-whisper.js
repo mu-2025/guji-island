@@ -30,6 +30,7 @@ async (page) => {
         });
       return Response.json({ text: "Make it rain." });
     };
+    navigator.permissions.query = async () => ({ state: "granted" });
     navigator.mediaDevices.getUserMedia = async () => {
       stats.mics++;
       const ctx = new AudioContext({ sampleRate: 16000 });
@@ -56,7 +57,16 @@ async (page) => {
   await page.goto(base + "?profile=speech-" + Date.now() + "#play");
   const button = (name) => page.getByRole("button", { name, exact: true });
   const mic = button("用英语听写");
-  const stop = button("结束并发送");
+  const hold = async () => {
+    await mic.hover();
+    await page.mouse.down();
+    await page.locator(".voice-wave").waitFor();
+  };
+  const cancelHold = async () => {
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await input.waitFor();
+  };
   const cancel = button("取消听写");
   const preview = page.locator(".voice-transcript");
   const input = page.locator(".compose textarea");
@@ -66,10 +76,10 @@ async (page) => {
   if ((await button("用英语听写").count()) || !(await button("发送").isEnabled()))
     throw Error("Voice and text must share one action");
   await input.fill("  ");
-  await mic.click();
+  await mic.click({ delay: 380 });
   await button("继续打字").click();
   if (Object.values(await stats()).some(Boolean)) throw Error("Activity before consent");
-  await mic.click();
+  await mic.click({ delay: 380 });
   const sheet = page.getByRole("dialog", { name: "选择英语听写方式" });
   for (const [width, height] of [[1280, 720], [390, 844], [320, 520], [568, 320]]) {
     await page.setViewportSize({ width, height });
@@ -77,20 +87,22 @@ async (page) => {
     if (await sheet.evaluate((el) => el.scrollWidth > el.clientWidth)) throw Error("Consent overflow");
   }
   await button("同意并优先使用云端听写").click();
+  if (Object.values(await stats()).some(Boolean)) throw Error("Activity immediately after consent");
+  await hold();
   await preview.filter({ hasText: "云端听写" }).waitFor();
-  await cancel.click();
+  await cancelHold();
   if ((await stats()).clips || (await page.evaluate(() => testTrack.readyState)) !== "ended")
     throw Error("Mic not released or clip uploaded on cancel");
   await page.setViewportSize({ width: 1280, height: 720 });
   const speak = async () => {
-    await mic.click();
+    await hold();
     await preview.filter({ hasText: "云端听写" }).waitFor();
     await page.waitForFunction(() => {
       const wave = document.querySelector(".voice-wave path");
       return wave && wave.getBoundingClientRect().height > 10;
     });
     await page.waitForTimeout(650);
-    await stop.click();
+    await page.mouse.up();
   };
   await speak();
   await mic.waitFor();
@@ -101,18 +113,19 @@ async (page) => {
   await page.waitForFunction(() => window.late);
   await cancel.click();
   await page.evaluate(() => { window.late(); window.empty = true; });
-  await mic.click();
+  await hold();
   await preview.filter({ hasText: "录音中" }).waitFor();
-  await stop.click();
+  await page.mouse.up();
   const result = await stats();
   if (result.checks !== 4 || result.clips !== 2 || result.browser !== 1 || result.mics !== 3 || !result.aborted)
     throw Error(JSON.stringify(result));
   await button("声音管理").click();
   await page.getByRole("button", { name: /下次重选听写方式/ }).click();
   await button("关闭").click();
-  await mic.click();
+  await mic.click({ delay: 380 });
   await button("仅用浏览器听写").click();
-  await cancel.click();
+  await hold();
+  await cancelHold();
   if ((await stats()).browser !== 2 || (await stats()).mics !== 3) throw Error("Choice not reset");
   await button("展开对话").click();
   const history = await page.locator(".chat article .mine").allTextContents();

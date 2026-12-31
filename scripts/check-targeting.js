@@ -19,6 +19,7 @@ async (page) => {
     const profile = new URLSearchParams(location.search).get("profile");
     if (!/^ui-\d+$/.test(profile)) return;
     localStorage.setItem("guji-audio-" + profile, JSON.stringify({ muted: true }));
+    navigator.permissions.query = async () => ({ state: "granted" });
     window.SpeechRecognition = class {
       start() {
         this.onresult({ results: [{ 0: { transcript: "Name it Plum." }, isFinal: true }] });
@@ -79,10 +80,16 @@ async (page) => {
   await pick();
   await send("Name it Peachy.");
   await target.filter({ hasText: "Peachy" }).waitFor();
-  await button("用英语听写").click();
+  await button("用英语听写").click({ delay: 400 });
   await button("仅用浏览器听写").click();
+  const mic = await button("用英语听写").boundingBox();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart", touchPoints: [{ x: mic.x + 15, y: mic.y + 15 }],
+  });
+  await page.locator(".voice-wave").waitFor();
   await page.mouse.click(90, 300);
-  await button("结束并发送").click();
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await target.filter({ hasText: "Plum" }).waitFor();
   await button("AI 配置").click();
   await page.getByRole("button", { name: /自定义接口/ }).click();
