@@ -720,3 +720,23 @@ html[data-layout="portrait"] .home-intro > small {
   color: var(--ink);
   font-size: 16px;
 }
+.ai-model-fetch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.ai-model-fetch button {
+  flex: none;
+  font-size: 14px;
+}
+.ai-model-fetch small {
+  color: #577570;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.sheet-body .ai-model-status {
+  margin-top: 8px;
+  color: #36645c;
+  font-size: 13px;
+}

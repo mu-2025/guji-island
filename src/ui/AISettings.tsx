@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2, ChevronRight, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import {
   configure,
+  listModels,
   siteAvailable,
   siteEndpoint,
   enableSite,
@@ -14,6 +15,7 @@ import {
   pairCodex,
 } from "../bridge/browserAI";
 import { providers, custom } from "../bridge/aiProviders";
+import { SettingsButton } from "./primitives/configuration";
 import { Sheet } from "./Sheet";
 import { StorageSettings } from "./StorageSettings";
 import type { Game } from "../engine/game";
@@ -42,11 +44,58 @@ export function AISettings({
   const [provider, select] = useState<typeof custom>();
 
   const [reuse, setReuse] = useState("");
+  const [models, setModels] = useState<string[]>([]);
+  const [fetching, setFetching] = useState(false);
+  const [listStatus, setListStatus] = useState("");
+  const modelInput = useRef<HTMLInputElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const [picked, setPicked] = useState("");
+  useEffect(() => () => pending.current?.abort(), []);
+  const clearModels = () => {
+    pending.current?.abort();
+    setFetching(false);
+    setModels([]);
+    setListStatus("");
+    // Clear IDs picked from this account, preserving independent manual input.
+    if (picked && modelInput.current?.value === picked) modelInput.current.value = "";
+    setPicked("");
+  };
   const saved = profiles.filter((p) => p.remembered && p.endpoint === provider?.endpoint);
+  useEffect(() => {
+    if (reuse && !saved.some((p) => p.uid === reuse)) {
+      setReuse("");
+      clearModels();
+    }
+  }, [profiles, reuse]);
   const choose = (item?: typeof custom) => {
     setReuse("");
+    clearModels();
     select(item);
     warn("");
+  };
+  const fetchModels = async (form: HTMLFormElement) => {
+    if (!provider || fetching || saving) return;
+    const data = new FormData(form);
+    const endpoint = provider.endpoint || String(data.get("endpoint") ?? "");
+    const key = String(data.get("key") ?? "");
+    if (!endpoint.trim()) return setListStatus("请先填写接口地址。");
+    if (provider.endpoint && !reuse && !key.trim()) return setListStatus("请先填写 API Key。");
+    const request = new AbortController();
+    pending.current = request;
+    setFetching(true);
+    setListStatus("正在获取模型列表…");
+    try {
+      const list = await listModels(endpoint, key, reuse, request.signal);
+      if (request.signal.aborted) return;
+      setModels(list);
+      setListStatus("已获取 " + list.length + " 个模型，请在下方选择。");
+    } catch (err) {
+      if (request.signal.aborted) return;
+      setModels([]);
+      setListStatus(err instanceof Error ? err.message : "获取模型列表失败，请手动填写模型 ID。");
+    } finally {
+      if (!request.signal.aborted) setFetching(false);
+    }
   };
   const close = () => {
     if (saving) return;
@@ -318,8 +367,16 @@ export function AISettings({
                       autoCapitalize="none"
                       spellCheck={false}
                       placeholder="https://api.example.com/v1"
+                      onChange={(e) => {
+                        const key = e.currentTarget.form?.elements.namedItem("key");
+                        if (key instanceof HTMLInputElement) key.value = "";
+                        clearModels();
+                      }}
                     />
-                    <small>填写以 /v1 或 /chat/completions 结尾的 HTTPS 地址，勿包含密钥。</small>
+                    <small>
+                      填写以 /v1、/chat/completions 或 /models 结尾的 HTTPS
+                      地址，勿包含密钥。获取模型列表时会按此地址推导 /v1/models 或 /models。
+                    </small>
                   </label>
                 )}
                 {saved.length > 0 && (
@@ -328,7 +385,10 @@ export function AISettings({
                     <select
                       className="ai-key-choice"
                       value={reuse}
-                      onChange={(e) => setReuse(e.target.value)}
+                      onChange={(e) => {
+                        setReuse(e.target.value);
+                        clearModels();
+                      }}
                     >
                       <option value="">使用新密钥</option>
                       {saved.map((p) => (
@@ -350,6 +410,7 @@ export function AISettings({
                       autoComplete="off"
                       maxLength={4096}
                       placeholder={provider.endpoint ? "粘贴服务商提供的密钥" : "无需鉴权可留空"}
+                      onChange={clearModels}
                     />
                   </label>
                 )}
@@ -358,6 +419,12 @@ export function AISettings({
                   <input
                     required
                     name="model"
+                    ref={modelInput}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setPicked(models.includes(id) ? id : "");
+                      setListStatus("");
+                    }}
                     list="model-options"
                     maxLength={160}
                     defaultValue={provider.model}
@@ -369,7 +436,10 @@ export function AISettings({
                     {[
                       ...new Set([
                         provider.model,
-                        ...profiles.filter((p) => p.endpoint === provider.endpoint).map((p) => p.model),
+                        ...models,
+                        ...profiles
+                          .filter((p) => p.endpoint === provider.endpoint)
+                          .map((p) => p.model),
                       ]),
                     ]
                       .filter(Boolean)
@@ -378,7 +448,50 @@ export function AISettings({
                       ))}
                   </datalist>
                 </label>
-                {saved.length > 0 && <p>填写新的模型 ID 可新增一行。保存相同模型 ID 会更新原密钥。</p>}
+                <div className="ai-model-fetch">
+                  <SettingsButton
+                    variant="pale"
+                    disabled={busy || saving || fetching}
+                    onClick={(e) => {
+                      const form = e.currentTarget.form;
+                      if (form) void fetchModels(form);
+                    }}
+                  >
+                    {fetching ? "获取中…" : models.length ? "重新获取模型列表" : "获取模型列表"}
+                  </SettingsButton>
+                  <small>点击后会向此接口查询模型列表。如已填写或选用密钥，将一并发送。</small>
+                </div>
+                {listStatus && (
+                  <p className="ai-model-status" role="status">
+                    {listStatus}
+                  </p>
+                )}
+                {models.length > 0 && (
+                  <label>
+                    选择模型（共 {models.length} 个）
+                    <select
+                      className="ai-key-choice"
+                      value={models.includes(picked) ? picked : ""}
+                      onChange={(e) => {
+                        if (modelInput.current) modelInput.current.value = e.target.value;
+                        setPicked(e.target.value);
+                        setListStatus("已填入模型 ID，请确认后再启用 AI。");
+                      }}
+                    >
+                      <option value="" disabled>
+                        点这里选择模型
+                      </option>
+                      {models.map((model) => (
+                        <option key={model} value={model}>
+                          {model}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {saved.length > 0 && (
+                  <p>填写新的模型 ID 可新增一行。保存相同模型 ID 会更新原密钥。</p>
+                )}
                 <p>浏览器会直接向服务商发送密钥鉴权。请使用限额密钥和支持跨域的接口。</p>
                 <label className="ai-consent">
                   <input type="checkbox" name="remember" defaultChecked />

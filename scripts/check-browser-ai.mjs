@@ -23,6 +23,7 @@ const original = globalThis.fetch;
 try {
   const {
     configure,
+    listModels,
     disconnect,
     permitted,
     restoreConnection,
@@ -54,6 +55,20 @@ try {
   globalThis.fetch = async (url, options) => {
     calls++;
     body = { url, options };
+    if (url.startsWith("https://denied.invalid/")) return new Response(null, { status: 401 });
+    if (url.startsWith("https://unsupported.invalid/"))
+      return new Response(null, { status: 404 });
+    if (url.startsWith("https://broken.invalid/")) return Response.json({ data: [] });
+    if (url.startsWith("https://large.invalid/")) return new Response("x".repeat(2000001));
+    if (url.startsWith("https://invalid.invalid/")) return new Response("not json");
+    if (url.startsWith("https://many.invalid/"))
+      return Response.json({ models: Array.from({ length: 1100 }, (_, i) => "model-" + i) });
+    if (url.startsWith("https://unsafe.invalid/"))
+      return Response.json({ models: ["safe", "test-only-value", "bad\nname", "bad\u202ename"] });
+    if (url.endsWith("/models"))
+      return Response.json({
+        data: [{ id: "zeta" }, { id: "alpha" }, { id: "alpha" }, { id: "" }, {}],
+      });
     if (url === "https://api.anthropic.com/v1/messages")
       return Response.json({
         stop_reason: "end_turn",
@@ -118,6 +133,57 @@ try {
     assert.doesNotMatch(body.options.body, /fake-key-/);
   }
   await disconnect();
+  assert.deepEqual(await listModels("https://example.invalid/v1", "test-only-value"), [
+    "alpha",
+    "zeta",
+  ]);
+  assert.equal(body.url, "https://example.invalid/v1/models");
+  assert.equal(body.options.method, "GET");
+  assert.equal(body.options.body, undefined);
+  assert.equal(body.options.cache, "no-store");
+  assert.equal(body.options.referrerPolicy, "no-referrer");
+  assert.equal(body.options.credentials, "omit");
+  assert.equal(body.options.redirect, "error");
+  assert.equal(body.options.headers.Authorization, "Bearer test-only-value");
+  assert.deepEqual(
+    await listModels("https://example.invalid/v1/chat/completions", ""),
+    ["alpha", "zeta"],
+  );
+  assert.equal(body.url, "https://example.invalid/v1/models");
+  assert.equal(body.options.headers.Authorization, undefined);
+  // The list address follows the filled URL: /v1/models beside /v1, /models
+  // beside a bare /chat/completions, and either form may be pasted directly.
+  assert.deepEqual(await listModels("https://example.invalid/v1/models", ""), ["alpha", "zeta"]);
+  assert.equal(body.url, "https://example.invalid/v1/models");
+  assert.deepEqual(await listModels("https://example.invalid/chat/completions", ""), [
+    "alpha",
+    "zeta",
+  ]);
+  assert.equal(body.url, "https://example.invalid/models");
+  assert.deepEqual(await listModels("https://example.invalid/models", ""), ["alpha", "zeta"]);
+  assert.equal(body.url, "https://example.invalid/models");
+  assert.deepEqual(await listModels("https://api.anthropic.com/v1/messages", "fake-key"), [
+    "alpha",
+    "zeta",
+  ]);
+  assert.equal(body.url, "https://api.anthropic.com/v1/models");
+  assert.equal(body.options.headers["x-api-key"], "fake-key");
+  assert.equal(body.options.headers.Authorization, undefined);
+  await assert.rejects(listModels("https://denied.invalid/v1", "fake-key"), /授权失败/);
+  await assert.rejects(listModels("https://unsupported.invalid/v1", ""), /不支持获取模型列表/);
+  await assert.rejects(listModels("https://broken.invalid/v1", ""), /没有返回可用模型/);
+  await assert.rejects(listModels("https://large.invalid/v1", ""), /过大/);
+  await assert.rejects(listModels("https://invalid.invalid/v1", ""), /格式/);
+  assert.equal((await listModels("https://many.invalid/v1", "")).length, 1000);
+  assert.deepEqual(await listModels("https://unsafe.invalid/v1", "test-only-value"), ["safe"]);
+  const validCalls = calls;
+  for (const address of [
+    "http://example.invalid/v1",
+    "https://user:pass@example.invalid/v1",
+    "https://example.invalid/v1?key=invalid",
+    "https://example.invalid/models#fragment",
+  ]) await assert.rejects(listModels(address, "test-only-value"));
+  assert.equal(calls, validCalls);
   // Simulate a new page from the same profile. Restoring must never contact a provider.
   const before = calls;
   const id = providers.length + 3;
@@ -171,6 +237,13 @@ try {
   assert(permitted(id + 3));
   await configure("https://second.invalid/v1", "second", "second-only", true);
   const reuse = getProfiles()[1].uid;
+  const beforeReuse = calls;
+  await assert.rejects(listModels("https://other.invalid/v1", "", reuse), /原配置已变化/);
+  await assert.rejects(listModels("https://second.invalid/other/v1", "", reuse), /原配置已变化/);
+  assert.equal(calls, beforeReuse);
+  await listModels("https://second.invalid/v1/models", "", reuse);
+  assert.equal(body.url, "https://second.invalid/v1/models");
+  assert.equal(body.options.headers.Authorization, "Bearer second-only");
   await assert.rejects(configure("https://other.invalid/v1", "third", "", true, reuse));
   await configure("https://second.invalid/v1/chat/completions", "third", "", true, reuse);
   await restoreConnection();
@@ -275,6 +348,11 @@ try {
     inFlight = options.signal;
     return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(Error())));
   };
+  const lookup = new AbortController();
+  const listing = assert.rejects(listModels("https://example.invalid/v1", "", "", lookup.signal));
+  lookup.abort();
+  assert(inFlight.aborted);
+  await listing;
   const pending = translate("下雨", signal, active + 1);
   const rejected = assert.rejects(pending, /配置已变更/);
   await switchProfile();
