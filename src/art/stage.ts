@@ -23,7 +23,7 @@ import { travelMode } from "../engine/living/groups";
 import { movable } from "../engine/types";
 import { Actor, dropDrafts } from "./figures";
 import { bake, blur, dispose, releaseRenderer, glow, hoop, oval, part, TAU } from "./forms";
-import { sea, terrain } from "./terrain";
+import { applySnow, sea, terrain } from "./terrain";
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 function mix(out: T.Color, dark: number, warm: number, c1: string, c2: string, c3: string) {
   out.set(c1).lerp(new T.Color(c2), warm).lerp(new T.Color(c3), dark);
@@ -105,7 +105,6 @@ export class Stage {
   private rain: T.LineSegments<T.BufferGeometry, T.LineBasicMaterial>;
   private flashLight = 0;
   private snow = 0;
-  private green?: T.MeshStandardMaterial;
   private wind = 0;
   private hidden = false;
   private revealFx: {
@@ -436,12 +435,9 @@ export class Stage {
     }
     this.ground = terrain(w);
     this.scene.add(this.ground);
-    this.snow = 0;
+    this.snow = sky(w).weather === "snow" ? 1 : 0;
     this.flashLight = 0;
-    this.green =
-      w.mode === "island"
-        ? ((this.ground.children[1] as T.Mesh).material as T.MeshStandardMaterial)
-        : undefined;
+    applySnow(this.ground, this.snow, 0);
     for (const m of this.actors.values()) m.dispose();
     this.actors.clear();
     this.home();
@@ -469,12 +465,13 @@ export class Stage {
     mix(this.hemi.groundColor, n, dusk, "#fff3da", "#ffb994", "#9ba1d7");
     this.hemi.intensity = (1.61 - 0.7 * n) * (1 - over * 0.21);
     this.sun.intensity = (2.33 - n * 1.59) * (1 - over * 1.38);
-    if (this.green) {
-      this.snow += ((air.weather === "snow" ? 1 : 0) - this.snow) * Math.min(dt * 0.6, 1);
-      this.green.color.setRGB(1 + this.snow * 0.22, 1, 1 + this.snow * 1.45);
-      this.green.emissive
-        .setRGB(0.36 * this.snow, 0.18 * this.snow, 0.48 * this.snow)
-        .multiplyScalar(1 - 0.76 * n);
+    const snowTarget = air.weather === "snow" ? 1 : 0;
+    const snowRate = snowTarget > this.snow ? 0.28 : 0.2;
+    this.snow += (snowTarget - this.snow) * Math.min(dt * snowRate, 1);
+    if (Math.abs(snowTarget - this.snow) < 0.001) this.snow = snowTarget;
+    applySnow(this.ground, this.snow, n);
+    for (const actor of this.actors.values()) {
+      applySnow(actor.figure.root, this.snow, n);
     }
     if (
       air.weather === "storm" &&
@@ -684,8 +681,11 @@ export class Stage {
       if (meshes.length) targets.push({ bounds, meshes });
     }
     const ray = new T.Raycaster(v(0, 0, 0), v(0, -1, 0), 0, 0.78);
-    for (const clump of this.ground.children) {
-      if (!clump.userData.scenery) continue;
+    const drifts = this.ground.userData.snowDrifts as T.Group | undefined;
+    const decorative: T.Object3D[] = [];
+    for (const clump of this.ground.children) if (clump.userData.scenery) decorative.push(clump);
+    if (drifts) decorative.push(...drifts.children);
+    for (const clump of decorative) {
       const pos = clump.position;
       clump.visible =
         !targets.length ||
@@ -739,6 +739,7 @@ export class Stage {
           this.ui.onError(msg, e.id, frame),
         );
         this.actors.set(e.id, a);
+        applySnow(a.figure.root, this.snow, n);
         if (!init) this.flash(e.id);
       }
       if (this.drag.preview) {

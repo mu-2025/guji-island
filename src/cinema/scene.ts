@@ -1,6 +1,6 @@
 import * as T from "three";
 import { Actor } from "../art/figures";
-import { terrain, sea } from "../art/terrain";
+import { applySnow, terrain, sea } from "../art/terrain";
 import { dispose, blur, releaseRenderer } from "../art/forms";
 import {
   type Entity,
@@ -51,6 +51,7 @@ export class FilmScene {
   private sun = new T.DirectionalLight(0xffefdc, 2.28);
   private ambient = new T.HemisphereLight(0xfffaff, 0xffdda9, 1.85);
   private rim = new T.DirectionalLight(0xffdfb9, 0.82);
+  private ground: T.Group;
   private water?: ReturnType<typeof sea>;
   private actors = new Map<string, Actor>();
   private sparks = new T.InstancedMesh(
@@ -92,6 +93,7 @@ export class FilmScene {
     const w = take.after;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = T.PCFShadowMap;
+    this.ground = terrain(w);
     this.scene.add(
       this.sun,
       this.sun.target,
@@ -101,7 +103,7 @@ export class FilmScene {
       this.sparks,
       this.dust,
       this.cloud,
-      terrain(w),
+      this.ground,
     );
     this.scene.background = new T.Color(0xfffeef);
     this.scene.fog = new T.FogExp2(0xfff2ce, 0.013);
@@ -242,6 +244,11 @@ export class FilmScene {
     );
     const dust = this.dust,
       points = dust.geometry.getAttribute("position");
+    const snowCover = snow ? 1 : 0;
+    applySnow(this.ground, snowCover, n);
+    for (const actor of this.actors.values()) {
+      applySnow(actor.figure.root, snowCover, n);
+    }
     const count = snow || rain ? 850 : 135;
     for (let i = 0; i < count; i++) {
       const [a, b, c, q] = this.motes[i];

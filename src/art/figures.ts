@@ -18,7 +18,12 @@ import {
 import { type ModelStatus, type Figure, dispose, glow, groundShade, mat, stone } from "./forms";
 import { companion, pet, wing } from "./friends";
 import { cloud, cottage, flowers, gem, pond, tree } from "./garden";
-import { islet } from "./terrain";
+import {
+  type SnowController,
+  attachSnowSurface,
+  createSnowUniforms,
+  islet,
+} from "./terrain";
 import { floorAt, worldY } from "../engine/position";
 const factories: Record<string, (e: Entity) => Figure> = {
   guji: companion,
@@ -34,7 +39,22 @@ const factories: Record<string, (e: Entity) => Figure> = {
   isle: () => ({ root: islet() }),
   rock: () => {
     const g = new T.Group();
-    stone(g, mat("#9aacae", true), [0, 0.16, 0], [0.51, 0.424, 0.49]);
+    const snowShared = createSnowUniforms();
+    const m = mat("#9aacae", true);
+    attachSnowSurface(m, snowShared, {
+      minY: -10,
+      slope: 0.4,
+      max: 0.88,
+      sparkle: 0.45,
+      localY: true,
+    });
+    stone(g, m, [0, 0.16, 0], [0.51, 0.424, 0.49]);
+    g.userData.snow = {
+      update(amount: number, night: number) {
+        snowShared.uSnow.value = amount;
+        snowShared.uSnowNight.value = night;
+      },
+    } satisfies SnowController;
     return { root: g };
   },
 };
