@@ -479,40 +479,41 @@ export function Composer({ g }: { g: Game }) {
                 }
               />
             </div>
-            <button
-              className={lite ? "open-helper command-list" : "open-helper"}
-              aria-label="英语助手"
-              data-tip="英语助手"
-              onClick={() => g.panel(g.tab === "english" ? undefined : "english")}
-              aria-pressed={g.tab === "english"}
-            >
-              <BookOpen size={17} />
-              <span>英语助手</span>
-            </button>
-            {lite ? (
-              <AISettings g={g} />
-            ) : (
-              <Btn
-                icon={Sparkles}
-                off={!!reply}
-                label={
-                  offline
-                    ? "本机模式 · 未配置 AI"
-                    : reply
-                      ? "回复将直接交给 AI"
-                      : direct
-                        ? "恢复自动选择"
-                        : "直接使用 AI"
-                }
-                cls="force"
-                pressed={direct || !!reply}
-                fire={() => {
-                  if (offline) return g.toast("本机模式。按 README 配置 AI 后即可自由创作。");
-                  force(!direct);
-                  g.toast(direct ? "已恢复自动选择" : "下一句直接交给 AI，不匹配本地快捷指令。");
-                }}
-              />
-            )}
+            <div className="compose-tools" role="group" aria-label="输入辅助">
+              <button
+                className="tool open-helper"
+                aria-label="英语助手"
+                data-tip="英语助手"
+                onClick={() => g.panel(g.tab === "english" ? undefined : "english")}
+                aria-pressed={g.tab === "english"}
+              >
+                <BookOpen size={20} />
+              </button>
+              {lite ? (
+                <AISettings g={g} />
+              ) : (
+                <Btn
+                  icon={Sparkles}
+                  off={!!reply}
+                  label={
+                    offline
+                      ? "本机模式 · 未配置 AI"
+                      : reply
+                        ? "回复将直接交给 AI"
+                        : direct
+                          ? "恢复自动选择"
+                          : "直接使用 AI"
+                  }
+                  cls="force"
+                  pressed={direct || !!reply}
+                  fire={() => {
+                    if (offline) return g.toast("本机模式。按 README 配置 AI 后即可自由创作。");
+                    force(!direct);
+                    g.toast(direct ? "已恢复自动选择" : "下一句直接交给 AI，不匹配本地快捷指令。");
+                  }}
+                />
+              )}
+            </div>
           </>
         )}
         {!rec && g.draft.trim() ? (
@@ -539,15 +540,7 @@ export function Composer({ g }: { g: Game }) {
                   : "语音创作未开启"
             }
             cancelLabel="放弃录音"
-            status={
-              phase === "starting"
-                ? "准备中…"
-                : phase === "limit"
-                  ? "已达 120 秒上限"
-                  : service?.allowAudio
-                    ? "录音中 · 可发给 AI"
-                    : "录音中 · 本机识别"
-            }
+            maySendAudio={service?.allowAudio}
             level={level.ref}
             start={mic}
             stop={() => stop()}

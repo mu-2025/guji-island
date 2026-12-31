@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowUp, LoaderCircle, Mic, X } from "lucide-react";
+import { LoaderCircle, Mic, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState, type PointerEvent } from "react";
 import { VoiceBubble, type BubbleProps } from "./VoiceBubble";
 import type { VoiceInput } from "./useVoiceInput";
+import { useVoiceDrop } from "./useVoiceDrop";
 
-const cancelHysteresisPx = 20;
 const holdMs = 250;
 
 function Elapsed() {
@@ -25,6 +25,7 @@ function Elapsed() {
 
 type Props = BubbleProps & {
   input: VoiceInput;
+  maySendAudio?: boolean;
   label: string;
   tip: string;
   cancelLabel: string;
@@ -37,12 +38,14 @@ type Press = {
   id: number | "keyboard";
   x: number;
   y: number;
-  threshold: number;
   field?: HTMLTextAreaElement;
   long: boolean;
-  cancel: boolean;
   events: AbortController;
 };
+
+function movedBeforeHold(p: Press, e: PointerEvent) {
+  return Math.abs(e.clientX - p.x) > 18 || Math.abs(e.clientY - p.y) > 18;
+}
 
 export function VoiceControl({
   input,
@@ -50,7 +53,7 @@ export function VoiceControl({
   label,
   tip,
   cancelLabel,
-  status,
+  maySendAudio,
   level,
   transcript,
   interim,
@@ -61,14 +64,17 @@ export function VoiceControl({
   const active = phase !== "idle";
   const captureButton = useRef<HTMLButtonElement>(null);
   const press = useRef<Press | null>(null);
-  const [gesture, setGesture] = useState<"mouse" | "touch" | "keyboard" | "cancel">("mouse");
-  const dropping = gesture === "cancel";
+  const [keyboard, setKeyboard] = useState(false);
   const waiting = phase === "waiting";
+  const draggable = active && !keyboard && !waiting && phase !== "review";
+  const drop = useVoiceDrop(draggable);
+  const dropping = draggable && drop.inside;
   const clear = () => {
+    drop.clear();
     press.current?.events.abort();
     press.current = null;
   };
-  useEffect(() => clear, []);
+  useEffect(() => () => press.current?.events.abort(), []);
   useEffect(() => {
     if (phase === "listening") input.listening();
   }, [phase]);
@@ -80,14 +86,11 @@ export function VoiceControl({
       e.preventDefault();
       captureButton.current!.setPointerCapture(e.pointerId);
     }
-    const kind = !e ? "keyboard" : e.pointerType === "mouse" ? "mouse" : "touch";
     const p: Press = {
       id: e?.pointerId ?? "keyboard",
       x: e?.clientX ?? 0,
       y: e?.clientY ?? 0,
-      threshold: kind === "mouse" ? 48 : 64,
       long: false,
-      cancel: false,
       field,
       events: new AbortController(),
     };
@@ -128,7 +131,7 @@ export function VoiceControl({
       if (document.hidden || (field && (field.value || field === document.activeElement)))
         return clear();
       p.long = true;
-      setGesture(kind);
+      setKeyboard(p.id === "keyboard");
       start(() => press.current === p);
     }, holdMs);
     signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
@@ -138,21 +141,14 @@ export function VoiceControl({
   const move = (e: PointerEvent) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
-    const dy = p.y - e.clientY;
-    if (!p.long) {
-      if (Math.abs(e.clientX - p.x) > 18 || Math.abs(dy) > 18) clear();
-      return;
-    }
-    const inCancelZone = p.cancel ? dy > p.threshold - cancelHysteresisPx : dy >= p.threshold;
-    if (p.cancel !== inCancelZone) {
-      p.cancel = inCancelZone;
-      setGesture(inCancelZone ? "cancel" : e.pointerType === "mouse" ? "mouse" : "touch");
-    }
+    if (p.long) drop.move(e);
+    else if (movedBeforeHold(p, e)) clear();
   };
   const release = (e?: PointerEvent) => {
-    if (e) move(e);
     const p = press.current;
     if (!p || p.id !== (e?.pointerId ?? "keyboard")) return;
+    if (e && !p.long && movedBeforeHold(p, e)) return clear();
+    const discard = e && drop.releasedInside(e);
     clear();
     if (!p.long) {
       if (p.field) p.field.focus();
@@ -162,7 +158,7 @@ export function VoiceControl({
     if (waiting || phase === "review") return;
     if (!active) return cancel();
     if (
-      p.cancel ||
+      discard ||
       phase === "starting" ||
       (e && (e.clientX < 0 || e.clientX >= innerWidth || e.clientY < 0 || e.clientY >= innerHeight))
     )
@@ -174,15 +170,7 @@ export function VoiceControl({
     clear();
     cancel();
   };
-  const hint = dropping
-    ? "移回继续"
-    : waiting
-      ? "识别中…"
-      : gesture === "keyboard"
-        ? "松开发送 · Esc 取消"
-        : gesture === "mouse"
-          ? "松开发送 · 上拖取消"
-          : "松开发送 · 上滑取消";
+  const hint = keyboard ? "松开发送 · Esc 取消" : "松开发送 · 拖至垃圾桶取消";
 
   return (
     <>
@@ -191,16 +179,28 @@ export function VoiceControl({
           <VoiceBubble
             phase={phase}
             level={level}
-            status={status}
             transcript={transcript}
             interim={interim}
             dropping={dropping}
+            bin={draggable ? drop.bin : undefined}
           />
-          <span className="voice-action">
-            {!waiting && (dropping ? <ArrowDown size={16} /> : <ArrowUp size={16} />)}
-            {hint}
-          </span>
           {phase === "listening" && <Elapsed />}
+          <span className="voice-action" role="status">
+            {dropping ? (
+              <>
+                <span>松开取消</span> · 移出继续
+              </>
+            ) : waiting ? (
+              "可取消识别"
+            ) : phase === "starting" ? (
+              "按住等待"
+            ) : (
+              <>
+                {maySendAudio && <small>原声可能发给 AI</small>}
+                {hint}
+              </>
+            )}
+          </span>
           {waiting && (
             <button className="tool voice-cancel" aria-label={cancelLabel} onClick={cancel}>
               <X size={18} />
@@ -244,9 +244,9 @@ export function VoiceControl({
           <X size={22} />
         ) : waiting || phase === "starting" ? (
           <LoaderCircle className="spin" />
-        ) : (
+        ) : !active ? (
           <Mic size={24} />
-        )}
+        ) : null}
       </button>
     </>
   );

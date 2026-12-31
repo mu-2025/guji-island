@@ -47,14 +47,14 @@ async (page) => {
     await page.goto(base + "?profile=speech-" + Date.now() + "#play");
     await button("暂停").click();
     let x, y;
-    const pointer = async (type, dy = 0) => {
+    const pointer = async (type, dy = 0, dx = 0) => {
       if (mobile)
         return cdp.send("Input.dispatchTouchEvent", {
           type: "touch" + type,
-          touchPoints: type === "End" ? [] : [{ x, y: y - dy, id: 1 }],
+          touchPoints: type === "End" ? [] : [{ x: x + dx, y: y - dy, id: 1 }],
         });
       if (type === "End") return page.mouse.up();
-      await page.mouse.move(x, y - dy);
+      await page.mouse.move(x + dx, y - dy);
       if (type === "Start") await page.mouse.down();
     };
     const down = async (el, edge = false) => {
@@ -62,6 +62,21 @@ async (page) => {
       x = box.x + box.width / 2;
       y = box.y + (edge ? 3 : box.height / 2);
       await pointer("Start");
+    };
+    const cursor = () => mic.evaluate((node) => getComputedStyle(node).cursor);
+    const overBin = async () => {
+      const bin = await page.locator(".voice-bin").boundingBox();
+      const button = await mic.boundingBox();
+      if (!bin || bin.width < 44 || bin.height < 44 ||
+          Math.abs(bin.x + bin.width / 2 - button.x - button.width / 2) > 4)
+        throw Error("Cancel target must be above the microphone");
+      const before = await cursor();
+      await pointer("Move", y - bin.y - bin.height / 2, bin.x + bin.width / 2 - x);
+      await page.getByText("松开取消", { exact: true }).waitFor();
+      if (!mobile && await page.evaluate(() => matchMedia("(any-pointer: fine)").matches) &&
+          (!before.includes("url(") || before === await cursor()))
+        throw Error("The recording cursor did not switch on drop");
+      if (await page.locator(".voice-face svg").first().isVisible()) throw Error("Stale listening face");
     };
     const up = () => pointer("End");
     const long = async (el) => {
@@ -109,14 +124,20 @@ async (page) => {
     await down(page.locator(".voice-field"), true);
     await wave.waitFor();
     await pointer("Move", 90);
-    await page.getByText("松开取消", { exact: true }).waitFor();
+    await page.locator(".voice-face svg").first().waitFor();
+    if (await page.getByText("松开取消", { exact: true }).count())
+      throw Error("A vertical move outside the bin selected cancel");
+    await overBin();
     await up();
     await input.waitFor();
     await check(2, 1, 0);
     await down(input);
     await wave.waitFor();
-    await pointer("Move", 90);
+    await overBin();
     await pointer("Move", 10);
+    await page.locator(".voice-face svg").first().waitFor();
+    await page.locator(".voice-transcript").filter({ hasText: "Make it rain." }).waitFor();
+    if (await page.getByText("松开取消", { exact: true }).count()) throw Error("Stale cancel");
     await up();
     await button("撤销").waitFor();
     await input.waitFor();
@@ -150,10 +171,33 @@ async (page) => {
     });
     await down(input);
     await wave.waitFor();
-    await pointer("Move", 90);
+    await overBin();
+    const target = await page.locator(".voice-bin").boundingBox();
+    const dropX = target.x + target.width / 2, dropY = target.y + target.height / 2;
     await up();
     await input.waitFor();
     await check(2, 4, 1);
+
+    await page.evaluate(() => {
+      navigator.permissions.query = () => new Promise((resolve) => {
+        window.resumeQuery = () => resolve({ state: "granted" });
+      });
+    });
+    await down(mic);
+    await page.waitForFunction(() => window.resumeQuery !== undefined);
+    await pointer("Move", y - dropY, dropX - x);
+    await page.evaluate(() => window.resumeQuery());
+    await wave.waitFor();
+    const cancel = page.getByText("松开取消", { exact: true });
+    await cancel.waitFor({ timeout: 2000 });
+    const size = page.viewportSize();
+    await page.setViewportSize({ ...size, width: size.width + 120 });
+    await cancel.waitFor({ state: "hidden", timeout: 2000 });
+    await wave.waitFor();
+    await overBin();
+    await up();
+    await input.waitFor();
+    await check(2, 5, 1);
     console.log(mobile ? "touch" : "mouse", "input and permissions passed");
   }
 };
