@@ -1,4 +1,4 @@
-import { Check, RefreshCw } from "lucide-react";
+import { Check, Cpu, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { lite } from "../edition";
 
@@ -63,37 +63,41 @@ export function EngineVersion() {
   };
   return (
     <div className="engine-version">
-      <div className="split">
-        <b>
-          造物引擎 <code>{current?.engine ?? "开发中"}</code>
-        </b>
+      <div className="engine-top">
+        <i className="engine-badge">
+          <Cpu size={18} aria-hidden />
+        </i>
+        <div className="engine-copy">
+          <b>
+            造物引擎 <code>{current?.engine ?? "开发中"}</code>
+          </b>
+          <small>
+            {lite ? "轻量版" : "本地完整版"}
+            {current?.run && " · 第 " + current.run + " 版"}
+            {current && " · 构建 " + current.build}
+          </small>
+        </div>
         {current && (
-          <span role="status" className={state}>
-            {state === "same" && <Check size={14} aria-hidden />}
+          <span role="status" className={"engine-state " + state}>
+            {state === "same" && <Check size={13} aria-hidden />}
             {label[state]}
           </span>
         )}
       </div>
-      <div className="split">
-        <small>
-          {lite ? "轻量版" : "本地完整版"}
-          {current?.run && " · 第 " + current.run + " 版"}
-          {current && " · 构建 " + current.build}
-        </small>
-        {current && (
-          <button
-            type="button"
-            aria-label="检查版本"
-            onClick={() => retry((n) => n + 1)}
-            disabled={state === "checking"}
-          >
-            <RefreshCw size={13} aria-hidden />
-            <span>检查版本</span>
-          </button>
-        )}
-      </div>
+      {current && (
+        <button
+          type="button"
+          className="engine-check"
+          aria-label="检查版本"
+          onClick={() => retry((n) => n + 1)}
+          disabled={state === "checking"}
+        >
+          <RefreshCw size={13} aria-hidden />
+          <span>检查版本</span>
+        </button>
+      )}
       {state === "changed" && typeof result !== "string" && (
-        <small>
+        <small className="engine-note">
           {current?.engine !== result.engine && "可用引擎 " + result.engine + "。"}
           保存进度后刷新页面即可切换。
         </small>

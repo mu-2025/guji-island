@@ -40,6 +40,21 @@ class DescriptionTests(unittest.TestCase):
         for field in ("范围", "回退", "验证"):
             self.assertTrue(check(self.release.replace(field, "缺少"), []))
 
+    def test_protocol_documentation(self):
+        docs = ["README.md", "docs/world-service.md"]
+        for path in ("src/contracts/world.ts", "src/contracts/resident.ts",
+                     "src/engine/living/programs.ts", "src/engine/proposal.ts"):
+            self.assertFalse(check(self.release, [path, *docs]))
+            for partial in ([], docs[:1], docs[1:]):
+                self.assertTrue(check(self.release, [path, *partial]))
+            for note in ("无变化", "无变化，具体原因", "无变化，TODO", "已更新"):
+                self.assertTrue(check(self.release + "\n协议同步：" + note, [path]))
+            reason = "协议同步：无变化，只调整函数顺序"
+            self.assertFalse(check(self.release + "\n" + reason, [path]))
+            self.assertTrue(check(self.release + "\n<!-- " + reason + " -->", [path]))
+        self.assertFalse(check(self.docs, ["docs/world-service.md"]))
+        self.assertFalse(check(self.docs, ["src/engine/maintenance.ts"]))
+
     def test_dependency_bot_only(self):
         self.assertFalse(check("", ["pnpm-lock.yaml"], "dependabot[bot]"))
         self.assertTrue(check("", ["src/engine/game.ts"], "dependabot[bot]"))

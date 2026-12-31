@@ -9,10 +9,28 @@
   color: #146058;
   font-size: 15px;
   font-weight: 680;
+  justify-content: flex-start;
+  text-align: left;
 }
 .world-config svg:last-child,
 .storage-open svg:last-child {
   margin-left: auto;
+}
+.storage-open .setting-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.storage-open .setting-main b {
+  font-size: 14px;
+  font-weight: 680;
+  color: var(--ink);
+}
+.storage-open .setting-main small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #466b64;
 }
 .island-sheet:has(.storage-panel) {
   --sheet-height: 90dvh;

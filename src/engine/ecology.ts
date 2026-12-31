@@ -466,7 +466,10 @@ function atmosphere(w: World) {
     }).no;
   }
 }
-export function ecology(w: World, lib: Library, assisted: Set<string>, habitat?: Habitat) {
+export function ecology(
+  w: World, lib: Library, assisted: Set<string>, habitat?: Habitat,
+  residents?: import("../contracts/resident").ResidentOptions,
+) {
   atmosphere(w);
   for (const q of w.entities) {
     if (num(q, "servings") > 0 && num(q, "decay") > 0 && !attr(q, "chilled"))
@@ -483,7 +486,7 @@ export function ecology(w: World, lib: Library, assisted: Set<string>, habitat?:
     }
   }
   moveGroups(w,lib,assisted);
-  live(w, lib, assisted, habitat);
+  live(w, lib, assisted, habitat, residents);
   for (const e of [...w.entities]) {
     if (e.role === "walker" && attr(e, "autonomy") === true) {
       if (

@@ -13,7 +13,6 @@ from threading import Lock
 from . import providers
 
 ORIGIN = "https://guji-island.online"
-LEGACY_ORIGIN = "https://island.musama.tech"
 PORT = 4399
 STUDY = json.loads(Path(__file__).with_name("study.json").read_text(encoding="utf-8"))
 
@@ -38,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         return (
             self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
             and len(self.headers.get_all("Origin", [])) == 1
-            and self.headers["Origin"] in (ORIGIN, LEGACY_ORIGIN)
+            and self.headers["Origin"] == ORIGIN
             and self.path in ("/pair", "/create", "/study")
         )
 
@@ -142,7 +141,7 @@ if __name__ == "__main__":
     providers.PROVIDER = "codex"
     providers.ALLOW_AUDIO = False
     with Companion(os.environ["GENESIS_MODEL"]) as server:
-        print(f"仅在官网 {ORIGIN}/ 或旧站 {LEGACY_ORIGIN}/?legacy=1 输入配对码。")
+        print(f"仅在官网 {ORIGIN}/ 输入配对码。")
         print(f"一次性配对码：{server.code}", flush=True)
         print("仅限本机文字创作。按 Ctrl+C 撤销授权，重新配对请重启。")
         try:

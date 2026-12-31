@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Trash2, ChevronRight, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import {
   configure,
+  siteAvailable,
+  siteEndpoint,
+  enableSite,
   disconnect,
   useConnection,
   useProfiles,
@@ -84,8 +87,17 @@ export function AISettings({
         onClick={() => set(true)}
       >
         {home || panel ? <SlidersHorizontal size={18} /> : <Sparkles size={19} />}
-        {(home || panel) && (current ? "AI 已启用" : "AI 配置")}
-        {learning && "配置 AI"}
+        {panel ? (
+          <span className="world-config-copy">
+            <b>{current ? "AI 已启用" : "AI 配置"}</b>
+            <small>{current ? "管理模型、密钥与连接方式" : "配置模型后可用英语助手与自由创作"}</small>
+          </span>
+        ) : (
+          <>
+            {home && (current ? "AI 已启用" : "AI 配置")}
+            {learning && "配置 AI"}
+          </>
+        )}
         {panel && <ChevronRight size={16} />}
       </button>
       {open && (
@@ -97,7 +109,7 @@ export function AISettings({
           {!provider ? (
             <>
               <div className="ai-selection">
-                <strong>{profiles.length ? "我的模型" : "添加模型"}</strong>
+                <strong>{profiles.length ? "我的模型" : siteAvailable ? "本站 AI · 无需密钥" : "添加模型"}</strong>
                 {current && (
                   <button disabled={locked} onClick={() => run(() => switchProfile())}>
                     暂停 AI
@@ -110,9 +122,11 @@ export function AISettings({
                     const selected = current?.uid === item.uid;
                     const preset = providers.find((p) => p.endpoint === item.endpoint);
                     const name =
-                      item.endpoint === companion
-                        ? "Codex"
-                        : (preset?.name ?? new URL(item.endpoint).host);
+                      item.endpoint === siteEndpoint
+                        ? "本站 AI"
+                        : item.endpoint === companion
+                          ? "Codex"
+                          : (preset?.name ?? new URL(item.endpoint).host);
                     return (
                       <div className="model-row" key={item.uid} data-active={selected}>
                         <button
@@ -122,7 +136,7 @@ export function AISettings({
                         >
                           <span>
                             <strong>{name}</strong> · {item.model}
-                            {!preset && item.endpoint !== companion && <small>{item.endpoint}</small>}
+                            {!preset && item.endpoint !== companion && item.endpoint !== siteEndpoint && <small>{item.endpoint}</small>}
                             <small>{item.remembered ? "已保存" : "仅本页"}</small>
                           </span>
                           <b>{selected ? "使用中" : "启用"}</b>
@@ -141,6 +155,24 @@ export function AISettings({
                     );
                   })}
                 </div>
+              )}
+              {siteAvailable && !profiles.some((p) => p.endpoint === siteEndpoint) && (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void run(async () => {
+                      await enableSite();
+                      close();
+                    });
+                  }}
+                >
+                  {profiles.length > 0 && <strong>本站 AI · 无需密钥</strong>}
+                  <label className="ai-consent">
+                    <input type="checkbox" required />
+                    我同意将未匹配的指令、引用的对话、场景、造型代码、法则和主动提交的英语助手内容发送给本站的 AI 服务。仅本页有效。
+                  </label>
+                  <button className="sheet-action" disabled={locked}>启用本站 AI</button>
+                </form>
               )}
               <div className="ai-tabs">
                 <button aria-pressed={!subscription} onClick={() => tab(false)}>

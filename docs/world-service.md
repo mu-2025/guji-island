@@ -1,0 +1,197 @@
+# 世界引擎与智能服务 v1
+
+游戏负责编辑、验证、执行、反馈和存档。智能服务可以建议造什么、怎样组合规则。玩家使用哪个服务，不改变世界的结算方式。无需账号或服务也能用内置指令、造物库和法则编辑器。
+
+## 先跑一个回合
+
+在[开发环境](development.md)安装依赖后，运行 `pnpm check:contracts`。它向模拟服务请求一盏夜灯，解析蓝图和关系，验证夜里亮、白天熄灭，并覆盖停用、拒绝旧请求和未知版本。无需密钥。对应的服务输出是以下完整字符串。
+
+```text
+@@reply {"en":"A night lamp.","cn":"夜灯"}
+@@blueprint {"kind":"nightLamp","title":"夜灯","en":"Night lamp","template":"lamp","defaults":{"provides":"light"}}
+@@world
+[{"op":"create","kind":"nightLamp","id":"porch"},{"op":"relate","id":"afterDark","control":{"to":"porch.lit","value":true,"mode":"while","when":[{"read":"sky.night","op":"eq","value":true}]}}]
+```
+
+回复文字不证明已经成功。引擎解析提案、核对对象和容量、试运行并提交。世界继续推进时，关系才会按条件改变灯的状态。重复使用被占用的实例 ID 会失败。每次创作请使用当前场景中未占用的 ID。
+
+## 如何判断协议成熟度
+
+[README 简表](../README.md#六类开放协议)记录当前阶段。评估时先界定一类协议覆盖的主要用途，再按顺序检查下表。每一阶段都需要前面阶段的证据。局部扩展点单独列在“已有能力”，不据此提高整类协议的评级。
+
+| 阶段 | 贡献者要能验证什么 |
+| --- | --- |
+| P1 已定义 | 能查到字段、含义、输入输出及无效输入示例 |
+| P2 可执行 | 引擎能执行合法输入，拒绝非法输入或安全回退，结果有测试可复现 |
+| P3 可组合 | 可用不同造物、能力或条件重组玩法，无需为每种搭配新增专用逻辑 |
+| P4 可扩展 | 开发者能按公开接口替换或扩展主要行为，用同一组用例验证，无需修改引擎的结算逻辑 |
+| P5 稳定兼容 | 有明确的版本与兼容承诺、迁移说明和跨版本回归，旧作品可持续使用 |
+
+**为什么法则是 P3，行动是 P2？** 入夜条件和点灯效果可以自由组合，换一个已支持的条件仍能驱动灯。居民虽然可以替换目标选择策略，但这只覆盖行动的一步。独立实验中的多步规划尚未接入正式居民。
+
+评估智能水平时，固定场景和规则，再比较是否达成目标、耗费多少步、遇阻后能否调整。改动影响阶段或适用范围时，按[协议文档同步约定](../CONTRIBUTING.md#协议文档同步)在同一 PR 更新证据与简表。
+
+### 当前范围与后续扩展
+
+| 协议 | 主线已有 | 仍待完善 |
+| --- | --- | --- |
+| 造物 | 蓝图、部件、造型修订 | [可编辑装配](https://github.com/mu-2025/guji-island/issues/67) |
+| 能力 | 声明、可见性与库存核对 | [通用端口和单位](https://github.com/mu-2025/guji-island/issues/62) |
+| 法则 | 条件、优先级、定时任务 | [例外与局部改写](https://github.com/mu-2025/guji-island/issues/60) |
+| 感知 | 视野、气味与有限记忆 | [经历追溯和重置](https://github.com/mu-2025/guji-island/issues/63) |
+| 行动 | 可替换的目标选择、寻路与避险 | [多步行动和中断恢复](https://github.com/mu-2025/guji-island/issues/91) |
+| 反馈 | 记录移动、受阻与进食等单步结果 | [长任务完成核验](https://github.com/mu-2025/guji-island/issues/75) |
+
+## 六类协议详解
+
+[README 简表](../README.md#六类开放协议)概括当前可用范围。造物、能力、法则描述世界，感知、行动、反馈描述居民与世界的交互。六类约定共用引擎，只有部分数据经网络传输。
+
+- **世界服务 HTTP v1** 传递创作、定向返修和英语助手请求。看[接入方式](#选择接入方式)和[请求格式](#同源-http-接口)。
+- **本机居民接口 v1** 只在引擎内同步调用。看[目标选择示例](engine-development.md#本机居民接口-v1)。创作服务能看到的场景摘要不能当作居民的感知范围。
+
+### 造物协议
+
+[蓝图](../src/engine/living/blueprint.ts)定义造物种类。[实例操作](../src/engine/types.ts)把它放到岛上。以夜灯为例，`nightLamp` 是种类，`porch` 是实例。另一盏同款灯可以使用相同的种类和不同的实例 ID。重名时必须确认要改哪一个对象。
+
+| 字段 | 含义 |
+| --- | --- |
+| `kind`、`title`、`en` | 种类标识、中文名、英文名 |
+| `template`、`parts` | 可从 `windmill`、`lamp`、`animal`、`food` 模板起步，或描述部件、父子关系、位置与旋转轴 |
+| `defaults`、`anatomy` | 实例的默认属性和动物的身体特征 |
+
+[提案解析器](../src/engine/proposal.ts)接收下列标记。使用稳定标识绑定对象，[提交前](../src/engine/revisions.ts)还会核对引用。自定义脚本只在受限的 QuickJS Worker 内运行。
+
+| 标记 | 用途 |
+| --- | --- |
+| `@@reply` | 给玩家的回复及可选的英语建议 |
+| `@@blueprint` | 用模板或部件定义造物种类 |
+| `@@asset` | 提供自定义造型定义和脚本 |
+| `@@revise` | 为指定实例修订造型 |
+| `@@rule` | 定义带脚本的法则 |
+| `@@reuse` | 复用已有法则并重新绑定对象 |
+| `@@world` | 列出本轮希望执行的操作，例如 `create`、`change`、`move`。放在最后 |
+
+### 能力协议
+
+用 `defaults.provides` 声明用途。多个能力名用逗号分隔。引擎的 [semanticView 和 offers](../src/engine/living/semantics.ts) 结合可见性、存量和状态判断当前可用的能力。
+
+```ts
+// lamp 是上面创建的 porch 实例，tree 是当前世界的一棵果树。
+offers(lamp, "light"); // 检查它是否提供照明能力
+attr(lamp, "lit");     // 检查此刻是否亮着
+offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
+```
+
+夜灯可以提供照明，白天也可能熄灭。食物须有 `servings` 或 `fruit`，并检查 `fresh` 和 `edible`。不能只给空物件贴上食物标签就让居民进食。通用端口和单位见 [#62](https://github.com/mu-2025/guji-island/issues/62)，多个负载争用同一份供给见 [#58](https://github.com/mu-2025/guji-island/issues/58)。
+
+### 法则协议
+
+[Control](../src/engine/living/programs.ts) 描述条件与效果。一次任务用 `task`，持续关系用 `relate`。下面是夜灯提案中的关系，目标灯必须已存在或在同一提案中先创建。
+
+```json
+{
+  "op": "relate",
+  "id": "afterDark",
+  "control": {
+    "when": [{ "read": "sky.night", "op": "eq", "value": true }],
+    "mode": "while",
+    "to": "porch.lit",
+    "value": true
+  }
+}
+```
+
+- `when` 最多六个条件。默认全部成立，`any: true` 表示任一成立。比较支持 `eq`、`gt`、`gte`、`lt`、`lte`，除相等外都要求数字。
+- 任务模式有 `once`、`hold`、`every`。关系模式有 `while`、`enter`、`exit`、`every`、`event`。
+- `to` 指定目标字段，`value` 给出值。`effect` 支持临时覆盖 `overlay`、赋值 `set` 和累加 `add`。`while` 与 `hold` 只允许覆盖。天亮后释放夜灯的覆盖，不强制把其他规则的结果改成熄灭。
+- `minutes`、`interval`、`delay`、`cooldown` 按世界分钟计算。`limit` 控制次数，`priority` 范围为 0 到 10。不同模式的组合限制见调度器。通用例外与多轮局部编辑见 [#60](https://github.com/mu-2025/guji-island/issues/60)。
+
+### 下雨时点灯
+
+**天气属于世界环境。** 当前天气由 `sky(w).weather` 给出。玩家说 `Make it rain.`，内置指令会提交一次环境变更。要让一盏已经存在的灯以后逢雨就亮，另用一条持续关系读取天气。假设门灯 ID 为 `porch`，以下对象是 `@@world` 操作数组中的一项。
+
+```json
+{
+  "op": "relate",
+  "id": "rainLight",
+  "control": {
+    "when": [{ "read": "sky.weather", "op": "eq", "value": "rain" }],
+    "mode": "while",
+    "to": "porch.lit",
+    "value": true
+  }
+}
+```
+
+这条关系只匹配 `rain`。如果希望暴风雨也亮灯，可以把 `when` 改为两项，分别匹配 `rain` 和 `storm`，并在 `control` 中加 `"any": true`。雨停后引擎释放临时覆盖，其他光源或规则仍可让灯亮着。
+
+**居民避雨走另一条路径。** 自主居民在雨天和暴风雨中都有避雨需求。小屋提供 `shelter`，居民感知到它后才有相应候选。选择目标、走向目标和到达目标分别由策略与引擎处理。门灯亮灭不证明居民已经到达。参见[同一场雨的两条路径](engine-development.md#同一场雨的两条路径)。
+
+### 感知协议
+
+下面三个例子是同一个合成场景里的连续步骤。[感知模块](../src/engine/living/perception.ts) 根据视野、遮挡、气味和有限记忆收集线索。引擎筛出当前可选目标，向本机策略提供 [Observation](../src/contracts/resident.ts)。小熊附近有鱼和苹果，远处未感知的蜂蜜不会出现在候选中。
+
+```json
+{
+  "version": 1, "actor": "cub", "minute": 540,
+  "candidates": [
+    { "target": "fish", "need": "eat", "steps": 1, "score": 166, "observedAt": 540 },
+    { "target": "apple", "need": "eat", "steps": 1, "score": 140, "observedAt": 540 }
+  ]
+}
+```
+
+`minute` 是当前世界分钟，`observedAt` 是观察到目标的时间，`steps` 是路径格数，`score` 是基础评分。示例分值随场景和评分实现变化。候选中不含完整世界、路线或脚本。
+
+### 行动协议
+
+[本机策略](../src/engine/living/brain.ts)可以选苹果，即使鱼的基础评分更高。返回的 `Decision` 必须匹配这一步的版本、居民和时间，并且目标与需求必须成对出现在候选中。
+
+```json
+{ "version": 1, "actor": "cub", "minute": 540, "target": "apple", "need": "eat" }
+```
+
+可选需求为进食、饮水、休息、避雨、取暖或拜访。紧急避险由引擎优先处理。返回空选择、过期目标或错误版本时，回退到基础选择。策略不能写入坐标或提前扣库存。正式多步行动见 [#91](https://github.com/mu-2025/guji-island/issues/91)。
+
+### 反馈协议
+
+[结算模块](../src/engine/living/settlement.ts)复核占位、距离、目标和实际库存。调用方传入 `receipts` 后，就能读到这一世界步的 `Receipt`。在这个例子中，小熊实际吃掉一份苹果。
+
+```json
+{ "version": 1, "actor": "cub", "minute": 540, "intent": "eat", "target": "apple", "result": "consumed" }
+```
+
+| `result` | 实际发生的事 |
+| --- | --- |
+| `idle` | 没有沿路径移动或使用目标 |
+| `held` | 自主行动受限，例如被锁定或已有玩家指令 |
+| `blocked` | 下一格被占用 |
+| `moving` | 已经移动，仍在途中 |
+| `unavailable` | 目标、距离或存量不满足执行条件 |
+| `reached` | 到达非取食目标 |
+| `consumed` | 实际扣掉一份食物 |
+
+回执只说明当前自主行动。玩家交办的长任务可能还有后续步骤，例如走到仓库不代表已交货。完整结果核验见 [#75](https://github.com/mu-2025/guji-island/issues/75)。
+
+运行 `pnpm check:contracts` 复验上面的[夜灯提案](../scripts/check-world-service.mjs)和[小熊选择](../scripts/check-contracts.mjs)。运行 `pnpm check:collection` 还可检查资源竞争、记忆隔离与失败路径。
+
+## 选择接入方式
+
+- 直接使用[第三方模型或本地 Agent](providers.md)。轻量版的自定义 HTTPS 接口支持 Chat Completions。其他协议可以编写适配器。现有用户无需改地址或存档。
+- 自行托管服务时，使用 `VITE_WORLD_SERVICE=v1 pnpm build:lite` 构建客户端，并在同源提供下述 POST 接口。仅构建静态文件无法提供推理能力。该选项只控制入口，不能填写地址、密钥或凭据。普通构建没有本站入口。
+- 托管版优先展示本站 AI。勾选同意并启用前不发送请求，启用仅本页有效，支持暂停和切换。已有模型不会自动改道。服务异常时保留内置玩法，不转投其他服务。录音与听写另行授权。
+
+## 同源 HTTP 接口
+
+[请求和响应类型](../src/contracts/world.ts)定义网络字段。[居民目标选择与回执](engine-development.md#本机居民接口-v1)是独立的本机接口，两者分别演进。
+
+`POST /api/world/v1`，请求与响应均为 UTF-8 JSON。客户端不附带 Cookie、API 密钥、模型名和系统提示，不接受重定向。服务端负责校验来源、限制大小和频率、管理费用及上游配置。不要将这个接口做成可指定任意上游的代理。
+
+| 请求 | 必填字段 |
+| --- | --- |
+| 创作或修复 | `version: 1`、`kind: "create"`、`text: string`、`scene: string`。scene 是序列化的 JSON 对象，最长 524288 个 JS 字符。普通请求带当前场景、选中项和可选的明确引用。自动修复只带 repair.models |
+| 英语助手 | `version: 1`、`kind: "study"`、`mode: "translate" / "ideas" / "coach"`、`input: string`，最多 32000 个 JS 字符。内容遵循[英语助手格式](../service/study.json) |
+
+成功返回 200 和 `{"version":1,"output":"..."}`。创作输出为上面的多行协议，最多 245760 个 JS 字符。英语输出为 JSON 对象的字符串，最多 16000 个 JS 字符。响应体最多 2000000 字节，客户端超时 120 秒。不支持流式分片协议。错误用非成功状态码，如 400 输入无效、429 超额、503 服务不可用。未知版本拒绝处理，破坏兼容的改动另开版本。
+
+浏览器仅发送当前岛所需的摘要、引用及相关代码，不发送存档、历史列表或录音。所有输入包括用户代码均视作数据，服务端不得执行。模型输出仍需经过本地校验，脚本只能进受限 QuickJS Worker。新增字段时先补合成正反例与旧版兼容检查。不要将真实请求或用户世界放进回归用例。

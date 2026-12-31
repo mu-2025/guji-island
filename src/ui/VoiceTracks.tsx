@@ -72,45 +72,48 @@ export function SavedVoice({ g, id }: { g: Game; id: string }) {
 export function VoicePrivacy({ g }: { g: Game }) {
   const [ask, confirm] = useState(false);
   return (
-    <div className="paper voice-pref">
-      <div className="split">
+    <div className="setting-row voice-pref">
+      <div className="setting-main">
         <b>保留对话原声</b>
-        <button
-          className="switch"
-          role="switch"
-          aria-label="保留对话原声"
-          aria-checked={g.keepVoice}
-          onClick={() => g.retainVoice(!g.keepVoice)}
-        >
-          <i />
-        </button>
+        <p>此设置只控制浏览器留存。语音接入开启时，创作服务也会收到录音。世界备份不含录音。</p>
+        <div className="setting-actions">
+          <button
+            className="setting-link danger"
+            onClick={async () => {
+              if (!ask) {
+                confirm(true);
+                return;
+              }
+              try {
+                silence();
+                await removeVoices();
+                confirm(false);
+                g.voiceRevision++;
+                g.toast("本机当前档案下所有世界的原声和补录已清除。");
+              } catch {
+                g.toast("录音没有删除，请重试。");
+              }
+            }}
+          >
+            <Trash2 size={13} aria-hidden />
+            {ask ? "确认清除所有世界的原声和补录" : "清除本机录音"}
+          </button>
+          {ask && (
+            <button className="setting-link" onClick={() => confirm(false)}>
+              保留
+            </button>
+          )}
+        </div>
       </div>
-      <p>此设置只控制浏览器留存。语音接入开启时，创作服务也会收到录音。世界备份不含录音。</p>
       <button
-        className="link danger"
-        onClick={async () => {
-          if (!ask) {
-            confirm(true);
-            return;
-          }
-          try {
-            silence();
-            await removeVoices();
-            confirm(false);
-            g.voiceRevision++;
-            g.toast("本机当前档案下所有世界的原声和补录已清除。");
-          } catch {
-            g.toast("录音没有删除，请重试。");
-          }
-        }}
+        className="switch"
+        role="switch"
+        aria-label="保留对话原声"
+        aria-checked={g.keepVoice}
+        onClick={() => g.retainVoice(!g.keepVoice)}
       >
-        {ask ? "确认清除所有世界的原声和补录" : "清除本机录音"}
+        <i />
       </button>
-      {ask && (
-        <button className="link" onClick={() => confirm(false)}>
-          保留
-        </button>
-      )}
     </div>
   );
 }

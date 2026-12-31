@@ -124,9 +124,17 @@ export function StorageSettings({ g }: { g: Game }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="storage-open" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="storage-open"
+        aria-label="存储管理"
+        onClick={() => setOpen(true)}
+      >
         <HardDrive size={18} />
-        存储管理
+        <span className="setting-main">
+          <b>存储管理</b>
+          <small>查看存档、回放与录音占用，清理无用数据</small>
+        </span>
         <ChevronRight size={16} />
       </button>
       {open && createPortal(<StoragePanel g={g} close={() => setOpen(false)} />, document.body)}

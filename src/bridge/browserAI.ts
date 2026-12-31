@@ -1,3 +1,4 @@
+import { worldEndpoint, worldOutput, worldRequest, type Creation, type Study } from "../contracts/world";
 import { useSyncExternalStore } from "react";
 import study from "../../service/study.json";
 import limits from "../../service/limits.json";
@@ -54,6 +55,24 @@ let visible: Omit<Profile, "key">[] = [];
 let stamp = String(undefined);
 let revision = 0;
 export const companion = "http://127.0.0.1:4399";
+
+// An explicit build option, never inferred from a URL, imported world or stored profile.
+// This sentinel cannot be entered via the HTTPS-only custom provider form.
+export const siteAvailable =
+  import.meta.env.MODE === "lite" && import.meta.env.VITE_WORLD_SERVICE === "v1";
+export const siteEndpoint = "island:world-v1";
+
+export async function enableSite() {
+  if (!siteAvailable) throw Error("此版本未配置本站服务。");
+  const entry = {
+    endpoint: siteEndpoint,
+    model: "世界创作",
+    key: "",
+    uid: crypto.randomUUID(),
+    remembered: false,
+  };
+  await update([...profiles.filter((p) => p.endpoint !== siteEndpoint), entry], entry);
+}
 
 export const getProfiles = () => visible;
 export function useProfiles() {
@@ -247,10 +266,9 @@ export async function complete(id: number, text: string, scene: object, signal: 
   return requestModel(id, system, content, { text, scene: snapshot }, signal);
 }
 
-type StudyRequest = { mode: keyof typeof study; input: string };
 export async function studyEnglish(
   id: number | undefined,
-  mode: StudyRequest["mode"],
+  mode: Study["mode"],
   input: string,
   signal: AbortSignal,
 ) {
@@ -273,7 +291,7 @@ async function requestModel(
   id: number,
   system: string,
   content: string,
-  payload: StudyRequest | { text: string; scene: string },
+  payload: Study | Creation,
   signal: AbortSignal,
 ) {
   const config = connection;
@@ -285,17 +303,23 @@ async function requestModel(
   signal.throwIfAborted();
   signal.addEventListener("abort", stop, { once: true });
   const local = config.endpoint === companion;
+  const site = siteAvailable && config.endpoint === siteEndpoint;
+  const endpoint = site
+    ? worldEndpoint
+    : local
+      ? companion + (learning ? "/study" : "/create")
+      : config.endpoint;
   const anthropic = config.endpoint === claude.endpoint;
   const timer = setTimeout(stop, local ? limits.generationSeconds * 1000 : 120000);
   const message = { role: "user", content };
-  const unsubscribe = learning ? subscribe(stop) : undefined;
+  const unsubscribe = learning || site ? subscribe(stop) : undefined;
   const invalid = "AI 返回的内容不完整，请核对模型和接口格式。";
   try {
     let response: Response;
     try {
-      response = await fetch(local ? companion + (learning ? "/study" : "/create") : config.endpoint, {
+      response = await fetch(endpoint, {
         method: "POST",
-        mode: "cors",
+        mode: site ? "same-origin" : "cors",
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
@@ -309,21 +333,23 @@ async function requestModel(
                 "anthropic-version": "2023-06-01",
                 "anthropic-dangerous-direct-browser-access": "true",
               }
-            : requestKey
+            : !site && requestKey
               ? { Authorization: "Bearer " + requestKey }
               : {}),
         },
         body: JSON.stringify(
-          local
-            ? payload
-            : {
-                model: config.model,
-                stream: false,
-                ...(config.endpoint === deepSeek.endpoint ? { thinking: { type: "disabled" } } : {}),
-                ...(anthropic
-                  ? { system, max_tokens: learning ? 2048 : 16384, messages: [message] }
-                  : { messages: [{ role: "system", content: system }, message] }),
-              },
+          site
+            ? worldRequest(payload)
+            : local
+              ? payload
+              : {
+                  model: config.model,
+                  stream: false,
+                  ...(config.endpoint === deepSeek.endpoint ? { thinking: { type: "disabled" } } : {}),
+                  ...(anthropic
+                    ? { system, max_tokens: learning ? 2048 : 16384, messages: [message] }
+                    : { messages: [{ role: "system", content: system }, message] }),
+                },
         ),
       });
     } catch {
@@ -353,17 +379,19 @@ async function requestModel(
       }
       const result = JSON.parse(body + decoder.decode());
       const choice = result.choices?.[0];
-      const output = local
-        ? result.output
-        : anthropic
-          ? result.content
-              .filter((part: { type: string }) => part.type === "text")
-              .map((part: { text: string }) => part.text)
-              .join("\n")
-          : choice.message.content;
+      const output = site
+        ? worldOutput(result)
+        : local
+          ? result.output
+          : anthropic
+            ? result.content
+                .filter((part: { type: string }) => part.type === "text")
+                .map((part: { text: string }) => part.text)
+                .join("\n")
+            : choice.message.content;
       if (
         (anthropic && result.stop_reason !== "end_turn") ||
-        (!local && !anthropic && choice.finish_reason != null && choice.finish_reason !== "stop") ||
+        (!local && !site && !anthropic && choice.finish_reason != null && choice.finish_reason !== "stop") ||
         typeof output !== "string" ||
         !output.trim() ||
         output.length > (learning ? 16000 : limits.response) ||
@@ -378,7 +406,7 @@ async function requestModel(
       void reader.cancel().catch(() => {});
     }
   } catch (err) {
-    if (learning && !permitted(id)) throw Error("AI 配置已变更，请重新发送。");
+    if ((learning || site) && !permitted(id)) throw Error("AI 配置已变更，请重新发送。");
     if (timeout.signal.aborted) throw Error("AI 请求已取消或超时，请稍后重试。");
     throw err;
   } finally {

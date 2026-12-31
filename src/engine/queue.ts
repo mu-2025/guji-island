@@ -1,4 +1,4 @@
-import { permitted } from "../bridge/browserAI";
+import { canPropose, requestProposal } from "../bridge/creation";
 import { lite } from "../edition";
 import { dropDrafts, preloadArt } from "../art/figures";
 import { rigChecks } from "./living/blueprint";
@@ -9,7 +9,8 @@ import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
 import { mealCommand, quick } from "../bridge/fast";
-import { blank, browserTurn, hear, requestRaw, parse } from "../bridge/protocol";
+import { hear } from "../bridge/protocol";
+import { blank, parse } from "./proposal";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
 import { message, type FailedFrame } from "../repair/types";
 import { edit, inspectWork } from "./changes";
@@ -52,7 +53,7 @@ export class CreationQueue {
       !turn.ids.includes(id) ||
       !frame?.modelError ||
       performance.now() > turn.expires ||
-      (lite && !permitted(turn.connectionId)) ||
+      !canPropose(turn.connectionId) ||
       g.active ||
       g.queue.length ||
       g.switching ||
@@ -329,7 +330,7 @@ export class CreationQueue {
       const snapshot = structuredClone(this.game.w);
       const modeling = !work || typeof work === "string";
       if (!work || typeof work === "string") {
-        if (lite && !permitted(j.connectionId)) {
+        if (!canPropose(j.connectionId)) {
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
           if (j.voice) {
             this.game.failed = j;
@@ -340,35 +341,25 @@ export class CreationQueue {
         if (!j.voice) this.game.retain(j.text, j.replyTo);
         source = snapshot;
         const marks: [number, number][] = [];
-        raw = lite
-          ? await browserTurn(
-              j.connectionId!,
-              snapshot,
-              this.game.library,
-              j.text,
-              j.selected,
-              signal,
-              j.replyTo,
-            )
-          : await requestRaw(
-              snapshot,
-              this.game.library,
-              j.text,
-              j.selected,
-              j.audio,
-              signal,
-              (n, h, p) => {
-                j.length = n;
-                const stamp = Math.round(performance.now() - j.start);
-                if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
-                if (marks.length > 144) marks.splice(1, 1);
-                if (h) j.heard = h;
-                status(p ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
-              },
-              this.game.recipes,
-              undefined,
-              j.replyTo,
-            );
+        raw = await requestProposal({
+          connectionId: j.connectionId,
+          world: snapshot,
+          library: this.game.library,
+          text: j.text,
+          selected: j.selected,
+          audio: j.audio,
+          recipes: this.game.recipes,
+          replyTo: j.replyTo,
+          signal,
+          progress(n, h, p) {
+            j.length = n;
+            const stamp = Math.round(performance.now() - j.start);
+            if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
+            if (marks.length > 144) marks.splice(1, 1);
+            if (h) j.heard = h;
+            status(p ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
+          },
+        });
         signal.throwIfAborted();
         work = parse(raw);
         if (lite) work.heard = undefined;
@@ -516,8 +507,8 @@ export class CreationQueue {
           if (remaining.length) throw Error(remaining[0].error);
           repaired = true;
         }
-        if (modeling || j.recovery) checkConnection(j.connectionId);
       } else await preloadArt(lib, preview, preload, signal);
+      if (modeling || j.recovery) checkConnection(j.connectionId);
       signal.throwIfAborted();
       validate();
       if (modeling && !work.ops.length && !work.laws.length && !work.species.length)
