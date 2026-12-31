@@ -178,3 +178,15 @@ class ProductionWorkflowTests(unittest.TestCase):
             other = preflight if path.name == "deploy.yml" else path.read_text()
             self.assertNotIn("cloudflare-production", other, path.name)
             self.assertNotIn("secrets.CLOUDFLARE_", other, path.name)
+
+    def test_speech_mode_belongs_to_production_not_dispatch(self):
+        workflow = Path(".github/workflows/deploy.yml").read_text()
+        preflight, publish = workflow.split("\n  release:\n")
+        self.assertNotIn("workers_free", workflow)
+        self.assertNotIn("GUJI_SPEECH_PLAN", preflight)
+        self.assertIn("GUJI_SPEECH_PLAN: ${{ vars.GUJI_SPEECH_PLAN }}", publish)
+        script = publish.split("- name: Publish confirmed build", 1)[1].split("run: |", 1)[1]
+        self.assertNotIn("${{", script)
+        self.assertIn('plan=disabled if [[ "$GUJI_SPEECH_PLAN" == "workers-free" ]]; '
+                      'then plan=workers-free; fi', " ".join(script.split()))
+        self.assertIn('--var "SPEECH_PLAN:$plan"', script)
