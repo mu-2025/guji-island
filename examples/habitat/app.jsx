@@ -933,4 +933,5 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+const playtest = document.body.dataset.scene === "playtest" || location.hash === "#playtest";
+createRoot(document.getElementById("root")).render(playtest ? <NightGame playtest /> : <App />);

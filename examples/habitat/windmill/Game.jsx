@@ -25,8 +25,9 @@ import { Bill, Switchboard } from "./Switchboard";
 import { initial, confirmChange, play } from "./retry";
 import { Review, Journal } from "./Review";
 
-export function NightGame({ exit }) {
-  const [round, setRound] = useState(initial);
+export function NightGame({ exit, playtest = false }) {
+  const freshRound = () => initial(playtest ? "playtest" : "sandbox");
+  const [round, setRound] = useState(freshRound);
   const { night, records, angle } = round;
   const [editing, edit] = useState(false);
   const [review, show] = useState(null);
@@ -109,10 +110,12 @@ export function NightGame({ exit }) {
             <BookOpen />
             记录
           </button>
-          <button onClick={exit}>
-            <ArrowLeft />
-            实验场
-          </button>
+          {exit && (
+            <button onClick={exit}>
+              <ArrowLeft />
+              实验场
+            </button>
+          )}
         </div>
       </header>
       <div className="night-layout">
@@ -179,6 +182,7 @@ export function NightGame({ exit }) {
           </div>
         </section>
         <Switchboard
+          playtest={playtest}
           edit={() => {
             run(false);
             edit(true);
@@ -259,7 +263,7 @@ export function NightGame({ exit }) {
           <button
             className="primary"
             onClick={() => {
-              setRound(initial());
+              setRound(freshRound());
               report("");
               setDraft(null);
               dialog.current.close();

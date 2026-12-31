@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, GitBranch, Save, X } from "lucide-react";
 import { clock } from "../../../src/engine/types";
 import { causes } from "../../../src/engine/causes";
-import { currentPriority, encode, replay, retry, saveKey } from "./retry";
+import { currentPriority, encode, replay, retry, journalKey, ManualWind } from "./retry";
 import { dusk } from "./scenario";
 import { NightScene } from "./Landscape";
 import { Bill } from "./Switchboard";
@@ -150,7 +150,7 @@ function Compare({ round, pair }) {
   );
 }
 
-const pairKey = saveKey + "-comparison";
+const pairKey = (round) => journalKey(round) + "-comparison";
 function download(text) {
   const a = document.createElement("a");
   a.download = "windmill.json";
@@ -204,7 +204,7 @@ export function Review({ round, index, restored, close }) {
               className="primary"
               onClick={() => {
                 try {
-                  localStorage.setItem(pairKey, encode(round, pair.choice));
+                  localStorage.setItem(pairKey(round), encode(round, pair.choice));
                   setNotice("已保存在本机的对比栏，原局存档未变。");
                 } catch {
                   setNotice("无法写入本机，请用导出对比。");
@@ -269,11 +269,13 @@ export function Journal({ round, restore, close }) {
     try {
       const text = getText();
       if (!text) return say("这里还没有记录。");
-      const result = replay(text);
+      const result = replay(text, round.mode);
       preview(result);
       say("记录到 " + clock(result.round.night.world.minute) + "，确认后会替换当前短局。");
-    } catch {
-      say("记录无效、版本不兼容或不可读取，当前短局未变。");
+    } catch (error) {
+      say(
+        error instanceof ManualWind ? error.message : "记录无效、版本不兼容或不可读取，当前短局未变。",
+      );
     }
   };
   return (
@@ -284,7 +286,7 @@ export function Journal({ round, restore, close }) {
           onClick={() => {
             preview(null);
             try {
-              localStorage.setItem(saveKey, encode(round));
+              localStorage.setItem(journalKey(round), encode(round));
               say("本轮已保存在本机。");
             } catch {
               say("无法写入本机，请用导出本轮。");
@@ -293,9 +295,9 @@ export function Journal({ round, restore, close }) {
         >
           保存本轮
         </button>
-        <button onClick={() => read(() => localStorage.getItem(saveKey))}>读取本轮</button>
+        <button onClick={() => read(() => localStorage.getItem(journalKey(round)))}>读取本轮</button>
         <button onClick={() => download(encode(round))}>导出本轮</button>
-        <button onClick={() => read(() => localStorage.getItem(pairKey))}>读取对比</button>
+        <button onClick={() => read(() => localStorage.getItem(pairKey(round)))}>读取对比</button>
       </div>
       <label className="journal-file">
         导入短局记录

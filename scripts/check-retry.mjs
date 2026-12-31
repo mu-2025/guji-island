@@ -13,9 +13,8 @@ const server = await createServer({
 const originalFetch = globalThis.fetch;
 try {
   const load = (path) => server.ssrLoadModule("/" + path + ".ts");
-  const { initial, play, confirmChange, retry, encode, replay, compare } = await load(
-    "examples/habitat/windmill/retry",
-  );
+  const { initial, play, confirmChange, retry, encode, replay, compare, journalKey, ManualWind } =
+    await load("examples/habitat/windmill/retry");
   const { adjust, startNight, stepNight, dusk, length } = await load(
     "examples/habitat/windmill/scenario",
   );
@@ -36,6 +35,46 @@ try {
   };
   const end = dusk + length;
   const baseline = until(initial(), end);
+  // The same timeline, not the same freedom to edit the external supply.
+  const locked = initial("playtest");
+  assert.notEqual(journalKey(locked), journalKey(initial()));
+  assert.deepEqual(until(locked, end).night, baseline.night);
+  const strong = { op: "wind", level: 2 };
+  const unlimited = until(confirmChange(initial(), strong), end);
+  assert.equal(unlimited.night.arrived, dusk + 12);
+  assert.equal(unlimited.records.at(-1).fresh, 100);
+  assert.throws(() => confirmChange(locked, strong), ManualWind);
+  assert.throws(() => replay(encode(unlimited), "playtest"), ManualWind);
+  assert.deepEqual(replay(encode(unlimited)).round, unlimited);
+  assert.equal(locked.records.length, 0);
+  const change = { minute: dusk + 12, first: "catch.chilled" };
+  const { round, comparison } = replay(encode(baseline, change), "playtest");
+  assert.equal(round.mode, "playtest");
+  assert.equal(comparison.alternate.mode, "playtest");
+  assert.deepEqual(comparison.delta, { arrival: 4, freshness: 52 });
+  const cold = until(confirmChange(locked, { op: "priority", first: "catch.chilled" }), end);
+  const early = until(
+    confirmChange(locked, {
+      op: "relation",
+      request: {
+        version: 1,
+        op: "add",
+        field: "chilled",
+        value: true,
+        when: "always",
+        unless: "nightOutside",
+        priority: 5,
+      },
+    }),
+    end,
+  );
+  assert(early.night.arrived < cold.night.arrived);
+  assert(early.records.at(-1).fresh < cold.records.at(-1).fresh);
+  assert(early.records.at(-1).fresh > baseline.records.at(-1).fresh);
+  assert.deepEqual(
+    early.records.map((r) => r.bill.supply),
+    cold.records.map((r) => r.bill.supply),
+  );
   const afterWind = baseline.records[26];
   const w = afterWind.after.world;
   const history = structuredClone(w.history);
