@@ -283,7 +283,7 @@ export function ClipPanel({
   onCollapsedChange?: (collapsed: boolean) => void;
 }) {
   const preview = useRef<HTMLCanvasElement>(null);
-  const touched = useRef(false);
+  const touched = useRef({ limit: false, ratio: false, watermark: false, audio: false });
   const session = useRef<ClipSession | undefined>(undefined);
   const countdownRef = useRef<{ timer: number; end: number } | undefined>(undefined);
   const url = useRef<string | undefined>(undefined);
@@ -313,11 +313,12 @@ export function ClipPanel({
   useEffect(() => {
     let alive = true;
     loadCapturePrefs().then((prefs) => {
-      if (!alive || touched.current) return;
-      setLimit(prefs.clipLimit);
-      setRatio(prefs.clipRatio);
-      setWatermark(prefs.clipWatermark);
-      setWithAudio(prefs.clipAudio);
+      if (!alive) return;
+      const edited = touched.current;
+      if (!edited.limit) setLimit(prefs.clipLimit);
+      if (!edited.ratio) setRatio(prefs.clipRatio);
+      if (!edited.watermark) setWatermark(prefs.clipWatermark);
+      if (!edited.audio) setWithAudio(prefs.clipAudio);
     });
     return () => {
       alive = false;
@@ -555,7 +556,7 @@ export function ClipPanel({
                       aria-pressed={limit === value}
                       disabled={phase !== "idle"}
                       onClick={() => {
-                        touched.current = true;
+                        touched.current.limit = true;
                         setLimit(value);
                         void saveCapturePrefs({ clipLimit: value });
                         setStatus(undefined);
@@ -582,7 +583,7 @@ export function ClipPanel({
                       aria-pressed={ratio === value}
                       disabled={phase !== "idle"}
                       onClick={() => {
-                        touched.current = true;
+                        touched.current.ratio = true;
                         setRatio(value);
                         void saveCapturePrefs({ clipRatio: value });
                         setStatus(undefined);
@@ -601,7 +602,7 @@ export function ClipPanel({
                 disabled={phase !== "idle"}
                 onChange={(e) => {
                   const checked = e.currentTarget.checked;
-                  touched.current = true;
+                  touched.current.audio = true;
                   setWithAudio(checked);
                   void saveCapturePrefs({ clipAudio: checked });
                   setStatus(undefined);
@@ -619,7 +620,7 @@ export function ClipPanel({
                 disabled={phase !== "idle"}
                 onChange={(e) => {
                   const checked = e.currentTarget.checked;
-                  touched.current = true;
+                  touched.current.watermark = true;
                   setWatermark(checked);
                   void saveCapturePrefs({ clipWatermark: checked });
                   setStatus(undefined);

@@ -53,9 +53,11 @@ export function capturePrefs(): CapturePrefs {
 }
 
 export function saveCapturePrefs(patch: Partial<CapturePrefs>) {
-  const next = normalize({ ...capturePrefs(), ...patch });
-  cached = next;
-  return writeSetting("capture", next).catch(() => {});
+  return loadCapturePrefs().then(() => {
+    const next = normalize({ ...capturePrefs(), ...patch });
+    cached = next;
+    return writeSetting("capture", next).catch(() => {});
+  });
 }
 
 void loadCapturePrefs();
