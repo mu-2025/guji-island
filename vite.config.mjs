@@ -68,6 +68,8 @@ export default defineConfig(({ mode }) => ({
       name: "island-lite",
       transformIndexHtml(html) {
         return html
+          // Only the official release job fills this slot, after verifying the ZIP.
+          .replace("</body>", "<!-- guji:site-analytics -->\n  </body>")
           .replace("咕叽岛·造物计划 |", "咕叽岛·造物计划 · 轻量版 |")
           .replace(
             "在咕叽岛上创造物种、制定法则，看看明早会发生什么。",
