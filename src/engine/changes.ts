@@ -495,6 +495,8 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       if (w.operations.length > 90) w.operations.shift();
     }
     if (work.ops.some((o) => o.op === "env")) w.envCause = note.no;
+    if (w.circuit && work.ops.some((o) => o.op === "env" && o.data?.wind != null))
+      (w.evidence ??= {})["sky.wind"] = note.no;
     if (w.programs?.length)
       for (const op of work.ops) {
         const id =

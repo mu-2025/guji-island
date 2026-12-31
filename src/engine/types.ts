@@ -75,6 +75,7 @@ export type Law = {
 export type Source = "player" | "nature" | "law" | "guji" | "system";
 export type Operation = "move" | "height" | "lock" | "size" | "paint" | "visibility" | "other";
 export interface Trace {
+  basis?: "observed" | "unknown";
   status?: import("./outcomes").Status;
   operation?: Operation;
   no: number;

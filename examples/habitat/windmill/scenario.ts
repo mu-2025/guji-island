@@ -1,7 +1,7 @@
 import type { PowerBill } from "../../../src/contracts/electricity";
 import { native } from "../../../src/engine/library";
 import { advance } from "../../../src/engine/rules";
-import { distance, num, one, type World } from "../../../src/engine/types";
+import { distance, num, one, trace, type World } from "../../../src/engine/types";
 import { compatible, port, validateCircuit } from "../../../src/engine/living/electricity";
 import { cell, empty, grid, put } from "../scenes";
 
@@ -66,20 +66,41 @@ export function adjust(n: Night, change: Adjustment): Night {
   const next = structuredClone(n);
   const w = next.world;
   const c = w.circuit!;
+  let title: string;
+  let paths: string[];
   if (change.op === "priority") {
     if (change.first !== null && !c.loads.some((l) => port(l) === change.first))
       throw Error("请指定已知的用电端口。");
     for (const l of c.loads) l.priority = Number(change.first === port(l));
+    title = change.first === null ? "同级轮换" : change.first === "post.lit" ? "照明优先" : "冷藏优先";
+    paths = c.loads.map((l) => l.target + ".priority_" + l.field);
   } else if (change.op === "wind" && [null, 0, 1, 2].includes(change.level)) {
     next.wind = change.level;
+    title = change.level == null ? "跟随天气" : ["停风", "微风", "强风"][change.level];
+    paths = ["sky.windSetting"];
+    if (w.evidence) delete w.evidence["sky.wind"];
   } else if (change.op === "wire") {
     const line = c.loads.find((l) => port(l) === change.port);
     if (!line || (change.device !== null && !compatible(w, change.device, line.field)))
       throw Error("设备已移除或能力不匹配。");
     if (change.device !== null) line.device = change.device;
     line.connected = change.device !== null;
+    title = change.device
+      ? "接入" + one(w, change.device)!.name
+      : "断开" + (one(w, line.device)?.name ?? change.port);
+    paths = [line.target + ".wire_" + line.field];
   } else throw Error("无法识别这项调整。");
   validateCircuit(c);
+  const event = trace(w, {
+    source: "player",
+    actors: [],
+    parents: [],
+    basis: "observed",
+    title,
+    en: "The circuit setting changed.",
+    why: "玩家确认了这项调整。",
+  });
+  for (const path of paths) (w.evidence ??= {})[path] = event.no;
   return next;
 }
 
@@ -89,13 +110,34 @@ export function stepNight(n: Night) {
   if (before.elapsed >= length) throw Error("这一晚已经结束。");
   const next = structuredClone(n);
   const w = next.world;
-  w.env.wind = (next.wind ?? breeze(before.elapsed)) / 3;
+  const level = next.wind ?? breeze(before.elapsed);
+  if (before.elapsed === 0 || w.env.wind !== level / 3 || !w.evidence?.["sky.wind"]) {
+    const manual = w.evidence?.["sky.windSetting"];
+    const weakening = w.env.wind > level / 3;
+    const event = trace(w, {
+      source: "nature",
+      actors: [],
+      parents: manual ? [manual] : [],
+      basis: "observed",
+      title: weakening && level === 1 ? "风力减弱为微风" : ["风停了", "微风", "强风"][level],
+      en: "Wind at the rotor.",
+      why: next.wind === null ? "这一分钟的自然风力。" : "这一分钟使用指定风力。",
+    });
+    (w.evidence ??= {})["sky.wind"] = event.no;
+  }
+  w.env.wind = level / 3;
   const bills: PowerBill[] = [];
   advance(w, native, [], undefined, grid, undefined, bills);
   const after = readings(next);
   if (after.distance < 0.5 && next.arrived == null) next.arrived = w.minute;
   const record = {
     bill: bills[0],
+    cause: before.fresh > after.fresh ? w.evidence?.["catch.fresh"] : w.evidence?.["catch.chilled"],
+    rules:
+      w.programs
+        ?.filter((p) => p.kind === "relate")
+        .map((p) => ({ id: p.id, name: p.name, result: p.result ?? (p.on ? "未触发" : "已停用") })) ??
+      [],
     ...readings(next),
     moved: before.distance - after.distance,
     lost: before.fresh - after.fresh,

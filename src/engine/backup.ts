@@ -98,6 +98,7 @@ function validateWorld(world: World, lib: Library) {
         (a) =>
           [a.title, a.why, a.en].every((v) => typeof v === "string") &&
           Array.isArray(a.parents) &&
+          (a.basis === undefined || a.basis === "observed" || a.basis === "unknown") &&
           safe(a.time) &&
           (safe(a.no) || (!!a.operation && Number.isSafeInteger(a.no) && a.no < 0 && a.no >= -90)) &&
           (a.operation == null ||

@@ -1,6 +1,7 @@
 import { key } from "../properties";
 import { attr, cap, isNight, num, one, visible, type World } from "../types";
 import { offers } from "./semantics";
+import { recordMeter } from "./meter-events";
 
 import type { Circuit, Outlet, Charge, PowerBill } from "../../contracts/electricity";
 
@@ -173,5 +174,6 @@ export function settlePower(w: World, c: Circuit) {
       if (actor && !lit) actor.fx.speed = num(actor, "speed", 0.052) * path.darkSpeed;
     }
   }
+  recordMeter(w, bill);
   return bill;
 }

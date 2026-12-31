@@ -163,14 +163,7 @@ export async function removeWorld(id: string, live: (Book | Snapshot)[] = []) {
   await done;
   await scanProfile(db, "clean", live).catch(() => {});
 }
-export const capture = (book: Book, label: string): Snapshot => ({
-  id: book.id,
-  time: book.world.minute,
-  label,
-  key: uuid(),
-  world: structuredClone(book.world),
-  saved: Date.now(),
-});
+export { capture } from "./snapshots";
 let homeCleanup: Promise<Usage> | undefined;
 let ownsLock = false;
 export async function lock(onState: (locked: boolean) => void) {

@@ -445,6 +445,7 @@ export function settle(w: World, active: Program[]) {
       const metered = w.circuit?.loads.some((l) => port(l) === c.to);
       const t = trace(w, {
         source: p.kind === "task" ? "player" : "law",
+        ...(metered ? { basis: "observed" as const } : {}),
         rule: p.kind === "relate" ? p.id : undefined,
         title: metered
           ? "用电请求 · " + c.to
