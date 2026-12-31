@@ -1,0 +1,72 @@
+// Standalone, offline experiment. Only a trusted scene defines slots and recipes.
+// Amounts are whole units and duration is measured in world minutes.
+export type Resource = { key: string; unit: string; capacity: number };
+export type Amount = { owner: "actor" | "provider"; key: string; unit: string; amount: number };
+export type Instance = { id: string; binding: string };
+export type Recipe = {
+  id: string;
+  capability: string;
+  target: Instance | { group: string };
+  when: "always" | "day" | "night";
+  range: number;
+  duration: number;
+  require?: Amount[];
+  spend: Amount[];
+  give: Amount[];
+};
+export type Catalog = { version: 1; resources: Resource[]; recipes: Recipe[] };
+export type Demand = { key: string; unit: string; minimum: number };
+export type Offer = {
+  id: string;
+  target: Instance;
+  site: number;
+  steps: number;
+  duration: number;
+  require: Record<string, number>;
+  spend: Record<string, number>;
+  give: Record<string, number>;
+  unavailable?: "require" | "shortage" | "capacity";
+};
+export type ActionView = {
+  version: 1;
+  minute: number;
+  actor: Instance;
+  at: number;
+  stock: Record<string, number>;
+  capacities: Record<string, number>;
+  actions: Offer[];
+};
+// A suggestion names exactly one of the current candidates. It cannot set a
+// destination, an inventory balance, the elapsed time or a successful result.
+export type Nomination = Pick<ActionView, "version" | "minute" | "actor"> & { action: string };
+export type ChangeOfStock = { owner: string; key: string; unit: string; before: number; after: number };
+export type Status =
+  | "completed"
+  | "working"
+  | "held"
+  | "stale"
+  | "duplicate"
+  | "missing"
+  | "unseen"
+  | "unreachable"
+  | "distance"
+  | "closed"
+  | "capability"
+  | "unit"
+  | "inventory"
+  | "require"
+  | "shortage"
+  | "capacity"
+  | "interrupted"
+  | "budget"
+  | "invalid";
+export type ActionReceipt = {
+  version: 1;
+  minute: number;
+  actor: Instance;
+  action: string;
+  target?: Instance;
+  status: Status;
+  changes: ChangeOfStock[];
+  event?: number;
+};

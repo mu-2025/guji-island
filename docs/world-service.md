@@ -84,6 +84,33 @@ offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 
 夜灯可以提供照明，白天也可能熄灭。食物须有 `servings` 或 `fruit`，并检查 `fresh` 和 `edible`。不能只给空物件贴上食物标签就让居民进食。通用端口和单位见 [#62](https://github.com/mu-2025/guji-island/issues/62)。
 
+### 离线端口实验
+
+[#62](https://github.com/mu-2025/guji-island/issues/62) 的 [v1 声明](../src/contracts/ports.ts) 与[执行器](../src/engine/living/ports.ts)仅供可信的合成场景显式调用。没有给现有世界安装新能力或新增 HTTP 用途。下例让已登记的用电设备接收同组发光花或萤火虫提供的光，供给者每次消耗一份储量。换名字、换造型或只增加标签都不能增加库存。
+
+```json
+{
+  "version": 1,
+  "resources": [
+    {"key":"light","unit":"pulse","capacity":10},
+    {"key":"reserve","unit":"charge","capacity":5}
+  ],
+  "recipes": [{
+    "id":"absorb","capability":"glow","target":{"group":"sources"},
+    "when":"always","range":0.5,"duration":1,
+    "spend":[{"owner":"provider","key":"light","unit":"pulse","amount":1}],
+    "give":[{"owner":"actor","key":"reserve","unit":"charge","amount":1}]
+  }]
+}
+```
+
+1. `enroll` 只在场景初始化时调用。每个实体保留自己的 `stock_*` 余额与 `unit_*` 单位，初始为 0 也要声明。绑定可指定 `{id,binding}`，或按已登记的组动态选择。重新创建同名同 ID 的实体必须重新登记。名称和外观不用于识别。
+2. `inspectPorts` 只读。策略只收 `view`，可见且可达的候选带有格数、站位、耗时、前置、消耗和效果。诊断留给本机。观测之外的实体和存量不会进入提案。语义标签、同名属性、临时覆盖值不能当作余额。日间和夜间按世界时钟复核。
+3. `nominate` 只指定版本、世界分钟、行动者和候选 ID。每分钟重新提交。`usePort` 在当前地形上复查距离和库存。持续行动需连续满足条件，缺席一整步会中断进度。仅完成时一次写入全部变化并返回足迹编号。例如两份申请争一份光，先完成的一方得到 1，另一方得到缺货回执，不会部分扣账。
+4. 一份目录最多 32 种资源和 32 个动作，每类用量最多 8 项。余额是 0 到 100000 内的整数，容量、消耗和增加量为正，单位须完全一致。作用距离是 0 到 2 个世界单位，耗时为 1 到 1440 个世界分钟。最多提供 32 个候选，截断时返回 `exceeded`。没有使用者、实际库存或执行声明时不发放资源。
+
+运行 `node scripts/check-ports.mjs` 查看正反例。单步调用由合成场景调度，原有自主居民、网格外的自由移动、存档和电路继续走原路径。能力编辑、自动发现和正式居民接入尚未完成。
+
 ### 短局的电力分配
 
 在[无风之夜](../examples/habitat/windmill/scenario.ts)中，玩家确认这项本机调整后，下一分钟优先给冷藏供电。房前灯与冷藏各申请 1 单位，风车只提供 1 单位。引擎给冷藏 1，灯 0，余额 0。改成 `post.lit` 则相反，`null` 表示同级轮换。未知端口拒绝，原世界不变。
