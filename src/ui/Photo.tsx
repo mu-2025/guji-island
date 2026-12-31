@@ -68,6 +68,7 @@ export function PhotoDialog({
   const preview = useRef<HTMLCanvasElement>(null);
   const [watermark, setWatermark] = useState(true);
   const [busy, setBusy] = useState<"save" | "copy" | null>(null);
+  const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   const [info] = useState<PhotoInfo>(() => {
     const w = g.w;
     return {
@@ -93,11 +94,12 @@ export function PhotoDialog({
   const save = () => {
     const target = preview.current;
     if (!target || busy) return;
+    setStatus(undefined);
     setBusy("save");
     target.toBlob((blob) => {
       setBusy(null);
       if (!blob) {
-        g.toast("图片生成失败，请重试。");
+        setStatus({ text: "图片生成失败，请重试。", error: true });
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -114,24 +116,25 @@ export function PhotoDialog({
     const target = preview.current;
     if (!target || busy) return;
     if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
-      g.toast("当前浏览器不支持复制图片，请使用保存图片。");
+      setStatus({ text: "当前浏览器不支持复制图片，请使用保存图片。", error: true });
       return;
     }
+    setStatus(undefined);
     setBusy("copy");
     target.toBlob((blob) => {
       if (!blob) {
         setBusy(null);
-        g.toast("图片生成失败，请重试。");
+        setStatus({ text: "图片生成失败，请重试。", error: true });
         return;
       }
       navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
         () => {
           setBusy(null);
-          g.toast("图片已复制到剪贴板。");
+          setStatus({ text: "图片已复制到剪贴板。" });
         },
         () => {
           setBusy(null);
-          g.toast("复制失败，请允许剪贴板权限或使用保存图片。");
+          setStatus({ text: "复制失败，请允许剪贴板权限或使用保存图片。", error: true });
         },
       );
     }, "image/png");
@@ -161,7 +164,10 @@ export function PhotoDialog({
           <input
             type="checkbox"
             checked={watermark}
-            onChange={(e) => setWatermark(e.currentTarget.checked)}
+            onChange={(e) => {
+              setWatermark(e.currentTarget.checked);
+              setStatus(undefined);
+            }}
           />
           <span>添加世界名称、时间与天气水印</span>
         </label>
@@ -174,12 +180,24 @@ export function PhotoDialog({
               maxLength={30}
               placeholder={info.name}
               aria-label="水印文字"
-              onChange={(e) => setCaption(e.currentTarget.value)}
+              onChange={(e) => {
+                setCaption(e.currentTarget.value);
+                setStatus(undefined);
+              }}
             />
           </label>
         )}
         <p>图片只在本机生成，不会上传。进入沉浸模式隐藏界面后再拍，画面会更干净。</p>
       </div>
+      {status && (
+        <p
+          className={"photo-status" + (status.error ? " error" : "")}
+          role="status"
+          aria-live="polite"
+        >
+          {status.text}
+        </p>
+      )}
       <div className="repair-actions">
         <button className="action pale" disabled={!!busy} onClick={close}>
           关闭

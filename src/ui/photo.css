@@ -72,3 +72,19 @@ dialog.repair.photo-dialog {
   font-size: 13px;
   color: var(--dim);
 }
+.photo-dialog .photo-status {
+  flex: none;
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #e9f5ec;
+  color: #1f6b4a;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+}
+.photo-dialog .photo-status.error {
+  background: #fdeee8;
+  color: #a34a25;
+}
