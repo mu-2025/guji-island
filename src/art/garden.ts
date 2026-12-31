@@ -1,10 +1,6 @@
 import * as T from "three";
 import { type Entity, attr, dice, hash, num } from "../engine/types";
-import {
-  type SnowController,
-  attachSnowSurface,
-  createSnowUniforms,
-} from "./terrain";
+import { type SnowController, attachSnowSurface, createSnowUniforms } from "./terrain";
 import {
   type Figure,
   TAU,
@@ -436,13 +432,17 @@ export function tree(e: Entity): Figure {
   }
   oval(crown, alt, [-0.199, 1.29, -0.066], [0.428, 0.427, 0.419]);
   lobes.push({ pos: [-0.199, 1.29, -0.066], rad: [0.428, 0.427, 0.419] });
+  const leaves: T.Mesh[][] = [[], []];
+  const paints = [mat("#fff087"), mat("#c4e45b")];
   for (let i = 0; i < 10; i++) {
     const a = (i * TAU) / 10;
     const x = 0.75 * Math.sin(a),
       y = 0.59 + rng() * 0.371,
       z = 0.809 * Math.cos(a);
-    blade(crown, i % 3 ? "#c4e45b" : "#fff087", [x, y, z], 0.283, a, a < 4 ? 0.74 : -0.74);
+    const k = i % 3 ? 1 : 0;
+    leaves[k].push(blade(crown, paints[k], [x, y, z], 0.283, a, a < 4 ? 0.74 : -0.74));
   }
+  const details = leaves.map((set) => copies(crown, set));
   // Soft 3D snow pillows nestled atop each foliage cluster, swaying with the canopy.
   const crownSnow = part(crown);
   for (let i = 0; i < lobes.length; i++) {
@@ -494,11 +494,37 @@ export function tree(e: Entity): Figure {
   return {
     root,
     step(t, e, _night, _m, wind) {
+      for (const show of details) show(num(e, "opacity", 1) >= 1);
       crown.rotation.z = 0.023 * Math.sin(1.95 * t + hash(e.id)) * Math.min(3, wind + 0.25);
       for (let i = 0; i < fruit.length; i++) fruit[i].visible = i < num(e, "fruit");
     },
   };
 }
+// Keep each rigid set on its own moving joint. Translucent parts need individual depth sorting.
+function copies(parent: T.Group, parts: T.Mesh[]) {
+  const first = parts[0];
+  const batch = new T.InstancedMesh(first.geometry, first.material, parts.length);
+  batch.castShadow = batch.receiveShadow = true;
+  for (const [i, p] of parts.entries()) {
+    p.updateMatrix();
+    const local = p.matrix.clone();
+    if (p.parent !== parent) {
+      p.parent!.updateMatrix();
+      local.premultiply(p.parent!.matrix);
+    }
+    batch.setMatrixAt(i, local);
+  }
+  const originals = parts.map((p) => (p.parent === parent ? p : p.parent!));
+  parent.remove(...originals);
+  parent.add(batch);
+  return (opaque: boolean) => {
+    if (opaque === batch.visible) return;
+    batch.visible = opaque;
+    if (opaque) parent.remove(...originals);
+    else parent.add(...originals);
+  };
+}
+
 export function flowers(e: Entity, mushroom = false): Figure {
   const root = new T.Group(),
     b = part(root),
@@ -522,6 +548,7 @@ export function flowers(e: Entity, mushroom = false): Figure {
   }
   const different = hash(e.id) % 6;
   const buds: T.Group[] = [];
+  const details: ReturnType<typeof copies>[] = [];
   for (let j = 0; j < 3; j++) {
     const x = (j - 1) * 0.206,
       h = j === 1 ? 0.571 : j ? 0.309 : 0.384;
@@ -546,19 +573,30 @@ export function flowers(e: Entity, mushroom = false): Figure {
         ],
         16,
       );
+      const spots = mat("#fff3ce");
+      const dots = [];
       for (let i = 0; i < 5; i++)
-        oval(
-          dome,
-          "#fff3ce",
-          [0.404 * Math.sin(i * 1.255), 0.38, 0.409 * Math.cos(i * 1.255)],
-          [0.094, 0.07, 0.097],
-          [0, i * 1.255, 0],
-          8,
+        dots.push(
+          oval(
+            dome,
+            spots,
+            [0.404 * Math.sin(i * 1.255), 0.38, 0.409 * Math.cos(i * 1.255)],
+            [0.094, 0.07, 0.097],
+            [0, i * 1.255, 0],
+            8,
+          ),
         );
+      details.push(copies(dome, dots));
       oval(dome, "#fff0cb", [0, 0.547, 0], [0.133, 0.026, 0.127]);
     } else {
       join(f, "#4a983f", [0, 0, 0], [x * 0.24, h, 0], 0.022, 0.016);
-      petal(f, petals, [x * 0.24, h, 0], h * 0.391, [-0.62, x * 0.65, j * 0.711]);
+      const head = petal(f, petals, [x * 0.24, h, 0], h * 0.391, [-0.62, x * 0.65, j * 0.711]);
+      details.push(
+        copies(
+          head,
+          head.children.filter((p): p is T.Mesh => p instanceof T.Mesh && p.material === petals),
+        ),
+      );
     }
     for (let i = 0; i < 3; i++)
       blade(
@@ -575,6 +613,7 @@ export function flowers(e: Entity, mushroom = false): Figure {
   return {
     root,
     step(t, e, _n, _m, wind) {
+      for (const show of details) show(num(e, "opacity", 1) >= 1);
       food.visible = num(e, "fruit") > 0;
       b.rotation.z = Math.sin(t * 2.71 + different) * wind * 0.105;
       buds[1].rotation.y = 0.153 * Math.sin(t * 0.7 + different);

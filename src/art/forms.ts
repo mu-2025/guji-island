@@ -314,6 +314,7 @@ export function releaseRenderer(gl: T.WebGLRenderer) {
 export function dispose(root: T.Object3D) {
   const materials = new Set<T.Material>();
   root.traverse((o: any) => {
+    if (o.isInstancedMesh) o.dispose();
     if (o.isSprite) spriteGeometry = o.geometry;
     else if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     if (o.material)
