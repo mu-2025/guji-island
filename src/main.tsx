@@ -46,7 +46,7 @@ import { Time, Worlds } from "./ui/Worlds";
 import "./ui/home.css";
 installLayoutMode();
 const g = new Game();
-const Film = lite ? null : lazy(() => import("./ui/Film"));
+const Film = lazy(() => import("./ui/Film"));
 const panels = {
   objects: Atlas,
   english: English,
@@ -345,7 +345,7 @@ function App() {
       {clipSource && (
         <ClipDialog g={g} source={clipSource} close={() => setClipSource(undefined)} />
       )}
-      {Film && g.reel && (
+      {g.reel && (
         <Suspense fallback={<div className="toast">正在打开回放…</div>}>
           <Film g={g} line={g.reel} />
         </Suspense>

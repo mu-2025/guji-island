@@ -3,49 +3,57 @@ import { createPortal } from "react-dom";
 import type { Game } from "../engine/game";
 import { sky, skies, stamp } from "../engine/types";
 import { captureAudio, useSound } from "../audio/mix";
+import { videoExt, videoMime } from "../cinema/format";
 import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
 import "./clip.css";
 
+type ClipRatio = "source" | "wide" | "tall";
 type ClipResult = { blob: Blob; ext: "mp4" | "webm"; hasAudio: boolean; seconds: number };
 type ClipOptions = {
-  seconds: number;
+  seconds: number | null;
+  ratio: ClipRatio;
   includeAudio: boolean;
   watermark: boolean;
   caption: string;
   info: PhotoInfo;
-  onProgress?: (progress: number) => void;
+  onProgress?: (elapsed: number) => void;
 };
 type ClipSession = {
   done: Promise<ClipResult | null>;
   stop: () => void;
   cancel: () => void;
 };
+const MAX_CLIP_SECONDS = 120;
 
-function pickMime(audio: boolean) {
-  const types = audio
-    ? [
-        "video/mp4;codecs=avc1.420028,mp4a.40.2",
-        "video/webm;codecs=vp9,opus",
-        "video/webm;codecs=vp8,opus",
-        "video/webm",
-        "video/mp4",
-      ]
-    : [
-        "video/mp4;codecs=avc1.420028",
-        "video/webm;codecs=vp9",
-        "video/webm;codecs=vp8",
-        "video/webm",
-        "video/mp4",
-      ];
-  return types.find((type) => MediaRecorder.isTypeSupported(type));
-}
-
-function targetSize(source: HTMLCanvasElement) {
+function targetSize(source: HTMLCanvasElement, ratio: ClipRatio) {
+  if (ratio === "wide") return { width: 1280, height: 720 };
+  if (ratio === "tall") return { width: 720, height: 1280 };
   const scale = Math.min(1, 1280 / source.width);
   return {
     width: Math.max(2, Math.round((source.width * scale) / 2) * 2),
     height: Math.max(2, Math.round((source.height * scale) / 2) * 2),
   };
+}
+function drawSource(
+  ctx: CanvasRenderingContext2D,
+  source: HTMLCanvasElement,
+  width: number,
+  height: number,
+) {
+  const scale = Math.max(width / source.width, height / source.height);
+  const sw = width / scale,
+    sh = height / scale;
+  ctx.drawImage(
+    source,
+    (source.width - sw) / 2,
+    (source.height - sh) / 2,
+    sw,
+    sh,
+    0,
+    0,
+    width,
+    height,
+  );
 }
 
 function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
@@ -65,7 +73,7 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
     return idle;
   }
   const canvas = document.createElement("canvas");
-  const size = targetSize(source);
+  const size = targetSize(source, opt.ratio);
   canvas.width = size.width;
   canvas.height = size.height;
   const ctx = canvas.getContext("2d");
@@ -81,7 +89,7 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
     audio = undefined;
   }
   if (audio) for (const track of audio.stream.getAudioTracks()) stream.addTrack(track);
-  const mimeType = pickMime(!!audio);
+  const mimeType = videoMime(!!audio);
   if (!mimeType) {
     audio?.stop();
     stream.getTracks().forEach((track) => track.stop());
@@ -152,7 +160,7 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
     }
     settle({
       blob,
-      ext: mimeType.includes("mp4") ? "mp4" : "webm",
+      ext: videoExt(mimeType),
       hasAudio: !!audio && audio.stream.getAudioTracks().length > 0,
       seconds: Math.max(0.1, (performance.now() - startedAt) / 1000),
     });
@@ -187,15 +195,15 @@ function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
   };
   const draw = () => {
     if (settled) return;
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    drawSource(ctx, source, canvas.width, canvas.height);
     if (opt.watermark) drawWatermark(ctx, canvas.width, canvas.height, opt.info, opt.caption);
     raf = requestAnimationFrame(draw);
   };
   const tick = () => {
     if (settled || cancelled) return;
-    const progress = Math.min(1, (performance.now() - startedAt) / (opt.seconds * 1000));
-    opt.onProgress?.(progress);
-    if (progress >= 1) {
+    const elapsed = (performance.now() - startedAt) / 1000;
+    opt.onProgress?.(elapsed);
+    if ((opt.seconds != null && elapsed >= opt.seconds) || elapsed >= MAX_CLIP_SECONDS) {
       stop();
       return;
     }
@@ -242,12 +250,13 @@ export function ClipDialog({
       line: stamp(w.minute) + " · " + skies[sky(w).weather],
     };
   });
-  const [seconds, setSeconds] = useState(5);
+  const [limit, setLimit] = useState<number | null>(5);
+  const [ratio, setRatio] = useState<ClipRatio>("source");
   const [watermark, setWatermark] = useState(true);
   const [caption, setCaption] = useState(info.name);
   const [withAudio, setWithAudio] = useState(true);
   const [phase, setPhase] = useState<"idle" | "recording" | "finishing" | "done">("idle");
-  const [progress, setProgress] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<ClipResult & { url: string }>();
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   useLayoutEffect(() => {
@@ -276,18 +285,18 @@ export function ClipDialog({
     const target = preview.current;
     const ctx = target?.getContext("2d");
     if (!target || !ctx) return;
-    const size = targetSize(source);
+    const size = targetSize(source, ratio);
     target.width = size.width;
     target.height = size.height;
     let raf = 0;
     const draw = () => {
-      ctx.drawImage(source, 0, 0, target.width, target.height);
+      drawSource(ctx, source, target.width, target.height);
       if (watermark) drawWatermark(ctx, target.width, target.height, info, caption);
       raf = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(raf);
-  }, [source, info, watermark, caption, result]);
+  }, [source, info, watermark, caption, ratio, result]);
   const closeDialog = () => {
     const current = session.current;
     session.current = undefined;
@@ -297,15 +306,16 @@ export function ClipDialog({
   const start = () => {
     if (phase !== "idle") return;
     setStatus(undefined);
-    setProgress(0);
+    setElapsed(0);
     setPhase("recording");
     const current = startClip(source, {
-      seconds,
+      seconds: limit,
+      ratio,
       includeAudio: withAudio,
       watermark,
       caption,
       info,
-      onProgress: setProgress,
+      onProgress: setElapsed,
     });
     session.current = current;
     current.done
@@ -331,7 +341,7 @@ export function ClipDialog({
         if (session.current !== current) return;
         session.current = undefined;
         setPhase("idle");
-        setProgress(0);
+        setElapsed(0);
         setStatus({
           text: error instanceof Error ? error.message : "录制失败，请重试。",
           error: true,
@@ -343,7 +353,7 @@ export function ClipDialog({
     session.current = undefined;
     current?.cancel();
     setPhase("idle");
-    setProgress(0);
+    setElapsed(0);
     setStatus({ text: "已取消录制。" });
   };
   const stop = () => {
@@ -355,7 +365,7 @@ export function ClipDialog({
     release(0);
     saved.current = false;
     setResult(undefined);
-    setProgress(0);
+    setElapsed(0);
     setPhase("idle");
     setStatus(undefined);
   };
@@ -370,10 +380,12 @@ export function ClipDialog({
     g.toast("短片已保存。");
     closeDialog();
   };
-  const remaining = Math.max(0, Math.ceil(seconds * (1 - progress)));
+  const remaining = limit != null ? Math.max(0, Math.ceil(limit - elapsed)) : 0;
   const line =
     phase === "recording"
-      ? `正在录制 · 还剩 ${remaining} 秒`
+      ? limit != null
+        ? `正在录制 · 还剩 ${remaining} 秒`
+        : `正在录制 · 已录 ${Math.floor(elapsed)} 秒`
       : phase === "finishing"
         ? "正在完成短片…"
         : status?.text;
@@ -415,23 +427,50 @@ export function ClipDialog({
         )}
         {phase !== "done" && (
           <>
-            <div className="clip-options">
-              <span>时长</span>
-              <div className="clip-duration" role="group" aria-label="录制时长">
-                {[5, 10].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={seconds === value}
-                    disabled={phase !== "idle"}
-                    onClick={() => {
-                      setSeconds(value);
-                      setStatus(undefined);
-                    }}
-                  >
-                    {value} 秒
-                  </button>
-                ))}
+            <div className="clip-row">
+              <div className="clip-options">
+                <span>时长</span>
+                <div className="clip-chips" role="group" aria-label="录制时长">
+                  {([5, 10, 30, null] as (number | null)[]).map((value) => (
+                    <button
+                      key={value ?? "free"}
+                      type="button"
+                      aria-pressed={limit === value}
+                      disabled={phase !== "idle"}
+                      onClick={() => {
+                        setLimit(value);
+                        setStatus(undefined);
+                      }}
+                    >
+                      {value == null ? "自由录制" : value + " 秒"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="clip-options">
+                <span>画幅</span>
+                <div className="clip-chips" role="group" aria-label="视频画幅">
+                  {(
+                    [
+                      ["source", "跟随画面"],
+                      ["wide", "横屏 16:9"],
+                      ["tall", "竖屏 9:16"],
+                    ] as [ClipRatio, string][]
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={ratio === value}
+                      disabled={phase !== "idle"}
+                      onClick={() => {
+                        setRatio(value);
+                        setStatus(undefined);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <label className="photo-toggle">
@@ -479,7 +518,8 @@ export function ClipDialog({
               </label>
             )}
             <p>
-              短片只在本机生成，不会上传。录制当前三维画面，包含环境声音与可选水印；保持页面前台直到录制结束。
+              短片只在本机生成，不会上传。可选画幅、环境声音与水印；自由录制最长 2
+              分钟，保持页面前台直到录制结束。
             </p>
           </>
         )}
@@ -537,7 +577,7 @@ export function ClipDialog({
               重新录制
             </button>
             <button className="action" onClick={save}>
-              保存视频
+              保存 {result?.ext.toUpperCase() ?? "视频"}
             </button>
           </>
         )}

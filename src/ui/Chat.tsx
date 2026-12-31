@@ -113,7 +113,7 @@ function Turn({
         {item.request}
       </div>
       <div className="chat-tools">
-        {!lite && available(g.w, g.snapshots, item) && (
+        {available(g.w, g.snapshots, item) && (
           <button
             disabled={g.recording}
             aria-label={"回放创作 " + (index + 1)}
