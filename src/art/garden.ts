@@ -157,6 +157,7 @@ export function cottage(e: Entity): Figure {
       [0, 0, 0],
       0.14,
     );
+  const halos: T.Sprite[] = [];
   for (const s of [-1, 1]) {
     const wall = part(shell);
     wall.rotation.y = 0.97 * s;
@@ -173,8 +174,7 @@ export function cottage(e: Entity): Figure {
       oval(window, "#66ac43", [x, -0.231, 0.089], [0.083, 0.081, 0.069]);
       if (i % 2 === 0) petal(window, i === 2 ? "#fff1bf" : "#ef7779", [x, -0.218, 0.146], 0.068);
     }
-    const halo = glow(glass, [0, 0, 0.09], "#ffbe49", 0.98, 0);
-    halo.name = "halo";
+    halos.push(glow(glass, [0, 0, 0.09], "#ffbe49", 0.98, 0));
   }
   for (let i = 0; i < 18; i++) {
     const a = ((i + 0.44) * TAU) / 18;
@@ -355,10 +355,10 @@ export function cottage(e: Entity): Figure {
     step(t, e, night, _, wind) {
       const dim = attr(e, "lit") === false ? 0 : night;
       light.emissiveIntensity = 0.11 + dim * 1.9;
-      root.children.forEach((g) => {
-        const h = g.getObjectByName("halo") as T.Sprite | undefined;
-        if (h) h.material.opacity = dim * 0.55;
-      });
+      for (const halo of halos) {
+        halo.visible = dim > 0;
+        halo.material.opacity = dim * 0.55;
+      }
       steam.forEach((o, i) => {
         const u = (t * 0.32 + i * 0.25) % 1;
         o.position.set(

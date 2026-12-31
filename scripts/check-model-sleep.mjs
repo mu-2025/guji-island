@@ -60,14 +60,17 @@ export async function checkSleep(use, mod) {
     assert.equal(fixed.f.status().state, "fixed");
     assert.equal(workers.size, 0);
     await fixed.step(0);
+    assert.equal(fixed.actor.halo.visible, false);
     const paint = fixed.mesh().material;
     const original = paint.color.clone();
     Object.assign(fixed.e.fx, { tint: "#ff2244", glow: 0.8, opacity: 0.4 });
     await fixed.step(1);
+    assert.equal(fixed.actor.halo.visible, true);
     assert.equal(paint.opacity, 0.4);
     assert.ok(!paint.color.equals(original));
     fixed.e.fx = {};
     await fixed.step(2);
+    assert.equal(fixed.actor.halo.visible, false);
     assert.equal(paint.opacity, 1);
     assert.ok(!paint.transparent && paint.color.equals(original));
     assert.equal(ticks, 0);
