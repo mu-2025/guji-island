@@ -1,7 +1,7 @@
 dialog.repair.photo-dialog.capture-recording {
   position: fixed;
   inset: auto;
-  top: calc(var(--top) + 10px);
+  top: calc(var(--top) + var(--gap) + 70px);
   left: 50%;
   right: auto;
   bottom: auto;
@@ -16,6 +16,16 @@ dialog.repair.photo-dialog.capture-recording {
   background: #fffdf5;
   box-shadow: 0 12px 36px #0d32384d;
   z-index: 80;
+}
+@media (max-width: 650px) {
+  dialog.repair.photo-dialog.capture-recording {
+    top: calc(var(--top) + 136px);
+  }
+}
+@media (max-height: 600px) {
+  html[data-layout="landscape"] dialog.repair.photo-dialog.capture-recording {
+    top: calc(var(--top) + var(--gap) + 50px);
+  }
 }
 dialog.repair.photo-dialog.capture-recording[open] {
   display: flex;
