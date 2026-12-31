@@ -6,7 +6,8 @@ import type { Game } from "../engine/game";
 import { useConnection } from "../bridge/browserAI";
 import { silence } from "../bridge/reader";
 import { capture } from "../bridge/voice";
-import { dictation, reserveSpeech, transcribe } from "../bridge/whisper";
+import { browser, choose, reserveSpeech, transcribe, useDictation, whisper, type Ticket } from "../bridge/dictation";
+import { DictationOptions, useProviders } from "./DictationOptions";
 import { Sheet } from "./Sheet";
 
 type Recognition = {
@@ -24,7 +25,7 @@ type Recognition = {
   onend: () => void;
 };
 type SpeechConstructor = new () => Recognition;
-function recognitionAPI() {
+export function recognitionAPI() {
   const browser = window as Window & {
     SpeechRecognition?: SpeechConstructor;
     webkitSpeechRecognition?: SpeechConstructor;
@@ -51,6 +52,7 @@ export function Dictation({
   captureTarget: () => void;
   restoreTarget: () => boolean;
 }) {
+  const choice = useDictation();
   const [ask, show] = useState(false);
   const [phase, setPhase] = useState<"starting" | "listening" | "ready" | "waiting" | "review">(
     "listening",
@@ -90,17 +92,17 @@ export function Dictation({
       document.removeEventListener("keydown", escape, true);
       cancel();
     };
-  }, [g.book.id]);
+  }, [g.book.id, choice]);
   async function start(held: () => boolean) {
     if (session.current) return;
-    if (!dictation.choice) return show(true);
+    if (!choice) return show(true);
     if (!(await input.prepare(held)) || !held()) return;
     silence();
     const controller = new AbortController();
     const signal = controller.signal;
     let recognition: Recognition | undefined;
     let clip: Awaited<ReturnType<typeof capture>> | undefined;
-    let slot: string | undefined;
+    let slot: Ticket | undefined;
     const book = g.book.id;
     const reply = g.replyTo;
     captureTarget();
@@ -156,7 +158,7 @@ export function Dictation({
       if (requested) sendOrReview();
       else setPhase("ready");
     };
-    const sendClip = async (ticket: string, stopCapture: NonNullable<typeof clip>) => {
+    const sendClip = async (ticket: Ticket, stopCapture: NonNullable<typeof clip>) => {
       clearTimeout(timer);
       setPhase("waiting");
       try {
@@ -168,7 +170,7 @@ export function Dictation({
         submit(text);
       } catch {
         finish(
-          recognitionAPI()
+          choice !== whisper ? "识别中断。请重试或在声音管理中切换听写方式。" : recognitionAPI()
             ? "云端识别中断。再次按住麦克风，用浏览器重新说一次。"
             : "云端识别中断，请稍后重试或打字。",
         );
@@ -204,9 +206,9 @@ export function Dictation({
     g.recording = true;
     setPhase("starting");
     g.notify();
-    if (dictation.choice === "whisper") {
+    if (choice !== browser) {
       try {
-        slot = await reserveSpeech(signal);
+        slot = await reserveSpeech(choice, signal);
         if (ended) return;
         if (slot) {
           clip = await capture(level.update, 30, signal);
@@ -224,6 +226,7 @@ export function Dictation({
           return finish(errors["not-allowed"]);
         }
       }
+      if (choice !== whisper) return finish("听写服务暂不可用，请在声音管理中切换或打字。");
       if (recognitionAPI()) g.toast("云端听写暂不可用，已切换到浏览器听写。");
     }
     const API = recognitionAPI();
@@ -279,7 +282,7 @@ export function Dictation({
       : phase === "waiting"
         ? "识别中…"
         : cloud
-          ? "云端听写 · 录音中…"
+          ? (choice === whisper ? "云端听写" : choice?.name) + " · 录音中…"
           : "录音中…";
   return (
     <>
@@ -316,44 +319,33 @@ export function Dictation({
           </button>
         </Sheet>
       )}
-      {ask && (
-        <Sheet title="选择英语听写方式" close={() => show(false)}>
-          <p>
-            云端听写会在松开发送时把本句录音发给 Cloudflare 的 Whisper
-            识别。额度不足时自动改用浏览器听写，浏览器可能把录音发给它的语音服务商。
-          </p>
-          <p>
-            每句最长 30
-            秒。选好后请允许使用麦克风。就绪后，按住空白输入框或麦克风说话，松开发送，上滑取消。游戏不保存录音。启用创作
-            AI 后，非内置指令和回复的文字会发给所选 AI。可在声音管理中重选。
-          </p>
-          <button
-            className="sheet-action"
-            onClick={() => {
-              dictation.choice = "whisper";
-              show(false);
-              void input.prepare();
-            }}
-          >
+      {ask && <Consent close={() => show(false)} prepare={() => void input.prepare()} />}
+    </>
+  );
+}
+
+function Consent({ close, prepare }: { close: () => void; prepare: () => void }) {
+  const providers = useProviders();
+  const done = () => { close(); prepare(); };
+  return (
+    <Sheet title="选择英语听写方式" close={close}>
+      <p>按住说英语，松开发送，上滑取消。每句最长 30 秒。启用创作 AI 后，非内置指令和回复的文字会发给所选 AI。可在声音管理中重选。</p>
+      {!providers ? <p role="status">正在获取听写方式…</p> : providers.length ? (
+        <DictationOptions providers={providers} done={done} canUseBrowser={!!recognitionAPI()} />
+      ) : (
+        <>
+          <p>云端听写会在松开发送时把本句录音发给 Cloudflare 的 Whisper 识别。游戏不保存录音。额度不足时自动改用浏览器听写，浏览器可能把录音发给它的语音服务商。</p>
+          <button className="sheet-action" onClick={() => { choose(whisper); done(); }}>
             同意并优先使用云端听写
           </button>
           {recognitionAPI() && (
-            <button
-              className="sheet-skip"
-              onClick={() => {
-                dictation.choice = "browser";
-                show(false);
-                void input.prepare();
-              }}
-            >
+            <button className="sheet-skip" onClick={() => { choose(browser); done(); }}>
               仅用浏览器听写
             </button>
           )}
-          <button className="sheet-skip" onClick={() => show(false)}>
-            继续打字
-          </button>
-        </Sheet>
+        </>
       )}
-    </>
+      <button className="sheet-skip" onClick={close}>继续打字</button>
+    </Sheet>
   );
 }

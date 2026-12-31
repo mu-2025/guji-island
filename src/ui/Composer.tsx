@@ -1,5 +1,6 @@
 import { Chat, ChatPortrait } from "./Chat";
 import { AISettings } from "./AISettings";
+import { useDictation } from "../bridge/dictation";
 import { Dictation } from "./Dictation";
 import { dialogue, followUpLimit, setDialogue } from "../engine/dialogue";
 import { useConnection, usingSite } from "../bridge/browserAI";
@@ -128,6 +129,7 @@ function JobLine({ g, j }: { g: Game; j: Task }) {
 export function Composer({ g }: { g: Game }) {
   const connection = useConnection();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation();
   const voice = useVoiceInput(g, ref);
   const audio = useRef<
     | {
@@ -207,7 +209,7 @@ export function Composer({ g }: { g: Game }) {
     force(false);
   };
   useEffect(() => {
-    if (lite) return;
+    if (lite || dictation) return;
     const cancel = () => stop(false);
     const pause = () => {
       if (document.hidden) cancel();
@@ -229,7 +231,7 @@ export function Composer({ g }: { g: Game }) {
       document.removeEventListener("keydown", escape, true);
       cancel();
     };
-  }, []);
+  }, [dictation]);
   useEffect(() => {
     if (g.book.id !== rootId.current) {
       stop(false);
@@ -469,7 +471,7 @@ export function Composer({ g }: { g: Game }) {
                       ? "Make it bigger."
                       : g.active
                         ? "继续说，下一个想法是…"
-                        : voice.intro && (lite || service?.allowAudio || service?.localSpeech)
+                        : voice.intro && (lite || dictation || service?.allowAudio || service?.localSpeech)
                           ? "轻点打字，按住说话"
                           : offline && !connection
                             ? "试试 Make it rain."
@@ -517,7 +519,7 @@ export function Composer({ g }: { g: Game }) {
           <button className="send" data-tip="发送" aria-label="发送" onClick={send}>
             <ArrowUp size={23} />
           </button>
-        ) : lite ? (
+        ) : lite || dictation ? (
           <Dictation
             input={voice}
             g={g}
