@@ -74,6 +74,38 @@ try {
     return w;
   };
   const spec = example("造物能力与库存");
+  for (const field of ["lit", "chilled"]) {
+    const w = bare();
+    w.minute = 1140;
+    const device = make(w, native.rock, 1, 1, {
+      id: "device",
+      data: { food: "fruit", servings: 1, decay: 1, fresh: 100 },
+    });
+    act(w, [
+      {
+        op: "relate",
+        id: "run",
+        control: {
+          mode: "while",
+          when: [{ read: "sky.night", op: "eq", value: true }],
+          value: true,
+          to: "device." + field,
+        },
+      },
+    ]);
+    tick(w);
+    assert.equal(device.fx[field], true);
+    act(w, [attach("device", appliance(field, 3))]);
+    assert.equal(allocatePower(w, w.circuit).charges[0].reason, "outage");
+    assert.equal(device.fx[field], false, "First metered connection must start unpowered: " + field);
+    act(w, [{ op: "create", kind: "gem", id: "bank" }, attach("bank", generator("always", 3, 0))]);
+    assert.equal(device.fx[field], false);
+    tick(w);
+    assert.equal(device.fx[field], true);
+    act(w, [{ op: "change", id: "device", data: { color: "#ffaa00" } }]);
+    assert.equal(device.fx[field], true);
+    assert.equal(inventory(w, "bank"), 2);
+  }
   assert.deepEqual(spec, attach("bloom", generator("day", 2, 0)));
   validateAbility(spec.ability.profile);
   {

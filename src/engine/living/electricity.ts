@@ -156,10 +156,12 @@ export function allocatePower(w: World, c: Circuit): PowerBill {
 
 // Edits can rebuild overlays while paused. Reuse the actual outcome, never a
 // program's requested value, and never bill again for repainting that state.
-export function holdPower(w: World, c: Circuit) {
-  const running = new Set(c.loads.filter((l) => one(w, l.target)?.fx[l.field] === true && l.device));
+export function holdPower(w: World, c?: Circuit) {
+  const running = new Set(c?.loads.filter((l) => one(w, l.target)?.fx[l.field] === true && l.device));
   return () => {
-    for (const l of c.loads) {
+    // The first circuit may have been created in this very edit. New
+    // outlets have no settled result even if a prior rule requested power.
+    for (const l of w.circuit?.loads ?? []) {
       const target = one(w, l.target);
       if (target) target.fx[l.field] = running.has(l) && !!l.device;
     }

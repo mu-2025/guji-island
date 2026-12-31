@@ -414,7 +414,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     if (work.ops.some((p) => p.op === "move" && p.id !== binding.actor))
       throw Error("移动指令与行动者不符，请重新指定。");
   }
-  const restoreSupply = w.circuit && holdPower(w, w.circuit);
+  const restoreSupply = holdPower(w, w.circuit);
   const moved = carryOccupants(w, work.ops);
   const placement: Placement | undefined =
     work.origin === "typed" || work.origin === "voice"
@@ -481,7 +481,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         }
   }
   replayOverlays(w);
-  restoreSupply?.();
+  restoreSupply();
   const report = receipt(w, work, request, binding);
   const { en, cn } = report ?? work;
   let turn;

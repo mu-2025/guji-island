@@ -139,7 +139,9 @@ async function saveCopy(g: Game) {
           version: [book.world, ...replays.flatMap((r) => (r ? [r.before, r.after] : []))].some(
             (w) =>
               w.programs?.length ||
-              w.entities.some((e) => e.hunt || e.mind || e.data.autonomy || e.data.body === "dynamic"),
+              w.entities.some(
+                (e) => e.port || e.hunt || e.mind || e.data.autonomy || e.data.body === "dynamic",
+              ),
           )
             ? 2
             : 1,
