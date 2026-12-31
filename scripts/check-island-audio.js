@@ -41,10 +41,17 @@ async (page) => {
   const status = () => page.evaluate(() => window.starts);
   await page.waitForFunction(() => window.music?.currentTime > 0 && window.starts.some((s) => s.loop));
   const clock = () => page.evaluate(() => window.music.currentTime);
+  const switchTabs = () => page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
   const tracks = (await status()).length;
   await button("暂停").click();
   await button("播放").waitFor();
   const paused = await clock();
+  await switchTabs();
   await button("声音管理").click();
   await button("关闭").click();
   await page.waitForTimeout(300);
@@ -64,6 +71,7 @@ async (page) => {
   await button("暂停").click();
   await page.waitForFunction(() => window.reader.state === "suspended");
   const speechTime = await page.evaluate(() => window.reader.currentTime);
+  await switchTabs();
   await page.waitForTimeout(200);
   if ((await page.evaluate(() => window.reader.currentTime)) !== speechTime)
     throw Error("Reading advanced while paused");

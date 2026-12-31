@@ -249,6 +249,8 @@ async function start(ctx: AudioContext, track: Track) {
 
 function sync() {
   if (!context || !master) return;
+  // Visibility and reader updates can both reach here while a paused tab is hidden.
+  if (scene?.paused && document.hidden) return;
   if (!canStrike()) strike = undefined;
   const wanted = mix();
   const now = context.currentTime;
@@ -270,8 +272,5 @@ function sync() {
   for (const track of Object.keys(wanted) as Track[])
     if (!live.has(track) && !loading.has(track)) void start(context, track);
 }
-document.addEventListener("visibilitychange", () => {
-  // A paused context is already silent. Keep its playhead when switching tabs.
-  if (!scene?.paused || !document.hidden) sync();
-});
+document.addEventListener("visibilitychange", sync);
 window.addEventListener("pagehide", leaveIsland);

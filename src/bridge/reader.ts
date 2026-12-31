@@ -458,7 +458,7 @@ export async function readAloud(text: string, slow: boolean, problem: (s: string
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     stopDraft();
-    silence();
+    if (!readingPaused) silence();
   }
 });
 window.addEventListener("pagehide", silence);
