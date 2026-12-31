@@ -21,6 +21,7 @@ import {
   HardDrive,
   History,
   Leaf,
+  Sprout,
   MapPinned,
   MessageCircle,
   Monitor,
@@ -485,6 +486,20 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>白色房间</b>
           <small>只有你和咕叽</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle)}
+      >
+        <i className="emblem grove">
+          <Sprout />
+        </i>
+        <div>
+          <b>第一颗果实</b>
+          <small>帮饿肚子的团团吃到果实，试试途中给果摊补货</small>
         </div>
         <Plus />
       </button>

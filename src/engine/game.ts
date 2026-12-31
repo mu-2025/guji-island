@@ -13,6 +13,7 @@ import { edit } from "./changes";
 import { forkSnapshot } from "./snapshots";
 import { splitRecords } from "./records";
 import { native, start } from "./library";
+import { gardenWorld } from "./living/garden-world";
 import { CreationQueue, type Task } from "./queue";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
@@ -484,6 +485,16 @@ export class Game {
       this.toast("已另存分支，原来的世界还在。");
     }
   }
+  async createGarden(name: string) {
+    if (this.maintenanceBlocked) {
+      this.toast("请先结束创作、回放或修复。");
+      return;
+    }
+    await this.persist();
+    const world = gardenWorld(name.trim().slice(0, 30) || "第一颗果实");
+    await this.openBook({ id: store.uuid(), world, paused: true }, true);
+    this.select("pilot", true);
+  }
   rename(name: string) {
     if (!name.trim()) return;
     this.w.name = name.trim().slice(0, 30);
@@ -734,18 +745,35 @@ export class Game {
     void this.step(n);
   };
   private busy = false;
-  private async step(n: number) {
+  stepMinute = async () => {
+    if (
+      this.speed ||
+      this.busy ||
+      this.status !== "ready" ||
+      this.maintenanceBlocked ||
+      this.dragging ||
+      document.hidden ||
+      this.atHome ||
+      this.arriving ||
+      this.tab !== "detail"
+    )
+      return;
+    await this.step(1, true);
+    this.notify();
+    if (!this.switching) await this.persist();
+  };
+  private async step(n: number, manual = false) {
     const epoch = this.revision,
       w = this.w;
     this.busy = true;
     try {
-      while (n-- && this.speed > 0 && epoch === this.revision) {
+      while (n-- && (manual || this.speed > 0) && epoch === this.revision) {
         const before = w.serial;
         const reports = w.laws.some((r) => r.on) ? await this.runner.exec(w) : [];
         if (
           epoch !== this.revision ||
           this.switching ||
-          !this.speed ||
+          (manual ? this.speed !== 0 || this.tab !== "detail" : !this.speed) ||
           document.hidden ||
           this.dragging ||
           this.repair.running

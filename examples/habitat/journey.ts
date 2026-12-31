@@ -1,6 +1,5 @@
 // Isolated habitat exercise. Uses the reference planner as a reader, never
 // imports speculative stock into the world, and advances exactly one game minute.
-import { portEvent } from "../../src/engine/living/experience";
 import { plan, snapshot } from "./planning.mjs";
 import type {
   ActionReceipt,
@@ -19,12 +18,12 @@ import {
   goal,
   isCurrent,
   nominate,
-  usePort,
+  settlePort,
 } from "../../src/engine/living/ports";
 import { terrain, index, reach } from "../../src/engine/living/perception";
 import { settleResident } from "../../src/engine/living/settlement";
 import { consider, type Plan } from "../../src/engine/living/brain";
-import { distance, one, num, trace, visible, type World, type Entity } from "../../src/engine/types";
+import { distance, one, num, visible, type World, type Entity } from "../../src/engine/types";
 import { native } from "../../src/engine/library";
 import { advance } from "../../src/engine/rules";
 import { grid } from "./scenes";
@@ -159,25 +158,7 @@ function commit(
     const status = walk(w, actor, base, path, occupied, false);
     return { ...receipt, status };
   }
-  const result = usePort(w, actor, catalog, native, grid, proposal);
-  if (result.status === "shortage") {
-    result.event = trace(w, {
-      ...(result.shortageOwners?.includes(target.id)
-        ? {
-            portEvent: portEvent(w.minute, result.actor, selected.target, result.action, "shortage"),
-          }
-        : {}),
-      title: actor.name + " 到达时库存不足",
-      en: "Stock was insufficient on arrival.",
-      why: "临近执行时再次核对库存，没有扣减或到账。",
-      actors: [actor.id, target.id],
-      parents: [],
-      source: "system",
-      basis: "observed",
-      facts: [result.action, result.status],
-    }).no;
-  }
-  return result;
+  return settlePort(w, actor, catalog, native, grid, proposal);
 }
 
 export function journeyMinute(w: World, catalog: Catalog, requests: Request[], choose?: Selection) {

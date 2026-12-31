@@ -1,3 +1,4 @@
+import type { Nomination, ActionView, Demand, ActionReceipt } from "./ports";
 // Local, synchronous extension point for trusted application code only.
 // No world references, executable input, player names, script sources or full paths.
 export type Need = "eat" | "drink" | "rest" | "shelter" | "warm" | "greet" | "flee";
@@ -13,7 +14,16 @@ export type Observation = Frame & Readonly<{ candidates: readonly Candidate[] }>
 export type Decision = Frame & Goal;
 export type ResidentPolicy = (view: Observation) => Decision | undefined;
 
-export type StepResult = "idle" | "held" | "blocked" | "moving" | "unavailable" | "reached" | "consumed";
+export type StepResult =
+  | "idle"
+  | "held"
+  | "blocked"
+  | "moving"
+  | "unavailable"
+  | "reached"
+  | "consumed"
+  | "working"
+  | "exchanged";
 export type Receipt = Frame &
   Readonly<{
     intent: string;
@@ -22,6 +32,8 @@ export type Receipt = Frame &
   }>;
 export interface ResidentOptions {
   choose?: ResidentPolicy;
+  nominate?: (view: ActionView, demand: Demand, first: string) => Nomination | undefined;
+  actions?: ActionReceipt[];
   // Caller-owned output for this step. Never stored in the world.
   receipts?: Receipt[];
 }

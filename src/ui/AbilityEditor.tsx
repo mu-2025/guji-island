@@ -4,11 +4,28 @@ import type { Game } from "../engine/game";
 import { attr, num, one, visible, type Entity, type World } from "../engine/types";
 import { validateAbility } from "../engine/living/abilities";
 import { allocatePower } from "../engine/living/electricity";
-import { generator, appliance, supply, abilityName, phaseName } from "../engine/living/equipment";
+import {
+  generator,
+  appliance,
+  supply,
+  abilityName,
+  phaseName,
+  resourceName,
+} from "../engine/living/equipment";
+import { FacilitySetup, GoalSetup } from "./ResidentGoal";
 import { Button, Switch } from "./primitives/functional";
 import "./ability.css";
 
-const modeNames = { source: "供能", lit: "照明", chilled: "冷藏", station: "提供自定资源" };
+const modeNames = {
+  source: "供能",
+  lit: "照明",
+  chilled: "冷藏",
+  orchard: "果园设施",
+  battery: "提供电量",
+  moonlight: "提供月光",
+  station: "提供自定资源",
+  goal: "自主完成目标",
+};
 function describeWire(w: World, e: Entity) {
   const wire = e.port?.profile.wire;
   if (!wire || !w.circuit) return "";
@@ -86,7 +103,7 @@ function Numbers({
 }
 
 function Setup({ g, e, apply }: { apply: (op: AbilityEdit, label: string) => void } & Controls) {
-  const [mode, select] = useState<keyof typeof modeNames>("source");
+  const [mode, select] = useState<keyof typeof modeNames>(e.role === "walker" ? "goal" : "source");
   const [phase, setPhase] = useState<Ability["when"]>("day");
   const [count, setCount] = useState("16"),
     [renew, setRenew] = useState("0"),
@@ -94,13 +111,53 @@ function Setup({ g, e, apply }: { apply: (op: AbilityEdit, label: string) => voi
   const [name, setName] = useState("crystal"),
     [unit, setUnit] = useState("piece"),
     [desc, setDesc] = useState(false);
-  const stored = mode === "source" || mode === "station";
+  const stored = ["source", "station", "battery", "moonlight"].includes(mode);
+  const install = (profile: Ability) =>
+    apply({ kind: "install", profile }, "安装" + abilityName(profile));
+  const menu = (
+    <label>
+      让它
+      <select
+        aria-label="选择能力"
+        value={mode}
+        onChange={(ev) => {
+          const v = ev.target.value as keyof typeof modeNames;
+          select(v);
+          setPhase(v === "moonlight" ? "night" : v === "source" ? "day" : "always");
+        }}
+      >
+        {Object.entries(modeNames)
+          .filter(([k]) => k !== "goal" || e.role === "walker")
+          .map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+  if (mode === "goal")
+    return (
+      <>
+        {menu}
+        <GoalSetup g={g} e={e} install={install} />
+      </>
+    );
+  if (mode === "orchard")
+    return (
+      <>
+        {menu}
+        <FacilitySetup install={install} />
+      </>
+    );
   const profile =
     mode === "station"
       ? supply(name.trim(), unit.trim(), +count, +renew, phase)
       : mode === "source"
         ? generator(phase, +count, +renew)
-        : appliance(mode, +rank);
+        : mode === "battery" || mode === "moonlight"
+          ? supply(mode, "piece", +count, +renew, phase)
+          : appliance(mode, +rank);
   if (stored && e.role === "plant" && desc) profile.descendants = true;
   let problem = "";
   try {
@@ -120,20 +177,7 @@ function Setup({ g, e, apply }: { apply: (op: AbilityEdit, label: string) => voi
   }
   return (
     <>
-      <label>
-        让它
-        <select
-          aria-label="选择能力"
-          value={mode}
-          onChange={(ev) => select(ev.target.value as keyof typeof modeNames)}
-        >
-          {Object.entries(modeNames).map(([k, v]) => (
-            <option value={k} key={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
+      {menu}
       {mode === "station" && (
         <>
           <label>
@@ -175,7 +219,7 @@ function Setup({ g, e, apply }: { apply: (op: AbilityEdit, label: string) => voi
       <p>
         {mode === "source"
           ? "接入全岛电路，每分钟最多供 1 份光能。没有设备取用就不扣。"
-          : mode === "station"
+          : stored
             ? "资源只交给单位匹配、靠近并实际完成行动的使用者。"
             : mode === "lit"
               ? "每亮 1 分钟需要 1 份光能。可在「法则」里设置开灯时段。"
@@ -222,7 +266,12 @@ export function AbilityEditor({ g, e }: Controls) {
     p = state?.profile;
   const [pending, confirm] = useState(false);
   const apply = (ability: AbilityEdit, label: string) => {
-    g.apply(e.name + " · " + label, [{ op: "ability", id: e.id, ability }]);
+    const activate =
+      ability.kind === "install" && ability.profile.mission && attr(e, "autonomy") !== true;
+    g.apply(e.name + " · " + label, [
+      { op: "ability", id: e.id, ability },
+      ...(activate ? [{ op: "change" as const, id: e.id, data: { autonomy: true } }] : []),
+    ]);
     confirm(false);
   };
   const wire = describeWire(g.w, e);
@@ -234,33 +283,64 @@ export function AbilityEditor({ g, e }: Controls) {
       {p && state ? (
         <>
           <p>
-            {wire || phaseName[p.when] + "提供，单位和库存须与需求匹配。"}
+            {p.mission
+              ? "目标只在自主决策开启时执行。"
+              : wire || phaseName[p.when] + "提供，单位和库存须与需求匹配。"}
+            {p.harvest ? "树上还有 " + num(e, "fruit") + " 颗果实。" : ""}
             {p.descendants ? "新芽也会继承，初始库存为零。" : ""}
           </p>
           {p.stock.map((s) => (
             <div key={s.key} className="stock-box">
               <b>
-                {p.wire === "source" ? "光能" : s.key}　{s.amount} / {s.capacity}{" "}
-                {p.wire === "source" ? "份" : s.unit}
+                {p.wire === "source" ? "光能" : resourceName(s.key)}　{s.amount} / {s.capacity}{" "}
+                {p.wire === "source" || s.unit === "piece" ? "份" : s.unit === "bucket" ? "桶" : s.unit}
               </b>
               <meter min="0" max={s.capacity} value={s.amount} aria-label={s.key + "库存"} />
-              <div className="split">
-                <span>
-                  {p.renew?.key === s.key ? "每 " + p.renew.every + " 分钟补 1 份" : "手动补充"}
-                </span>
+              {!p.mission && !p.harvest ? (
+                <div className="split">
+                  <span>
+                    {p.renew?.key === s.key ? "每 " + p.renew.every + " 分钟补 1 份" : "手动补充"}
+                  </span>
+                  {s.capacity > 1 && (
+                    <Button
+                      variant="pale"
+                      disabled={s.amount >= s.capacity}
+                      onClick={() =>
+                        apply(
+                          { kind: "supply", key: s.key, amount: s.amount + 1, binding: state.binding },
+                          "补 1 份" + resourceName(s.key),
+                        )
+                      }
+                    >
+                      补 1 份
+                    </Button>
+                  )}
+                  <Button
+                    variant="pale"
+                    disabled={s.amount === s.capacity}
+                    onClick={() =>
+                      apply(
+                        { kind: "supply", key: s.key, amount: s.capacity, binding: state.binding },
+                        "补满库存",
+                      )
+                    }
+                  >
+                    补满
+                  </Button>
+                </div>
+              ) : p.mission?.demand.key === s.key && s.amount > 0 ? (
                 <Button
                   variant="pale"
-                  disabled={s.amount === s.capacity}
                   onClick={() =>
                     apply(
-                      { kind: "supply", key: s.key, amount: s.capacity, binding: state.binding },
-                      "补满库存",
+                      { kind: "supply", key: s.key, amount: s.amount - 1, binding: state.binding },
+                      "使用 1 份" + resourceName(s.key),
                     )
                   }
                 >
-                  补满
+                  使用 1 份
                 </Button>
-              </div>
+              ) : null}
             </div>
           ))}
           {p.wire === "chilled" && (

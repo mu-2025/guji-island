@@ -103,7 +103,7 @@ const receipts: Receipt[] = [];
 advance(world, library, reports, undefined, habitat, { choose, receipts });
 ```
 
-遇到紧急避险时优先执行引擎的避险动作。目标选择不保证执行成功。回执中的 `idle` 表示没有沿路径移动或使用目标，`held` 表示自主行动受限，`blocked` 表示下一格被占，`moving` 表示已移动，`unavailable` 表示执行时目标、距离或存量不满足，`reached` 表示已到达非取食目标，`consumed` 表示实际扣掉一份食物。回执只覆盖当前自主行动。玩家命令与长任务的完整结束条件仍由 #75 跟踪。
+遇到紧急避险时优先执行引擎的避险动作。目标选择不保证执行成功。回执中的 `idle` 表示没有沿路径移动或使用目标，`held` 表示自主行动受限，`blocked` 表示下一格被占，`moving` 表示已移动，`unavailable` 表示执行时目标、距离或存量不满足，`reached` 表示已到达非取食目标，`consumed` 表示实际扣掉一份食物。[有本地目标的居民](world-service.md#居民的本地目标)还可返回 `working`（操作中）或 `exchanged`（已结算）。回执只覆盖当前自主行动。玩家命令与长任务的完整结束条件仍由 #75 跟踪。
 
 ## 何时算通过
 

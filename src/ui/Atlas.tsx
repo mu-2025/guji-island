@@ -1,6 +1,7 @@
 import { Button, Switch } from "./primitives/functional";
 import { ModelHealth } from "./ModelHealth";
 import { AbilityEditor } from "./AbilityEditor";
+import { ResidentGoal } from "./ResidentGoal";
 import { semanticView } from "../engine/living/semantics";
 import { refit, refitOffer } from "../engine/living/refit";
 import { travelMode } from "../engine/living/groups";
@@ -286,6 +287,12 @@ const offerLabels = new Map(
     danger: "危险",
     power: "电力",
     supply: "供能",
+    lend: "水桶",
+    pump: "打水",
+    irrigate: "浇水",
+    ripen: "结果",
+    feed: "采果",
+    serve: "现成果实",
     transfer: "提供资源",
     cooling: "冷藏",
     light: "照明",
@@ -343,7 +350,11 @@ export function Detail({ g }: { g: Game }) {
       </div>
       <div className="pills">
         <span>{mood(e)}</span>
-        {e.focus && <span>目标 · {one(g.w, e.focus)?.name}</span>}
+        {e.focus && (
+          <span>
+            {e.action === "exchange" ? "刚才" : "目标"} · {one(g.w, e.focus)?.name}
+          </span>
+        )}
         {!visible(e) && <span>已隐身</span>}
         {e.origin && <span>来自 {one(g.w, e.origin)?.name || e.origin}</span>}
       </div>
@@ -353,6 +364,7 @@ export function Detail({ g }: { g: Game }) {
         <ArrowRight size={16} />
       </Button>
       {s.source && <ModelHealth g={g} id={e.id} />}
+      {e.port?.profile.mission && <ResidentGoal g={g} e={e} />}
       {offer && (
         <div className="paper">
           <b>{offer.plan === "fins" ? "这批小鱼用了陆地动物的身体" : "这批飞鸟用了陆地动物的身体"}</b>
