@@ -1,3 +1,4 @@
+import { validPortEvent } from "./living/experience";
 import { validateOrders } from "./outcomes";
 import { validateHunts } from "./living/hunt";
 import { validatePrograms } from "./living/programs";
@@ -105,6 +106,8 @@ function validateWorld(world: World, lib: Library) {
             ["move", "height", "lock", "size", "paint", "visibility", "other"].includes(a.operation)) &&
           Array.isArray(a.actors) &&
           a.actors.every(key) &&
+          (a.portEvent === undefined ||
+            (validPortEvent(a) && a.time <= world.minute && a.no <= world.serial)) &&
           (!a.facts || (Array.isArray(a.facts) && a.facts.every((v) => typeof v === "string"))) &&
           ["nature", "law", "player", "guji", "system"].includes(a.source),
       ),
