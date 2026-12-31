@@ -1,4 +1,3 @@
-.compose .open-helper,
 .compare {
   color: #24685e;
   background: #e7f2e7;
@@ -10,19 +9,12 @@
   padding: 7px 11px;
   white-space: nowrap;
 }
-.compose .open-helper[aria-pressed="true"] {
-  background: var(--teal);
-  color: white;
-}
 .compare {
   font-size: 12px;
   padding: 6px 9px;
   background: #faeacb;
   color: #8b5a17;
   min-height: 30px;
-}
-.compose .force {
-  width: 32px;
 }
 .shelf .listen,
 .listen {
@@ -437,17 +429,6 @@
   height: 32px;
 }
 @container game (max-width:680px) {
-  .compose .open-helper {
-    width: 34px;
-    padding: 0;
-    height: 34px;
-  }
-  .open-helper span {
-    display: none;
-  }
-  .compose .force {
-    width: 30px;
-  }
   .rehearsal strong {
     font-size: 15px;
   }
@@ -479,20 +460,10 @@
   .rehearsal .tool {
     width: 26px;
   }
-  .compose .force {
-    width: 28px;
-  }
 }
 @media (max-height: 600px) {
   html[data-layout="landscape"] .shelf .lang-tabs {
     position: static;
-  }
-  html[data-layout="landscape"] .open-helper {
-    width: 30px;
-    padding: 0;
-  }
-  html[data-layout="landscape"] .open-helper span {
-    display: none;
   }
   html[data-layout="landscape"] .compose {
     gap: 3px;

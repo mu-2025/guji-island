@@ -36,7 +36,6 @@ export function Dictation({
   const [phase, setPhase] = useState<"starting" | "listening" | "ready" | "waiting" | "review">(
     "listening",
   );
-  const [cloud, setCloud] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState<number>();
   const level = useVoiceLevel();
@@ -94,7 +93,6 @@ export function Dictation({
       if (ended) return;
       ended = true;
       controller.abort();
-      setCloud(false);
       clearTimeout(timer);
       session.current = undefined;
       setTranscript("");
@@ -194,7 +192,6 @@ export function Dictation({
           if (ended) return;
           clearTimeout(timer);
           timer = window.setTimeout(timeout, 30000);
-          setCloud(true);
           setPhase("listening");
           return;
         }
@@ -255,14 +252,6 @@ export function Dictation({
       finish("无法启动识别，请检查浏览器权限。");
     }
   }
-  const status =
-    phase === "starting"
-      ? "准备中…"
-      : phase === "waiting"
-        ? "识别中…"
-        : cloud
-          ? (choice === whisper ? "云端听写" : choice?.name) + " · 录音中…"
-          : "录音中…";
   return (
     <>
       <VoiceControl
@@ -271,7 +260,6 @@ export function Dictation({
         label="用英语听写"
         tip="按住说英语，松开发送"
         cancelLabel="取消听写"
-        status={status}
         transcript={transcript}
         interim={interim}
         level={level.ref}
