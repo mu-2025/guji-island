@@ -81,7 +81,8 @@ async (page) => {
   await send("Name it Peachy.");
   await target.filter({ hasText: "Peachy" }).waitFor();
   await button("用英语听写").click({ delay: 400 });
-  await button("仅用浏览器听写").click();
+  await page.getByRole("radio", { name: "浏览器听写" }).check();
+  await button("同意使用").click();
   const mic = await button("用英语听写").boundingBox();
   const session = await page.context().newCDPSession(page);
   await session.send("Input.dispatchTouchEvent", {

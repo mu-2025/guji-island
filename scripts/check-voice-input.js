@@ -90,7 +90,8 @@ async (page) => {
     if (await page.getByRole("dialog").count()) throw Error("Unintended setup");
     await long(input);
     await up();
-    await button("仅用浏览器听写").click();
+    await page.getByRole("radio", { name: "浏览器听写" }).check();
+    await button("同意使用").click();
     await button("取消授权等待").waitFor();
     await check(1, 0, 0);
     await button("取消授权等待").click();

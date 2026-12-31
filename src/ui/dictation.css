@@ -1,0 +1,47 @@
+.island-sheet:has(.dictation-options) {
+  width: min(410px, calc(100% - var(--left) - var(--right) - 24px));
+  --sheet-height: 90dvh;
+}
+.dictation-list {
+  display: grid;
+  gap: 7px;
+}
+.sheet-body .dictation-list label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  margin: 0;
+  border: 1px solid #d5e5da;
+  background: #fff;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.dictation-list label:has(:checked) {
+  background: #e6f6ed;
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.dictation-list label:has(:focus-visible) {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.sheet-body .dictation-list input[type="radio"] {
+  appearance: auto;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--teal);
+}
+.dictation-note {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  color: #335b54;
+}
+.dictation-options small {
+  display: block;
+  color: var(--dim);
+  margin-bottom: 16px;
+}

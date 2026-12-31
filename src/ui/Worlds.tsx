@@ -1,6 +1,7 @@
 import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
 import { Button } from "./primitives/functional";
 import { StorageSettings } from "./StorageSettings";
+import { DictationSetting } from "./DictationOptions";
 import { EngineVersion } from "./EngineVersion";
 import { VoicePrivacy } from "./VoiceTracks";
 import { AISettings } from "./AISettings";
@@ -531,7 +532,27 @@ export function Worlds({ g }: { g: Game }) {
         <NewWorld g={g} />
       ) : (
         <div className="worlds-settings">
-          <EngineVersion />
+          <section className="setting-group" aria-labelledby="settings-chat">
+            <div className="setting-group-head">
+              <i className="setting-group-icon">
+                <MessageCircle size={14} aria-hidden />
+              </i>
+              <h3 id="settings-chat">对话与创作</h3>
+            </div>
+            <div className="setting-card">
+              <DictationSetting disabled={g.recording} />
+              {lite && <AISettings g={g} panel />}
+              <div className="setting-row setting-toggle">
+                <b>显示中文翻译</b>
+                <SettingsSwitch
+                  label="显示中文翻译"
+                  checked={g.cn}
+                  onCheckedChange={g.toggleChinese}
+                />
+              </div>
+              {!lite && <VoicePrivacy g={g} />}
+            </div>
+          </section>
           <section className="setting-group" aria-labelledby="settings-display">
             <div className="setting-group-head">
               <i className="setting-group-icon">
@@ -561,14 +582,14 @@ export function Worlds({ g }: { g: Game }) {
                   </div>
                 </div>
                 <p id="quality-hint">
-                  自动模式在持续卡顿时降低分辨率与阴影精度，帧率恢复后再尝试恢复；高画质保留完整分辨率与实时阴影，低画质适合较旧设备。
+                  自动模式会根据流畅度调整分辨率和阴影。
                 </p>
               </div>
               <div className="setting-row">
                 <div className="setting-main">
                   <b>性能监测</b>
                   <p id="performance-hint">
-                    在左上角显示帧率和造物负载。内存仅为浏览器估算的 JS 堆用量，部分浏览器不提供。
+                    在左上角显示帧率和造物负载。
                   </p>
                 </div>
                 <SettingsSwitch
@@ -578,28 +599,6 @@ export function Worlds({ g }: { g: Game }) {
                   onCheckedChange={g.togglePerformance}
                 />
               </div>
-            </div>
-          </section>
-          <section className="setting-group" aria-labelledby="settings-chat">
-            <div className="setting-group-head">
-              <i className="setting-group-icon">
-                <MessageCircle size={14} aria-hidden />
-              </i>
-              <h3 id="settings-chat">对话与创作</h3>
-            </div>
-            <div className="setting-card">
-              <div className="setting-row">
-                <div className="setting-main">
-                  <b>显示中文翻译</b>
-                  <p>在咕叽的英文回复下显示中文译文。</p>
-                </div>
-                <SettingsSwitch
-                  label="显示中文翻译"
-                  checked={g.cn}
-                  onCheckedChange={g.toggleChinese}
-                />
-              </div>
-              {lite ? <AISettings g={g} panel /> : <VoicePrivacy g={g} />}
             </div>
           </section>
           <section className="setting-group" aria-labelledby="settings-data">
@@ -613,6 +612,7 @@ export function Worlds({ g }: { g: Game }) {
               <StorageSettings g={g} />
             </div>
           </section>
+          <EngineVersion />
         </div>
       )}
     </>

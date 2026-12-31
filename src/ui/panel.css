@@ -843,8 +843,10 @@ pre {
   gap: 12px;
   padding: 13px 14px;
 }
-.setting-row + .setting-row,
-.setting-card > .setting-row + .world-config {
+.setting-toggle {
+  align-items: center;
+}
+.setting-card > :is(.setting-row, .world-config) + :is(.setting-row, .world-config) {
   border-top: 1px solid #edf2ea;
 }
 .setting-row-stack {
@@ -939,7 +941,6 @@ pre {
   background: #f6faf5;
   color: var(--ink);
 }
-.worlds-settings .world-config > svg:first-child,
 .worlds-settings .storage-open > svg:first-child {
   width: 34px;
   height: 34px;
@@ -949,29 +950,23 @@ pre {
   color: var(--teal);
   flex: none;
 }
-.worlds-settings .world-config > svg:last-child,
 .worlds-settings .storage-open > svg:last-child {
   margin-left: auto;
   color: #8aa399;
 }
-.worlds-settings .world-config.connected > svg:first-child {
-  background: #d7f0e3;
-  color: #0e6a58;
-}
-.world-config-copy {
-  display: grid;
-  gap: 2px;
+.worlds-settings .setting-value {
+  flex: 1;
   min-width: 0;
-  text-align: left;
-}
-.world-config-copy b {
-  font-size: 14px;
-  font-weight: 680;
-}
-.world-config-copy small {
-  font-size: 12px;
-  line-height: 1.45;
+  text-align: right;
   color: var(--dim);
+  font-size: 13px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.worlds-settings .world-config > svg:last-child {
+  color: #77948b;
+  flex: none;
+  margin-left: -6px;
 }
 .worlds-settings .storage-open {
   margin: 0;
