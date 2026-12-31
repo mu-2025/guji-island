@@ -24,7 +24,7 @@
 ## 单独发布 Cloudflare
 
 1. 核对目标提交、上一个线上版本与预期变更，取得该版本的单独发布确认。需要先检查时，勾选「仅预检，不发布」，在运行摘要里核对完整提交号、产物 ID 和校验值。
-2. 打开 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml)，选择 `main`。**只有仓库所有者 `mu-2025` 可发起正式发布。** 其他成员运行时自动进入仅预检模式。保持默认值点击 Run workflow 即发布触发时的 main 最新提交，**没有二次审批**。仅授权特定版本时，务必在点击前填入已确认的完整 40 位提交号。工作流会等待对应的主线构建通过，校验产物并预检，全部通过后才会部署。云端语音默认关闭，仅在核实账户为 Workers Free 后勾选。详见[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)。
+2. 打开 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml)，选择 `main`。**只有仓库所有者 `mu-2025` 可发起正式发布。** 其他成员运行时自动进入仅预检模式。保持默认值点击 Run workflow 即发布触发时的 main 最新提交，**没有二次审批**。仅授权特定版本时，务必在点击前填入已确认的完整 40 位提交号。工作流会等待对应的主线构建通过，校验产物并预检，全部通过后才会部署。语音模式沿用生产环境配置，发布时无需查询或确认 Cloudflare 套餐。详见[Cloudflare 部署指南](cloudflare.md#发布到-cloudflare)。
 3. 在[官方站点](https://guji-island.online/)验证首页、进入小岛、造物、刷新及旧档兼容性，记录提交号和 Cloudflare 版本。失败时先保留现场，回滚或重新发布也需单独确认。
 
 ## 维护规则

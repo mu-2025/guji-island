@@ -12,10 +12,6 @@ on:
         description: '仅预检，不发布（所有者不勾选将直接发布，无二次审批；其他成员始终仅预检）'
         type: boolean
         default: false
-      workers_free:
-        description: '启用云端听写和朗读（仅限已核实的 Workers Free 账户）'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -80,6 +76,7 @@ jobs:
       - *preflight
       - name: Publish confirmed build
         env:
+          GUJI_SPEECH_PLAN: ${{ vars.GUJI_SPEECH_PLAN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -87,7 +84,7 @@ jobs:
           : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
           cd "$RUNNER_TEMP/island"
           plan=disabled
-          if [[ "${{ inputs.workers_free }}" == "true" ]]; then plan=workers-free; fi
+          if [[ "$GUJI_SPEECH_PLAN" == "workers-free" ]]; then plan=workers-free; fi
           echo "语音服务模式：$plan" >> "$GITHUB_STEP_SUMMARY"
           "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --var "SPEECH_PLAN:$plan" | tee "$RUNNER_TEMP/deploy.log"
           echo "已发布到 https://guji-island.online/" >> "$GITHUB_STEP_SUMMARY"

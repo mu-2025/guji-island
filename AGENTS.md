@@ -26,4 +26,4 @@
 - L2/L3 写明范围，L3 补充专项验证、风险和回退。不得删减断言、擅自刷新基准或放宽检查来通过 CI。
 - 提交前按 [贡献指南](CONTRIBUTING.md) 运行 `pnpm test`、`pnpm check:collection`、`pnpm build`、`pnpm build:lite`、`python3 scripts/check_public.py --paths` 和 `git diff --cached --check`。界面改动使用独立测试档案验收横屏、竖屏和小屏滚动，核对无密钥时的操作。只用合成数据复现问题。
 - 发布前核对实际提交清单、提交者邮箱、文本中的隐私字段及二进制素材来源。私人数据应独立备份，不要清空用户浏览器数据或覆盖现有备份。
-- 维护者与外部贡献者均走 PR。等待 `island-ci` 和 `island-pr` 通过并解决评审讨论。零强制审批，有合并权限的作者可以自行 Squash 合并。合入后核对主线构建及产物。仅仓库所有者能正式发布。Agent 代为触发 Cloudflare 必须先取得该目标版本的明确授权，运行即发布，无二次审批，详见[构建和发布](docs/releases.md)。
+- 维护者与外部贡献者均走 PR。等待 `island-ci` 和 `island-pr` 通过并解决评审讨论。零强制审批，有合并权限的作者可以自行 Squash 合并。合入后核对主线构建及产物。仅仓库所有者能正式发布。Agent 代为触发 Cloudflare 必须先取得该目标版本的明确授权，运行即发布，无二次审批。语音模式沿用生产环境配置，日常发布不查套餐、不再询问是否为 Workers Free。详见[构建和发布](docs/releases.md)。
