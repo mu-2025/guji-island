@@ -36,9 +36,14 @@ export type Charge = {
   reason: PowerReason;
   ahead: string[];
 };
+export type Supply = {
+  id: string;
+  supplied: number;
+  status: "measured" | "disconnected" | "missing" | "hidden" | "unavailable";
+};
 export type PowerBill = {
   minute: number;
-  sources: { id: string; supplied: number }[];
+  sources: Supply[];
   supply: number;
   remaining: number;
   charges: Charge[];

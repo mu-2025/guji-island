@@ -220,6 +220,63 @@ try {
   assert(cutTrail.some((t) => t.entry?.title === "断开冷藏箱"));
   assert(!cutTrail.some((t) => t.entry?.title.includes("微风")));
 
+  // Contemporaneous settings are not automatically causes. A zero
+  // reading is different from a source the meter could not sample at all.
+  const selected = adjust(startNight(), { op: "priority", first: "catch.chilled" });
+  const outage = stepNight(adjust(selected, { op: "wind", level: 0 }));
+  const chain = ({ next, record }) =>
+    causes(next.world.history, record.cause).flatMap((t) => (t.kind === "entry" ? [t.entry] : []));
+  assert.equal(outage.record.bill.sources[0].status, "measured");
+  assert(chain(outage).some((e) => e.title === "风停了"));
+  assert(!chain(outage).some((e) => e.title === "冷藏优先"));
+  assert(chain(stepNight(selected)).some((e) => e.title === "冷藏优先"));
+  assert(
+    !chain(stepNight(adjust(selected, { op: "wind", level: 2 }))).some((e) => e.title === "冷藏优先"),
+  );
+  for (const [status, reason] of [
+    ["disconnected", "电源已断开"],
+    ["hidden", "电源不可见"],
+    ["missing", "未找到电源"],
+    ["unavailable", "没有有效功率"],
+  ]) {
+    const night = structuredClone(selected);
+    const world = night.world;
+    const mill = one(world, "mill");
+    if (status === "disconnected") world.circuit.sources[0].connected = false;
+    if (status === "hidden") mill.data.visible = false;
+    if (status === "missing") world.entities = world.entities.filter((e) => e !== mill);
+    if (status === "unavailable") {
+      mill.data.windRotor = false;
+      mill.data.power = "unknown";
+    }
+    const result = stepNight(night);
+    assert.deepEqual(result.record.bill.sources, [{ id: "mill", supplied: 0, status }]);
+    assert(chain(result).some((e) => e.why.includes(reason)));
+    assert(!chain(result).some((e) => e.title === "微风" || e.title === "冷藏优先"));
+    assert.equal(result.record.lost, 4);
+  }
+  const mixed = startNight();
+  mixed.world.circuit.sources[0].connected = false;
+  put(mixed.world, "mill", 8, "spare", { power: 1 });
+  mixed.world.circuit.sources.push({ id: "spare", capacity: 1, connected: true });
+  const supplied = stepNight(mixed);
+  assert.equal(supplied.record.bill.supply, 1);
+  assert(!chain(supplied).some((e) => e.title === "微风"));
+  assert(chain(supplied).some((e) => e.title.includes("让位给路灯")));
+  const paused = adjust(startNight(), { op: "wire", port: "catch.chilled", device: null });
+  act(paused.world, {
+    op: "relate",
+    id: "hold",
+    control: {
+      to: "catch.chilled",
+      value: true,
+      when: [{ read: "sky.night", op: "eq", value: true }],
+    },
+  });
+  const denied = stepNight(paused);
+  assert.equal(denied.record.bill.charges[1].rule, "hold");
+  assert(!chain(denied).some((e) => e.rule === "hold"));
+  assert(chain(denied).some((e) => e.title === "断开冷藏箱"));
   await store.open();
   const book = { id: "world", world: structuredClone(w) };
   const pin = store.capture(book, "checkpoint");

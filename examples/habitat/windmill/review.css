@@ -147,7 +147,7 @@
   .review-row label,
   .review-actions label {
     justify-content: space-between;
-    flex: 1;
+    flex: 1 0 100%;
   }
   .wind-trail {
     padding-left: 7px;

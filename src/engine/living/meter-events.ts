@@ -1,6 +1,12 @@
 import type { Charge, PowerBill } from "../../contracts/electricity";
-import { one, trace, type World } from "../types";
+import { attr, one, trace, type World } from "../types";
 
+const sourceLabels = {
+  missing: "未找到电源",
+  disconnected: "电源已断开",
+  hidden: "电源不可见",
+  unavailable: "没有有效功率",
+};
 const reasons = {
   running: "获得供电",
   disconnected: "接线已断开",
@@ -21,16 +27,42 @@ export function recordMeter(w: World, bill: PowerBill) {
   const scriptedWind =
     w.laws.some((l) => l.on && l.layers?.some((a) => !a.id && a.values.wind != null)) &&
     !w.programs?.some((p) => p.won && p.spec.to === "sky.wind");
+  // A disconnected or hidden source never contributed a power sample.
+  // The wind can only explain the output of a rotor that was actually read.
+  const parents: number[] = [];
+  let unknown = false;
+  for (const sample of bill.sources) {
+    if (sample.status !== "measured") continue;
+    const source = one(w, sample.id);
+    const path = sample.id + ".power";
+    if (source && attr(source, "windRotor")) {
+      if (scriptedWind) unknown = true;
+      else if (evidence[path]) parents.push(evidence[path]);
+    } else {
+      const owner = w.programs?.find((p) => p.won && p.spec.to === path);
+      if (owner?.event) parents.push(owner.event);
+      else if (
+        w.laws.some((l) => l.on && l.layers?.some((a) => a.id === sample.id && a.values.power != null))
+      )
+        unknown = true;
+    }
+  }
   const supply = trace(w, {
     title: "本分钟可供电 " + bill.supply + " 单位",
     source: "nature",
     actors: [],
-    basis: scriptedWind || bill.sources.length > 5 ? "unknown" : "observed",
-    parents: scriptedWind ? [] : ids(bill.sources.map((s) => evidence[s.id + ".power"])),
+    basis: unknown || new Set(parents).size > 5 ? "unknown" : "observed",
+    parents,
     en: "Available electricity: " + bill.supply + ".",
     why:
-      bill.sources.map((s) => (one(w, s.id)?.name ?? s.id) + " 供电 " + s.supplied).join("，") ||
-      "没有已接入的电源",
+      bill.sources
+        .map(
+          (s) =>
+            (one(w, s.id)?.name ?? s.id) +
+            " · " +
+            (s.status === "measured" ? "供电 " + s.supplied : sourceLabels[s.status]),
+        )
+        .join("，") || "没有已接入的电源",
   });
   const label = (row: Charge) => one(w, row.device)?.name ?? row.port;
   const rows = [...bill.charges].sort((a, b) => b.received - a.received);
@@ -40,19 +72,25 @@ export function recordMeter(w: World, bill: PowerBill) {
   for (const row of rows.slice(0, 12)) {
     const [target, field] = row.port.split(".");
     const name = label(row);
-    const program = w.programs?.find((p) => p.id === row.rule);
+    // Priority matters only to competitors. An outage cannot be explained
+    // by which appliance would have won a unit had one been available.
+    const contested = row.reason === "yielded" || rows.some((other) => other.ahead.includes(row.port));
+    const program =
+      contested || row.reason === "paused" ? w.programs?.find((p) => p.id === row.rule) : undefined;
     const before = row.ahead.map((p) => bill.charges.find((r) => r.port === p)!);
     const parents = ids([
       ...before.map((r) => evidence[r.port]),
       row.requested ? supply.no : undefined,
       program?.event,
-      !program && row.requested ? evidence[target + ".priority_" + field] : undefined,
-      evidence[target + ".wire_" + field],
+      !program && contested ? evidence[target + ".priority_" + field] : undefined,
+      row.received || contested || row.reason === "disconnected"
+        ? evidence[target + ".wire_" + field]
+        : undefined,
     ]);
     const choice = trace(w, {
       source: "system",
       actors: [target],
-      rule: row.rule,
+      rule: program?.id,
       parents,
       basis:
         parents.length > 5 ||
@@ -66,9 +104,8 @@ export function recordMeter(w: World, bill: PowerBill) {
       en: "Requested " + row.requested + ", received " + row.received + ".",
       why:
         (program ? program.name + " · " : "") +
-        "优先级 " +
-        row.priority +
-        "，申请 " +
+        (contested ? "优先级 " + row.priority + "，" : "") +
+        "申请 " +
         row.requested +
         "，实得 " +
         row.received +

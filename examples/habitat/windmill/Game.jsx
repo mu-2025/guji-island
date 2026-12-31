@@ -14,7 +14,7 @@ import {
   GitBranch,
   ChevronRight,
 } from "lucide-react";
-import { clock } from "../../../src/engine/types";
+import { clock, sky } from "../../../src/engine/types";
 import { RelationWorkshop } from "../../../src/ui/RelationWorkshop";
 import { adjust, readings, dusk, length, stepNight } from "./scenario";
 import { NightScene } from "./Landscape";
@@ -77,6 +77,7 @@ export function NightGame({ exit }) {
     report("");
   }
   const latest = records.at(-1);
+  const wind = sky(w).wind;
   const loss = records.findLastIndex((r) => r.lost > 0);
   return (
     <main className="night">
@@ -127,7 +128,7 @@ export function NightGame({ exit }) {
             </div>
             <span className="night-wind">
               <Wind />
-              {latest ? ["停风", "微风", "强风"][latest.bill.supply] : "入夜"}
+              {latest ? (wind <= 0 ? "停风" : wind < 2 / 3 ? "微风" : "强风") : "入夜"}
             </span>
           </div>
           <div className="night-stats">

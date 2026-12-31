@@ -3,7 +3,7 @@ import { attr, cap, isNight, num, one, visible, type World } from "../types";
 import { offers } from "./semantics";
 import { recordMeter } from "./meter-events";
 
-import type { Circuit, Outlet, Charge, PowerBill } from "../../contracts/electricity";
+import type { Circuit, Outlet, Charge, PowerBill, Supply } from "../../contracts/electricity";
 
 export const port = (line: Pick<Outlet, "target" | "field">) => line.target + "." + line.field;
 const units = (n: number) => Number.isSafeInteger(n) && n > 0 && n <= 10000;
@@ -91,11 +91,15 @@ function request(w: World, load: Outlet): Charge {
 // A port runs for the whole minute or draws nothing. Leftovers do not accumulate.
 export function allocatePower(w: World, c: Circuit): PowerBill {
   validateCircuit(c);
-  const sources = c.sources.map(({ id, capacity, connected }) => {
+  const sources = c.sources.map(({ id, capacity, connected }): Supply => {
     const e = one(w, id);
-    const output = e && connected && visible(e) ? attr(e, "power") : 0;
-    const rate = typeof output === "number" && Number.isFinite(output) ? cap(output, 0, 1) : 0;
-    return { id, supplied: Math.floor(rate * capacity) };
+    if (!e) return { id, supplied: 0, status: "missing" };
+    if (!connected) return { id, supplied: 0, status: "disconnected" };
+    if (!visible(e)) return { id, supplied: 0, status: "hidden" };
+    const output = attr(e, "power");
+    if (typeof output !== "number" || !Number.isFinite(output))
+      return { id, supplied: 0, status: "unavailable" };
+    return { id, supplied: Math.floor(cap(output, 0, 1) * capacity), status: "measured" };
   });
   const supply = sources.reduce((sum, s) => sum + s.supplied, 0);
   const charges = c.loads.map((l) => request(w, l));
