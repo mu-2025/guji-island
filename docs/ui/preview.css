@@ -1,0 +1,80 @@
+html,
+body {
+  height: auto;
+  overflow: visible;
+}
+body {
+  background: #f5f7ee;
+}
+#preview {
+  max-width: 900px;
+  margin: auto;
+  padding: clamp(12px, 4vw, 36px);
+  display: grid;
+  gap: 18px;
+}
+#preview .preview-header,
+#preview .actions-preview,
+#preview h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#preview .preview-header {
+  justify-content: space-between;
+  padding: 24px;
+  border-radius: 26px;
+  background: linear-gradient(115deg, #ebf5df, #c7efea);
+}
+#preview .preview-header small {
+  color: var(--teal);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+#preview h1 {
+  margin: 7px 0;
+  font-size: 32px;
+}
+#preview .preview-header p,
+#preview footer {
+  font-size: 13px;
+  color: var(--dim);
+}
+#preview .samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+}
+#preview .shelf {
+  width: auto;
+  margin: 0;
+  padding: 21px;
+  border: 1px solid var(--line);
+  overflow: visible;
+  font-size: 14px;
+}
+#preview h2 svg {
+  color: var(--teal);
+}
+#preview code {
+  color: var(--dim);
+  font-size: 12px;
+  margin-top: 6px;
+}
+#preview h3 {
+  margin: 22px 0 12px;
+}
+#preview .built-in {
+  padding: 14px 0;
+}
+#preview .setting-main p {
+  margin: 0;
+}
+#preview output {
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 14px;
+}
