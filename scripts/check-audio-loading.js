@@ -47,6 +47,7 @@ async (page) => {
     };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.duration > 40) window.music = this.context;
       window.played.push([this.buffer.duration, performance.now()]);
       this.disconnect();
       return start.apply(this, args);
@@ -91,6 +92,8 @@ async (page) => {
   await button("重试声音").click();
   await button("重试声音").waitFor({ state: "hidden" });
   await button("关闭").click();
+  if (await page.evaluate(() => window.music.state !== "suspended"))
+    throw Error("Loading or retrying audio resumed a paused island");
   const box = page.locator(".compose textarea");
   const command = async (text) => {
     const prev = await page.locator(".answer strong").innerText();

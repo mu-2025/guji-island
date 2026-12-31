@@ -12,11 +12,13 @@ try {
   const effects = [voice("Albert"), voice("Bells"), voice("Zarvox")];
   const online = voice("Jenny Natural", false);
   let voices = [];
-  const spoken = [], errors = [];
+  const spoken = [], errors = [], playback = [];
   let prompts = 0;
   const synth = Object.assign(new EventTarget(), {
     getVoices: () => voices,
     speak: (utterance) => spoken.push(utterance),
+    pause: () => playback.push("pause"),
+    resume: () => playback.push("resume"),
   });
   globalThis.document = new EventTarget();
   globalThis.SpeechSynthesisUtterance = class {};
@@ -24,14 +26,21 @@ try {
     speechSynthesis: synth, SpeechSynthesisUtterance, setTimeout, clearTimeout,
     confirm: () => { prompts++; return false; },
   });
-  const { readAloud, restoreTone, silence } = await server.ssrLoadModule("/src/bridge/reader.ts");
+  const { readAloud, restoreTone, silence, pauseReading } = await server.ssrLoadModule("/src/bridge/reader.ts");
   const read = (slow = false) => readAloud("The weather changed from clear to storm.", slow, (s) => errors.push(s));
   const first = read();
+  pauseReading(true);
   voices = [...effects, online, voice("Samantha"), voice("Daniel", true, "en_GB"),
     voice("Karen", true, "en-AU"), voice("Samantha (Enhanced)"), voice("Ava", true, "fr-FR")];
   synth.dispatchEvent(new Event("voiceschanged"));
   await first;
+  assert.equal(spoken.length, 0);
+  pauseReading(false);
   assert.equal(spoken.at(-1).voice.name, "Samantha (Enhanced)");
+  pauseReading(true);
+  pauseReading(false);
+  assert.deepEqual(playback, ["pause", "resume"]);
+  assert.equal(spoken.length, 1);
   spoken.at(-1).onend();
   restoreTone("warm");
   await read(true);

@@ -30,7 +30,7 @@ import {
 import { useAudioFailure } from "../audio/bundled";
 import { useVoiceMode, setVoiceMode } from "../audio/voice";
 import { dictation } from "../bridge/whisper";
-import { preparePrompts } from "../bridge/reader";
+import { pauseReading, preparePrompts } from "../bridge/reader";
 import type { Game } from "../engine/game";
 import { isNight, sky } from "../engine/types";
 import { lite } from "../edition";
@@ -212,6 +212,7 @@ export function IslandAudio({ g }: { g: Game }) {
   const { weather, wind } = sky(g.w);
   const night = isNight(g.w.minute);
   const quiet = g.arriving || g.recording || !!g.reel;
+  const paused = g.speed === 0;
   useEffect(() => {
     window.addEventListener("pointerdown", unlockSound);
     window.addEventListener("keydown", unlockSound);
@@ -224,8 +225,9 @@ export function IslandAudio({ g }: { g: Game }) {
     };
   }, []);
   useLayoutEffect(() => {
-    landscape(weather, wind, night, quiet);
-  }, [weather, wind, night, quiet]);
+    landscape(weather, wind, night, quiet, paused);
+  }, [weather, wind, night, quiet, paused]);
+  useLayoutEffect(() => pauseReading(paused), [paused]);
   useEffect(() => {
     if (!lite || g.arriving) return;
     unlockSound();
