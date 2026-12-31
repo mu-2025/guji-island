@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ChevronDown,
@@ -23,6 +23,7 @@ import type { Draft } from "../repair/types";
 import { stamp } from "../engine/types";
 import { Capacity, gotoInput } from "./Atlas";
 import { Btn, labels } from "./controls";
+import { Highlight } from "./primitives/Highlight";
 import { Suggestion } from "./Learning";
 import { Listen } from "./Reader";
 import { SavedVoice } from "./VoiceTracks";
@@ -30,27 +31,6 @@ import animation from "./guji-home.webp";
 import still from "./guji-still.webp";
 
 type ChatFilter = "all" | "replay" | "repair" | "chat";
-
-function Mark({ text, needle }: { text: string; needle: string }) {
-  if (!needle) return <>{text}</>;
-  const lower = text.toLowerCase();
-  const parts: ReactNode[] = [];
-  let start = 0;
-  let at = lower.indexOf(needle);
-  while (at !== -1) {
-    if (at > start) parts.push(text.slice(start, at));
-    parts.push(
-      <mark key={at} className="chat-mark">
-        {text.slice(at, at + needle.length)}
-      </mark>,
-    );
-    start = at + needle.length;
-    at = lower.indexOf(needle, start);
-  }
-  if (!parts.length) return <>{text}</>;
-  parts.push(text.slice(start));
-  return <>{parts}</>;
-}
 
 // Only the active portrait plays the home animation. History uses its resting pose.
 export function ChatPortrait() {
@@ -80,7 +60,7 @@ function Unfinished({
       {drafts.map((d) => (
         <div className="paper unfinished" key={d.id}>
           <p lang="en">
-            <Mark text={d.request} needle={needle} />
+            <Highlight text={d.request} needle={needle} />
           </p>
           <div className="split">
             <button className="link" onClick={() => g.repair.open(d)}>
@@ -150,7 +130,7 @@ function Turn({
         )}
       </div>
       <div className="bubble mine" lang="en">
-        <Mark text={item.request} needle={needle} />
+        <Highlight text={item.request} needle={needle} />
       </div>
       <div className="chat-tools">
         {available(g.w, g.snapshots, item) && (
@@ -193,11 +173,11 @@ function Turn({
         <img src={still} alt="咕叽" />
         <div className="bubble theirs">
           <div lang="en">
-            <Mark text={item.answer} needle={needle} />
+            <Highlight text={item.answer} needle={needle} />
           </div>
           {g.cn && item.cn && (
             <p>
-              <Mark text={item.cn} needle={needle} />
+              <Highlight text={item.cn} needle={needle} />
             </p>
           )}
         </div>

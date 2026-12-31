@@ -153,7 +153,7 @@ html[data-layout] .rehearsal.reply-context > div {
   color: var(--dim);
   font-weight: 500;
 }
-.event-mark {
+.search-mark {
   background: #ffe39a;
   color: inherit;
   border-radius: 4px;
