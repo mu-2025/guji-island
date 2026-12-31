@@ -67,6 +67,77 @@
   width: 34px;
   height: 34px;
 }
+.chat-filter {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 7px 12px 8px;
+  border-bottom: 1px solid var(--line);
+  background: #fffef7;
+}
+.chat-filter .chat-search {
+  margin: 0;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+  gap: 6px;
+}
+.chat-filter .chat-search input {
+  font-size: 14px;
+}
+.chat-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.chat-search-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--dim);
+}
+.chat-search-clear:hover {
+  background: #e6efe9;
+  color: var(--teal);
+}
+.chat-filter .chat-filters {
+  margin: 0;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+}
+.chat-filter .chat-filters button {
+  flex: 1 1 auto;
+  padding: 5px 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.chat-filter .chat-filters button[aria-pressed="true"] {
+  background: #fffefa;
+  color: var(--teal);
+  font-weight: 650;
+  box-shadow: 0 1px 4px #1d574a1c;
+}
+.chat-result {
+  flex: none;
+  padding: 7px 17px 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+.chat-empty {
+  margin: 18px 0;
+  color: var(--dim);
+  text-align: center;
+}
+.chat-mark {
+  background: #ffe39a;
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 1px;
+}
 .chat-scroll {
   overflow: auto;
   overscroll-behavior: contain;
@@ -223,6 +294,12 @@
     width: 31px;
     height: 31px;
   }
+  .chat-filter {
+    padding: 6px 8px 7px;
+  }
+  .chat-result {
+    padding-inline: 11px;
+  }
   .guji-message {
     gap: 4px;
   }
@@ -240,6 +317,16 @@
   .chat-head img {
     width: 32px;
     height: 32px;
+  }
+  html[data-layout="landscape"] .chat-filter {
+    padding: 4px 8px 5px;
+    gap: 4px;
+  }
+  html[data-layout="landscape"] .chat-filter .chat-search {
+    padding: 3px 8px;
+  }
+  html[data-layout="landscape"] .chat-filter .chat-filters button {
+    padding: 3px 4px;
   }
   .chat {
     max-height: 65dvh;

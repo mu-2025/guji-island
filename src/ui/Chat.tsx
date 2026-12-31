@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ChevronDown,
@@ -8,15 +8,18 @@ import {
   Mic,
   Pencil,
   Reply,
+  Search,
   Sparkles,
   Volume2,
   Wrench,
+  X,
 } from "lucide-react";
 import { lite } from "../edition";
 import { useConnection } from "../bridge/browserAI";
 import { canStudy, type Entry } from "../bridge/english";
 import { available } from "../cinema/memory";
 import type { Game, Task } from "../engine/game";
+import type { Draft } from "../repair/types";
 import { stamp } from "../engine/types";
 import { Capacity, gotoInput } from "./Atlas";
 import { Btn, labels } from "./controls";
@@ -25,6 +28,29 @@ import { Listen } from "./Reader";
 import { SavedVoice } from "./VoiceTracks";
 import animation from "./guji-home.webp";
 import still from "./guji-still.webp";
+
+type ChatFilter = "all" | "replay" | "repair" | "chat";
+
+function Mark({ text, needle }: { text: string; needle: string }) {
+  if (!needle) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const parts: ReactNode[] = [];
+  let start = 0;
+  let at = lower.indexOf(needle);
+  while (at !== -1) {
+    if (at > start) parts.push(text.slice(start, at));
+    parts.push(
+      <mark key={at} className="chat-mark">
+        {text.slice(at, at + needle.length)}
+      </mark>,
+    );
+    start = at + needle.length;
+    at = lower.indexOf(needle, start);
+  }
+  if (!parts.length) return <>{text}</>;
+  parts.push(text.slice(start));
+  return <>{parts}</>;
+}
 
 // Only the active portrait plays the home animation. History uses its resting pose.
 export function ChatPortrait() {
@@ -36,14 +62,26 @@ export function ChatPortrait() {
   );
 }
 
-function Unfinished({ g }: { g: Game }) {
-  if (!g.book.unfinished?.length) return null;
+function Unfinished({
+  g,
+  drafts,
+  needle,
+  forceOpen,
+}: {
+  g: Game;
+  drafts: Draft[];
+  needle: string;
+  forceOpen?: boolean;
+}) {
+  if (!drafts.length) return null;
   return (
-    <details className="chat-drafts">
-      <summary>未完成的创作（{g.book.unfinished.length}）</summary>
-      {g.book.unfinished.map((d) => (
+    <details className="chat-drafts" open={forceOpen ? true : undefined}>
+      <summary>未完成的创作（{drafts.length}）</summary>
+      {drafts.map((d) => (
         <div className="paper unfinished" key={d.id}>
-          <p lang="en">{d.request}</p>
+          <p lang="en">
+            <Mark text={d.request} needle={needle} />
+          </p>
           <div className="split">
             <button className="link" onClick={() => g.repair.open(d)}>
               <Wrench size={14} />
@@ -73,11 +111,13 @@ function Turn({
   item,
   index,
   connected,
+  needle,
 }: {
   g: Game;
   item: Entry;
   index: number;
   connected: boolean;
+  needle: string;
 }) {
   const [expanded, expand] = useState(false);
   const [original, showOriginal] = useState(false);
@@ -94,7 +134,7 @@ function Turn({
   const voice = item.origin === "voice";
   const reply = study && item.replyOnly && connected;
   return (
-    <article ref={turn} className="chat-turn">
+    <article ref={turn} className="chat-turn" data-archive>
       <div
         className="chat-meta"
         title={[item.via, item.seconds != null && item.seconds.toFixed(1) + "s"]
@@ -110,7 +150,7 @@ function Turn({
         )}
       </div>
       <div className="bubble mine" lang="en">
-        {item.request}
+        <Mark text={item.request} needle={needle} />
       </div>
       <div className="chat-tools">
         {available(g.w, g.snapshots, item) && (
@@ -152,8 +192,14 @@ function Turn({
       <div className="guji-message">
         <img src={still} alt="咕叽" />
         <div className="bubble theirs">
-          <div lang="en">{item.answer}</div>
-          {g.cn && item.cn && <p>{item.cn}</p>}
+          <div lang="en">
+            <Mark text={item.answer} needle={needle} />
+          </div>
+          {g.cn && item.cn && (
+            <p>
+              <Mark text={item.cn} needle={needle} />
+            </p>
+          )}
         </div>
         <Listen g={g} text={item.answer} label={"朗读回复 " + (index + 1)} />
       </div>
@@ -203,7 +249,60 @@ export function Chat({ g }: { g: Game }) {
   const connection = useConnection();
   const list = useRef<HTMLDivElement>(null);
   const [following, follow] = useState(true);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ChatFilter>("all");
   const archive = g.w.archive;
+  const needle = query.trim().toLowerCase();
+  const searching = !!needle || filter !== "all";
+  const drafts = lite ? [] : (g.book.unfinished ?? []);
+  const matchedDrafts =
+    filter === "all" || filter === "repair"
+      ? drafts.filter((d) => !needle || d.request.toLowerCase().includes(needle))
+      : [];
+  const rows = archive.map((item, i) => ({ item, i, index: archive.length - i - 1 }));
+  const filteredTurns =
+    filter === "repair"
+      ? []
+      : rows.filter(({ item }) => {
+          if (filter === "replay" && !available(g.w, g.snapshots, item)) return false;
+          if (filter === "chat" && !item.replyOnly) return false;
+          if (!needle) return true;
+          return (
+            item.request.toLowerCase().includes(needle) ||
+            item.answer.toLowerCase().includes(needle) ||
+            (g.cn && (item.cn || "").toLowerCase().includes(needle))
+          );
+        });
+  const shown = filteredTurns.length + matchedDrafts.length;
+  const countText =
+    filter === "repair"
+      ? `找到 ${matchedDrafts.length} 条待修复创作`
+      : filteredTurns.length
+        ? `找到 ${filteredTurns.length} 条对话` +
+          (matchedDrafts.length ? `，另有 ${matchedDrafts.length} 条待修复创作` : "")
+        : `找到 ${matchedDrafts.length} 条待修复创作`;
+  const emptyText =
+    filter === "repair"
+      ? needle
+        ? "没有匹配的待修复创作。"
+        : "没有待修复的创作。"
+      : filter === "replay"
+        ? "没有匹配的可回放对话。"
+        : filter === "chat"
+          ? "没有匹配的纯问答。"
+          : "没有找到匹配的对话。";
+  const filters: [ChatFilter, string][] = lite
+    ? [
+        ["all", "全部"],
+        ["replay", "有回放"],
+        ["chat", "纯问答"],
+      ]
+    : [
+        ["all", "全部"],
+        ["replay", "有回放"],
+        ["repair", "待修复"],
+        ["chat", "纯问答"],
+      ];
   // A rotation or a growing input can resize the viewport without a new turn.
   useLayoutEffect(() => {
     if (!following) return;
@@ -220,6 +319,18 @@ export function Chat({ g }: { g: Game }) {
     const el = list.current!;
     if (following) el.scrollTop = el.scrollHeight;
   }, [following, latest, pending, pending?.heard, g.cn, g.active, g.active?.heard, g.recording]);
+  useLayoutEffect(() => {
+    follow(!searching);
+  }, [searching]);
+  useLayoutEffect(() => {
+    if (!searching) return;
+    const el = list.current;
+    if (!el) return;
+    const turns = el.querySelectorAll<HTMLElement>(".chat-turn[data-archive]");
+    const last = turns[turns.length - 1];
+    if (last) last.scrollIntoView({ block: "nearest" });
+    else el.scrollTop = 0;
+  }, [searching, needle, filter]);
   return (
     <section id="conversation" className="chat shell" aria-label={labels.log}>
       <div className="chat-head">
@@ -234,17 +345,57 @@ export function Chat({ g }: { g: Game }) {
         />
         <Btn icon={ChevronDown} label="收起对话" cls="fold-chat" fire={() => g.panel()} />
       </div>
+      <div className="chat-filter">
+        <label className="search chat-search">
+          <Search size={15} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="搜索对话"
+            placeholder="搜索指令或回复"
+          />
+          {query && (
+            <button
+              type="button"
+              className="chat-search-clear"
+              aria-label="清除搜索"
+              onClick={() => setQuery("")}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </label>
+        <div className="options chat-filters" role="group" aria-label="筛选对话">
+          {filters.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {searching && shown > 0 && (
+        <div className="chat-result" role="status" aria-live="polite">
+          {countText}
+        </div>
+      )}
       <div
         className="chat-scroll"
         ref={list}
         role="log"
         aria-label="对话内容"
         onScroll={(e) => {
+          if (searching) return;
           const el = e.currentTarget;
           follow(el.scrollHeight - el.scrollTop - el.clientHeight < 28);
         }}
       >
-        {!archive.length && !g.active && (
+        {!archive.length && !g.active && !searching && (
           <div className="guji-message">
             <img src={still} alt="咕叽" />
             <div className="bubble theirs">
@@ -253,22 +404,29 @@ export function Chat({ g }: { g: Game }) {
             </div>
           </div>
         )}
-        {archive.map((item, i) => (
+        {searching && shown === 0 && <p className="chat-empty">{emptyText}</p>}
+        {filteredTurns.map(({ item, i, index }) => (
           <Turn
             key={i + "-" + item.time + "-" + item.request.slice(0, 42)}
             g={g}
             item={item}
-            index={archive.length - i - 1}
+            index={index}
             connected={!lite || !!connection}
+            needle={needle}
           />
         ))}
-        {!lite && <Unfinished g={g} />}
-        {g.active && <Pending g={g} job={g.active} />}
-        {g.queue.map((job, i) => (
-          <Pending key={i} g={g} job={job} />
-        ))}
+        {!lite && (
+          <Unfinished
+            g={g}
+            drafts={matchedDrafts}
+            needle={needle}
+            forceOpen={filter === "repair" || !!needle}
+          />
+        )}
+        {!searching && g.active && <Pending g={g} job={g.active} />}
+        {!searching && g.queue.map((job, i) => <Pending key={i} g={g} job={job} />)}
       </div>
-      {!following && (
+      {!following && !searching && (
         <button className="chat-latest" onClick={() => follow(true)}>
           <ArrowDown size={14} />
           回到最新
