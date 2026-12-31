@@ -1,0 +1,548 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type { Game } from "../engine/game";
+import { sky, skies, stamp } from "../engine/types";
+import { captureAudio, useSound } from "../audio/mix";
+import { baseName, drawWatermark, type PhotoInfo } from "./watermark";
+import "./clip.css";
+
+type ClipResult = { blob: Blob; ext: "mp4" | "webm"; hasAudio: boolean; seconds: number };
+type ClipOptions = {
+  seconds: number;
+  includeAudio: boolean;
+  watermark: boolean;
+  caption: string;
+  info: PhotoInfo;
+  onProgress?: (progress: number) => void;
+};
+type ClipSession = {
+  done: Promise<ClipResult | null>;
+  stop: () => void;
+  cancel: () => void;
+};
+
+function pickMime(audio: boolean) {
+  const types = audio
+    ? [
+        "video/mp4;codecs=avc1.420028,mp4a.40.2",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+        "video/mp4",
+      ]
+    : [
+        "video/mp4;codecs=avc1.420028",
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+        "video/mp4",
+      ];
+  return types.find((type) => MediaRecorder.isTypeSupported(type));
+}
+
+function targetSize(source: HTMLCanvasElement) {
+  const scale = Math.min(1, 1280 / source.width);
+  return {
+    width: Math.max(2, Math.round((source.width * scale) / 2) * 2),
+    height: Math.max(2, Math.round((source.height * scale) / 2) * 2),
+  };
+}
+
+function startClip(source: HTMLCanvasElement, opt: ClipOptions): ClipSession {
+  let resolveDone!: (value: ClipResult | null) => void;
+  let rejectDone!: (reason: Error) => void;
+  const done = new Promise<ClipResult | null>((resolve, reject) => {
+    resolveDone = resolve;
+    rejectDone = reject;
+  });
+  const idle: ClipSession = { done, stop: () => {}, cancel: () => {} };
+  if (!window.MediaRecorder || !source.captureStream) {
+    rejectDone(Error("这个浏览器不支持录制视频，建议用 Chrome 打开游戏。"));
+    return idle;
+  }
+  if (!source.width || !source.height) {
+    rejectDone(Error("画面还没有准备好，请稍候再试。"));
+    return idle;
+  }
+  const canvas = document.createElement("canvas");
+  const size = targetSize(source);
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    rejectDone(Error("无法创建视频画面。"));
+    return idle;
+  }
+  const stream = canvas.captureStream(30);
+  let audio: ReturnType<typeof captureAudio>;
+  try {
+    audio = opt.includeAudio ? captureAudio() : undefined;
+  } catch {
+    audio = undefined;
+  }
+  if (audio) for (const track of audio.stream.getAudioTracks()) stream.addTrack(track);
+  const mimeType = pickMime(!!audio);
+  if (!mimeType) {
+    audio?.stop();
+    stream.getTracks().forEach((track) => track.stop());
+    rejectDone(Error("这个浏览器暂不支持保存视频。"));
+    return idle;
+  }
+  const chunks: Blob[] = [];
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 6_000_000,
+      ...(audio ? { audioBitsPerSecond: 128_000 } : {}),
+    });
+  } catch {
+    audio?.stop();
+    stream.getTracks().forEach((track) => track.stop());
+    rejectDone(Error("这个浏览器不支持录制视频，建议用 Chrome 打开游戏。"));
+    return idle;
+  }
+  let raf = 0;
+  let timer = 0;
+  let startedAt = performance.now();
+  let settled = false;
+  let keep = false;
+  let cancelled = false;
+
+  const cleanup = () => {
+    cancelAnimationFrame(raf);
+    window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", hidden);
+    audio?.stop();
+    stream.getTracks().forEach((track) => track.stop());
+  };
+  const settle = (value: ClipResult | null, error?: Error) => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    if (error) rejectDone(error);
+    else resolveDone(value);
+  };
+  const fail = (error: Error) => {
+    if (settled) return;
+    cancelled = true;
+    keep = false;
+    if (recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        /* The recorder is already shutting down. */
+      }
+    }
+    settle(null, error);
+  };
+  const hidden = () => {
+    if (document.hidden) fail(Error("录制中断，请保持页面在前台。"));
+  };
+  const finalize = () => {
+    if (settled) return;
+    if (!keep || cancelled) {
+      settle(null);
+      return;
+    }
+    const blob = new Blob(chunks, { type: mimeType.split(";")[0] });
+    if (!blob.size) {
+      settle(null, Error("没有录到画面，请重试。"));
+      return;
+    }
+    settle({
+      blob,
+      ext: mimeType.includes("mp4") ? "mp4" : "webm",
+      hasAudio: !!audio && audio.stream.getAudioTracks().length > 0,
+      seconds: Math.max(0.1, (performance.now() - startedAt) / 1000),
+    });
+  };
+  const stop = () => {
+    if (settled) return;
+    keep = true;
+    cancelAnimationFrame(raf);
+    window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", hidden);
+    if (recorder.state === "inactive") finalize();
+    else {
+      try {
+        recorder.stop();
+      } catch {
+        fail(Error("录制失败，请重试。"));
+      }
+    }
+  };
+  const cancel = () => {
+    if (settled) return;
+    cancelled = true;
+    keep = false;
+    if (recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        /* The recorder is already shutting down. */
+      }
+    }
+    settle(null);
+  };
+  const draw = () => {
+    if (settled) return;
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    if (opt.watermark) drawWatermark(ctx, canvas.width, canvas.height, opt.info, opt.caption);
+    raf = requestAnimationFrame(draw);
+  };
+  const tick = () => {
+    if (settled || cancelled) return;
+    const progress = Math.min(1, (performance.now() - startedAt) / (opt.seconds * 1000));
+    opt.onProgress?.(progress);
+    if (progress >= 1) {
+      stop();
+      return;
+    }
+    timer = window.setTimeout(tick, 100);
+  };
+  recorder.ondataavailable = (event) => {
+    if (event.data.size) chunks.push(event.data);
+  };
+  recorder.onstop = finalize;
+  recorder.onerror = () => fail(Error("录制失败，请重试。"));
+  document.addEventListener("visibilitychange", hidden);
+  draw();
+  try {
+    recorder.start(250);
+  } catch {
+    fail(Error("录制启动失败，请重试。"));
+    return { done, stop, cancel };
+  }
+  startedAt = performance.now();
+  timer = window.setTimeout(tick, 100);
+  return { done, stop, cancel };
+}
+
+export function ClipDialog({
+  g,
+  source,
+  close,
+}: {
+  g: Game;
+  source: HTMLCanvasElement;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const preview = useRef<HTMLCanvasElement>(null);
+  const session = useRef<ClipSession | undefined>(undefined);
+  const url = useRef<string | undefined>(undefined);
+  const saved = useRef(false);
+  const sound = useSound();
+  const [info] = useState<PhotoInfo>(() => {
+    const w = g.w;
+    return {
+      name: w.name,
+      minute: w.minute,
+      line: stamp(w.minute) + " · " + skies[sky(w).weather],
+    };
+  });
+  const [seconds, setSeconds] = useState(5);
+  const [watermark, setWatermark] = useState(true);
+  const [caption, setCaption] = useState(info.name);
+  const [withAudio, setWithAudio] = useState(true);
+  const [phase, setPhase] = useState<"idle" | "recording" | "finishing" | "done">("idle");
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] = useState<ClipResult & { url: string }>();
+  const [status, setStatus] = useState<{ text: string; error?: boolean }>();
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const release = (delay: number) => {
+    const current = url.current;
+    url.current = undefined;
+    if (!current) return;
+    if (delay) setTimeout(() => URL.revokeObjectURL(current), delay);
+    else URL.revokeObjectURL(current);
+  };
+  useEffect(
+    () => () => {
+      const current = session.current;
+      session.current = undefined;
+      current?.cancel();
+      release(saved.current ? 4000 : 0);
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (result) return;
+    const target = preview.current;
+    const ctx = target?.getContext("2d");
+    if (!target || !ctx) return;
+    const size = targetSize(source);
+    target.width = size.width;
+    target.height = size.height;
+    let raf = 0;
+    const draw = () => {
+      ctx.drawImage(source, 0, 0, target.width, target.height);
+      if (watermark) drawWatermark(ctx, target.width, target.height, info, caption);
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [source, info, watermark, caption, result]);
+  const closeDialog = () => {
+    const current = session.current;
+    session.current = undefined;
+    current?.cancel();
+    close();
+  };
+  const start = () => {
+    if (phase !== "idle") return;
+    setStatus(undefined);
+    setProgress(0);
+    setPhase("recording");
+    const current = startClip(source, {
+      seconds,
+      includeAudio: withAudio,
+      watermark,
+      caption,
+      info,
+      onProgress: setProgress,
+    });
+    session.current = current;
+    current.done
+      .then((clip) => {
+        if (session.current !== current) return;
+        session.current = undefined;
+        if (!clip) {
+          setPhase("idle");
+          return;
+        }
+        const next = URL.createObjectURL(clip.blob);
+        url.current = next;
+        saved.current = false;
+        setResult({ ...clip, url: next });
+        setPhase("done");
+        setStatus({
+          text:
+            `已录制 ${clip.seconds.toFixed(1)} 秒` +
+            (clip.hasAudio ? "，含环境声音。" : withAudio ? "，未捕获到环境声音。" : "，未包含声音。"),
+        });
+      })
+      .catch((error) => {
+        if (session.current !== current) return;
+        session.current = undefined;
+        setPhase("idle");
+        setProgress(0);
+        setStatus({
+          text: error instanceof Error ? error.message : "录制失败，请重试。",
+          error: true,
+        });
+      });
+  };
+  const cancel = () => {
+    const current = session.current;
+    session.current = undefined;
+    current?.cancel();
+    setPhase("idle");
+    setProgress(0);
+    setStatus({ text: "已取消录制。" });
+  };
+  const stop = () => {
+    if (phase !== "recording") return;
+    setPhase("finishing");
+    session.current?.stop();
+  };
+  const again = () => {
+    release(0);
+    saved.current = false;
+    setResult(undefined);
+    setProgress(0);
+    setPhase("idle");
+    setStatus(undefined);
+  };
+  const save = () => {
+    if (!result) return;
+    const a = document.createElement("a");
+    a.href = result.url;
+    a.download = baseName(info.name, info.minute) + "." + result.ext;
+    a.click();
+    saved.current = true;
+    release(4000);
+    g.toast("短片已保存。");
+    closeDialog();
+  };
+  const remaining = Math.max(0, Math.ceil(seconds * (1 - progress)));
+  const line =
+    phase === "recording"
+      ? `正在录制 · 还剩 ${remaining} 秒`
+      : phase === "finishing"
+        ? "正在完成短片…"
+        : status?.text;
+  const error = phase === "idle" || phase === "done" ? status?.error : false;
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className="repair photo-dialog clip-dialog"
+      aria-labelledby="clip-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        closeDialog();
+      }}
+      onClick={(e) => {
+        if (e.target !== e.currentTarget || phase === "recording" || phase === "finishing") return;
+        const b = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+          closeDialog();
+      }}
+    >
+      <div className="repair-heading">
+        <h2 id="clip-title">录制短片</h2>
+      </div>
+      <div className="repair-content photo-content">
+        {result ? (
+          <video
+            className="clip-preview"
+            src={result.url}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label="短片预览"
+            onLoadedMetadata={(e) => {
+              e.currentTarget.currentTime = 0.05;
+            }}
+          />
+        ) : (
+          <canvas ref={preview} className="photo-preview clip-preview" aria-label="短片画面预览" />
+        )}
+        {phase !== "done" && (
+          <>
+            <div className="clip-options">
+              <span>时长</span>
+              <div className="clip-duration" role="group" aria-label="录制时长">
+                {[5, 10].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={seconds === value}
+                    disabled={phase !== "idle"}
+                    onClick={() => {
+                      setSeconds(value);
+                      setStatus(undefined);
+                    }}
+                  >
+                    {value} 秒
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="photo-toggle">
+              <input
+                type="checkbox"
+                checked={withAudio}
+                disabled={phase !== "idle"}
+                onChange={(e) => {
+                  setWithAudio(e.currentTarget.checked);
+                  setStatus(undefined);
+                }}
+              />
+              <span>带上环境声音（音乐与天气）</span>
+            </label>
+            {withAudio && sound.muted && (
+              <p className="clip-note">当前已静音，录制不会包含环境声音；可先在右上角打开声音。</p>
+            )}
+            <label className="photo-toggle">
+              <input
+                type="checkbox"
+                checked={watermark}
+                disabled={phase !== "idle"}
+                onChange={(e) => {
+                  setWatermark(e.currentTarget.checked);
+                  setStatus(undefined);
+                }}
+              />
+              <span>添加世界名称、时间与天气水印</span>
+            </label>
+            {watermark && (
+              <label className="photo-caption">
+                <span>水印文字</span>
+                <input
+                  type="text"
+                  value={caption}
+                  maxLength={30}
+                  placeholder={info.name}
+                  aria-label="水印文字"
+                  disabled={phase !== "idle"}
+                  onChange={(e) => {
+                    setCaption(e.currentTarget.value);
+                    setStatus(undefined);
+                  }}
+                />
+              </label>
+            )}
+            <p>
+              短片只在本机生成，不会上传。录制当前三维画面，包含环境声音与可选水印；保持页面前台直到录制结束。
+            </p>
+          </>
+        )}
+      </div>
+      {line && (
+        <p
+          className={
+            "photo-status" +
+            (phase === "recording" ? " recording" : "") +
+            (error ? " error" : "")
+          }
+          role="status"
+          aria-live="polite"
+        >
+          {line}
+        </p>
+      )}
+      <div className="repair-actions">
+        {phase === "idle" && (
+          <>
+            <button className="action pale" onClick={closeDialog}>
+              关闭
+            </button>
+            <button className="action" onClick={start}>
+              开始录制
+            </button>
+          </>
+        )}
+        {phase === "recording" && (
+          <>
+            <button className="action pale" onClick={cancel}>
+              取消录制
+            </button>
+            <button className="action" onClick={stop}>
+              停止录制
+            </button>
+          </>
+        )}
+        {phase === "finishing" && (
+          <>
+            <button className="action pale" disabled>
+              取消录制
+            </button>
+            <button className="action" disabled>
+              正在完成…
+            </button>
+          </>
+        )}
+        {phase === "done" && (
+          <>
+            <button className="action pale" onClick={closeDialog}>
+              关闭
+            </button>
+            <button className="action pale" onClick={again}>
+              重新录制
+            </button>
+            <button className="action" onClick={save}>
+              保存视频
+            </button>
+          </>
+        )}
+      </div>
+    </dialog>,
+    document.body,
+  );
+}

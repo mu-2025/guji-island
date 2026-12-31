@@ -1,0 +1,50 @@
+.photo-dialog .clip-preview {
+  display: block;
+  width: 100%;
+  height: min(42dvh, 360px);
+  max-height: none;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #102f3c;
+}
+.clip-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.clip-options > span {
+  flex: none;
+  font-weight: 500;
+}
+.clip-duration {
+  display: flex;
+  gap: 6px;
+}
+.clip-duration button {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #edf2ec;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+}
+.clip-duration button[aria-pressed="true"] {
+  border-color: #b9e2cf;
+  background: #def2e8;
+  color: var(--teal);
+}
+.clip-duration button:disabled {
+  opacity: 0.55;
+}
+.clip-note {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: #a34a25;
+}
+.photo-dialog .photo-status.recording {
+  background: #fdeee8;
+  color: #a34a25;
+}

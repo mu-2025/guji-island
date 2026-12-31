@@ -168,6 +168,26 @@ export async function readyTracks(weather: Sky, wind: number, night: boolean) {
 export function needsGesture() {
   return !!context && context.state !== "running" && !muted();
 }
+export function captureAudio() {
+  if (settings.muted || !window.AudioContext) return;
+  unlockSound();
+  if (!context || !master) return;
+  const destination = context.createMediaStreamDestination();
+  master.connect(destination);
+  if (context.state === "suspended") void context.resume().catch(() => {});
+  const stream = destination.stream;
+  return {
+    stream,
+    stop: () => {
+      try {
+        master?.disconnect(destination);
+      } catch {
+        /* The node may already be disconnected during page teardown. */
+      }
+      stream.getTracks().forEach((track) => track.stop());
+    },
+  };
+}
 // A flash lasts several frames. Space out strikes in real time even at fast game speeds.
 let strike: "thunder" | "bolt" | undefined;
 let nextStrike = 0;
