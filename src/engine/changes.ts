@@ -1,3 +1,4 @@
+import { invalidatePower, powerWrite } from "./living/meter-events";
 import { bindOrder, interrupt, receipt } from "./outcomes";
 import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
@@ -300,6 +301,7 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
         clearPath(e, w.minute);
         e.until = w.minute;
       }
+      if (w.circuit) invalidatePower(w, e.id, d);
       Object.assign(e.data, d);
       if (Object.keys(e.data).length > 80) throw Error("实体属性太多");
       break;
@@ -475,7 +477,13 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
   const { en, cn } = report ?? work;
   let turn;
   if (work.ops.length || work.laws.length || report?.status === "failed") {
+    const directPower =
+      work.ops.length === 1 &&
+      work.ops[0].op === "change" &&
+      work.ops[0].data?.power !== undefined &&
+      w.circuit?.sources.some((s) => s.id === work.ops[0].id);
     const note = trace(w, {
+      ...(directPower ? { parents: [], basis: "observed" as const } : {}),
       status: report?.status,
       title: clean(cn, 120) || "世界发生了变化",
       en: clean(en, 350),
@@ -508,6 +516,11 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     if (work.ops.some((o) => o.op === "env")) w.envCause = note.no;
     if (w.circuit && work.ops.some((o) => o.op === "env" && o.data?.wind != null))
       (w.evidence ??= {})["sky.wind"] = note.no;
+    if (w.circuit)
+      for (const op of work.ops) {
+        if ((op.op === "change" || op.op === "create") && op.id && op.data?.power !== undefined)
+          powerWrite(w, op.id, note.no);
+      }
     if (w.programs?.length)
       for (const op of work.ops) {
         const id =

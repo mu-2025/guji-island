@@ -1,5 +1,5 @@
 import type { Charge, PowerBill } from "../../contracts/electricity";
-import { attr, one, trace, type World } from "../types";
+import { attr, one, trace, type Data, type World } from "../types";
 
 const sourceLabels = {
   missing: "未找到电源",
@@ -20,6 +20,25 @@ const reasons = {
 };
 const ids = (items: (number | undefined)[]) => [...new Set(items.filter((x): x is number => x != null))];
 
+// The persistent value and a temporary overlay have different lifetimes.
+// Only store a trace reference, never a second copy of the power reading.
+export function invalidatePower(w: World, id: string, data: Data) {
+  if (
+    !w.evidence ||
+    (data.power === undefined && data.windRotor === undefined) ||
+    !w.circuit?.sources.some((s) => s.id === id)
+  )
+    return;
+  if (data.power !== undefined) delete w.evidence[id + ".storedPower"];
+  delete w.evidence[id + ".power"];
+}
+export function powerWrite(w: World, id: string, no: number) {
+  if (!w.circuit?.sources.some((s) => s.id === id)) return;
+  const evidence = (w.evidence ??= {});
+  evidence[id + ".storedPower"] = no;
+  evidence[id + ".power"] = no;
+}
+
 // These traces observe a finished allocation. Neither the history nor its
 // retention window participates in deciding which appliance gets a unit.
 export function recordMeter(w: World, bill: PowerBill) {
@@ -39,12 +58,20 @@ export function recordMeter(w: World, bill: PowerBill) {
       if (scriptedWind) unknown = true;
       else if (evidence[path]) parents.push(evidence[path]);
     } else {
-      const owner = w.programs?.find((p) => p.won && p.spec.to === path);
-      if (owner?.event) parents.push(owner.event);
-      else if (
-        w.laws.some((l) => l.on && l.layers?.some((a) => a.id === sample.id && a.values.power != null))
-      )
-        unknown = true;
+      const overlay = w.programs?.find(
+        (p) => p.won && p.spec.effect === "overlay" && p.spec.to === path,
+      );
+      const scripted = w.laws.some(
+        (l) => l.on && l.layers?.some((a) => a.id === sample.id && a.values.power != null),
+      );
+      if (overlay?.event) parents.push(overlay.event);
+      else if (scripted) unknown = true;
+      else {
+        // A completed set/add no longer has an active program. Older worlds
+        // can still have the corresponding event on the effective field.
+        const stored = evidence[sample.id + ".storedPower"] ?? evidence[path];
+        if (stored) parents.push(stored);
+      }
     }
   }
   const supply = trace(w, {

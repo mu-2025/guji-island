@@ -1,3 +1,4 @@
+import { invalidatePower } from "./living/meter-events";
 import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
@@ -233,6 +234,7 @@ export function applyReports(
               80
             )
               throw Error("状态过多");
+            if (p.op !== "show" && w.circuit) invalidatePower(w, e.id, d);
             Object.assign(p.op === "show" ? e.fx : e.data, d);
             if (p.op === "show") layers.push({ id: e.id, values: d });
             if (d.still || d.sleeping) assist.add(e.id);
