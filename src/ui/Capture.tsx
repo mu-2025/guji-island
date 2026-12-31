@@ -21,7 +21,12 @@ export function CaptureDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<CaptureTab>(initialTab);
+  const [clipMounted, setClipMounted] = useState(initialTab === "clip");
   const [busy, setBusy] = useState(false);
+  const selectTab = (next: CaptureTab) => {
+    if (next === "clip") setClipMounted(true);
+    setTab(next);
+  };
   const onBusyChange = useCallback((value: boolean) => setBusy(value), []);
   useLayoutEffect(() => {
     const el = dialog.current!;
@@ -52,7 +57,7 @@ export function CaptureDialog({
             role="tab"
             aria-selected={tab === "photo"}
             disabled={busy}
-            onClick={() => setTab("photo")}
+            onClick={() => selectTab("photo")}
           >
             <Camera size={16} />
             拍照
@@ -62,17 +67,26 @@ export function CaptureDialog({
             role="tab"
             aria-selected={tab === "clip"}
             disabled={busy}
-            onClick={() => setTab("clip")}
+            onClick={() => selectTab("clip")}
           >
             <Video size={16} />
             短片
           </button>
         </div>
       </div>
-      {tab === "photo" ? (
+      {tab === "photo" && (
         <PhotoPanel g={g} source={source} close={close} onBusyChange={onBusyChange} />
-      ) : (
-        <ClipPanel g={g} source={source} close={close} onBusyChange={onBusyChange} />
+      )}
+      {clipMounted && (
+        <div className="capture-panel" hidden={tab !== "clip"}>
+          <ClipPanel
+            g={g}
+            source={source}
+            close={close}
+            active={tab === "clip"}
+            onBusyChange={onBusyChange}
+          />
+        </div>
       )}
     </dialog>,
     document.body,

@@ -1,3 +1,9 @@
+.capture-panel {
+  display: contents;
+}
+.capture-panel[hidden] {
+  display: none;
+}
 .capture-dialog .capture-heading {
   justify-content: space-between;
   gap: 12px;

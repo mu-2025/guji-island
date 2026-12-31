@@ -230,11 +230,13 @@ export function ClipPanel({
   g,
   source,
   close,
+  active = true,
   onBusyChange,
 }: {
   g: Game;
   source: HTMLCanvasElement;
   close: () => void;
+  active?: boolean;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const preview = useRef<HTMLCanvasElement>(null);
@@ -279,7 +281,7 @@ export function ClipPanel({
     [],
   );
   useLayoutEffect(() => {
-    if (result) return;
+    if (result || !active) return;
     const target = preview.current;
     const ctx = target?.getContext("2d");
     if (!target || !ctx) return;
@@ -294,7 +296,7 @@ export function ClipPanel({
     };
     draw();
     return () => cancelAnimationFrame(raf);
-  }, [source, info, watermark, caption, ratio, result]);
+  }, [source, info, watermark, caption, ratio, result, active]);
   const closeDialog = () => {
     const current = session.current;
     session.current = undefined;
