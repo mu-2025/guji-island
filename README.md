@@ -32,6 +32,8 @@
 - 想改代码或文档？从[贡献指南](CONTRIBUTING.md)和[开发说明](docs/development.md)开始。
 - 想写文章或拍短片？这里有[品牌理念与创作指南](docs/brand.md)。
 
+想给小岛接入自己的智能服务？从[一盏自动亮起的夜灯](docs/world-service.md)跑通造物、法则和执行反馈。
+
 ## 本地运行
 
 本地完整版支持离线游玩、接入本地模型、回放创作和录制短片。推荐让编程 Agent 按[安装指南](docs/agent-setup.md)完成设置，也可以手动启动。
