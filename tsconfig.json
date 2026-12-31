@@ -18,6 +18,7 @@
     "examples/habitat/windmill/*.ts",
     "examples/habitat/port-scenes.ts",
     "examples/habitat/orchard.ts",
-    "examples/habitat/journey.ts"
+    "examples/habitat/journey.ts",
+    "examples/habitat/experience-demo.ts"
   ]
 }

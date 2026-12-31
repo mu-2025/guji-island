@@ -1,3 +1,4 @@
+import { portEvent } from "./experience";
 import type {
   ActionReceipt,
   ActionView,
@@ -414,6 +415,15 @@ export function usePort(
   const target = one(w, option.target.id)!;
   const rule = schema.recipes.find((a) => a.id === option.id.split("/")[0])!;
   if (distance(actor, target) > rule.range) return finish("distance");
+  if (option.unavailable === "shortage") {
+    receipt.shortageOwners = [
+      ...new Set(
+        Object.entries(option.spend)
+          .filter(([name, n]) => view.stock[name] < n)
+          .map(([name]) => name.split(".")[0]),
+      ),
+    ];
+  }
   if (option.unavailable) return finish(option.unavailable);
   const progress = rule.duration - option.remaining;
   if (new Set([...Object.keys(d), "portMinute", "portJob", "portElapsed"]).size > 56)
@@ -445,6 +455,9 @@ export function usePort(
   }
   for (const change of receipt.changes) one(w, change.owner)!.data[field(change.key)] = change.after;
   receipt.event = trace(w, {
+    ...(actor.role === "walker"
+      ? { portEvent: portEvent(w.minute, ref, option.target, proposal.action, "completed") }
+      : {}),
     source: "system",
     basis: "observed",
     parents: [],

@@ -1,5 +1,6 @@
 // Isolated habitat exercise. Uses the reference planner as a reader, never
 // imports speculative stock into the world, and advances exactly one game minute.
+import { portEvent } from "../../src/engine/living/experience";
 import { plan, snapshot } from "./planning.mjs";
 import type {
   ActionReceipt,
@@ -29,7 +30,7 @@ import { advance } from "../../src/engine/rules";
 import { grid } from "./scenes";
 
 export type Request = { actor: Instance; demand: Demand };
-export type Selection = (view: ActionView, demand: Demand) => Nomination | undefined;
+export type Selection = (view: ActionView, demand: Demand, first: string) => Nomination | undefined;
 
 function estimate(w: World, e: Entity, view: ActionView, desired: ReturnType<typeof goal>) {
   // Remove only this walker's occupancy from hypothetical future routes.
@@ -79,7 +80,11 @@ export function inspectJourney(w: World, catalog: Catalog, request: Request, cho
     selected = view.actions.find((a) => a.id === reference.steps[0]);
     if (choose) {
       try {
-        const proposal = choose(structuredClone(view), structuredClone(request.demand));
+        const proposal = choose(
+          structuredClone(view),
+          structuredClone(request.demand),
+          reference.steps[0],
+        );
         const suggestion =
           proposal && isCurrent(w, actor, proposal)
             ? view.actions.find((a) => a.id === proposal.action && !a.unavailable)
@@ -157,6 +162,11 @@ function commit(
   const result = usePort(w, actor, catalog, native, grid, proposal);
   if (result.status === "shortage") {
     result.event = trace(w, {
+      ...(result.shortageOwners?.includes(target.id)
+        ? {
+            portEvent: portEvent(w.minute, result.actor, selected.target, result.action, "shortage"),
+          }
+        : {}),
       title: actor.name + " 到达时库存不足",
       en: "Stock was insufficient on arrival.",
       why: "临近执行时再次核对库存，没有扣减或到账。",

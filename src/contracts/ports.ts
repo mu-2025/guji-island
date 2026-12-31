@@ -74,6 +74,21 @@ export type ActionReceipt = {
   action: string;
   target?: Instance;
   status: Status;
+  shortageOwners?: string[];
   changes: ChangeOfStock[];
   event?: number;
+};
+
+export type PortEvent = {
+  version: 1;
+  actor: Instance;
+  target: Instance;
+  action: string;
+  outcome: "completed" | "shortage";
+  expires: number;
+};
+export type Experience = PortEvent & {
+  source: "settlement";
+  event: number;
+  minute: number;
 };

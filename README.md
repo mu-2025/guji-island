@@ -38,7 +38,7 @@
 | [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，在门前放一盏灯 | P3 可组合 |
 | [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 小屋提供庇护，设备[共享电量](docs/world-service.md#短局的电力分配)。[端口校验](docs/world-service.md#离线端口实验)限独立实验 | P2 可执行 |
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 雨天点亮门灯，雨停释放效果。照明和冷藏支持[例外与局部改写](docs/world-service.md#修改一项法则) | P3 可组合 |
-| [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊看见附近的小屋，或记得它的位置 | P2 可执行 |
+| [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置。[有限经历](docs/world-service.md#有限经历实验)仅在合成场景验证 | P2 可执行 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 小熊沿可走的路回家。[多步行动](docs/world-service.md#多步行动实验)仅在合成场景验证 | P2 可执行 |
 | [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | 区分指令与真实到达，交付核对库存。计量短局区分断线与实际零供给，可[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
 
