@@ -30,7 +30,9 @@ import {
 } from "../audio/mix";
 import { useAudioFailure } from "../audio/bundled";
 import { useVoiceMode, setVoiceMode } from "../audio/voice";
-import { dictation } from "../bridge/whisper";
+import { browser, choose, useDictation, whisper } from "../bridge/dictation";
+import { DictationOptions, useProviders } from "./DictationOptions";
+import { recognitionAPI } from "./Dictation";
 import { pauseReading, preparePrompts } from "../bridge/reader";
 import type { Game } from "../engine/game";
 import { isNight, sky } from "../engine/types";
@@ -55,7 +57,8 @@ function Mixer() {
   const failed = useAudioFailure();
   const sound = useSound();
   const mode = useVoiceMode();
-  const [choice, setChoice] = useState(dictation.choice);
+  const choice = useDictation();
+  const providers = useProviders();
   return (
     <div className="island-mixer">
       <button className="mix-master" aria-pressed={sound.muted} onClick={() => toggleSound("muted")}>
@@ -103,6 +106,9 @@ function Mixer() {
         <RotateCcw size={14} />
         恢复默认音量
       </button>
+      {providers && (providers.length > 0 || (choice && choice !== browser && choice !== whisper)) && (
+        <DictationOptions providers={providers} canUseBrowser={!!recognitionAPI()} />
+      )}
       {lite && (
         <div className="mix-status">
           <label>
@@ -114,15 +120,12 @@ function Mixer() {
             </select>
           </label>
           固定提示使用内置音频。云端朗读仅在点击时将动态英文发给 Cloudflare（Aura-2），额度不足时改用浏览器。
-          {choice && (
+          {choice && !providers?.length && (choice === browser || choice === whisper) && (
             <button
               className="sheet-skip"
-              onClick={() => {
-                dictation.choice = undefined;
-                setChoice(undefined);
-              }}
+              onClick={() => choose()}
             >
-              下次重选听写方式（当前{choice === "browser" ? "仅浏览器" : "云端优先"}）
+              下次重选听写方式（当前{choice === browser ? "仅浏览器" : "云端优先"}）
             </button>
           )}
         </div>

@@ -40,6 +40,8 @@ python3 -m http.server 8787 --bind 127.0.0.1 --directory dist-lite
 
 首次点击动态英文朗读时，可以同意将该段文字发给 Cloudflare 的 [Aura-2 英语 Luna](https://developers.cloudflare.com/workers-ai/models/aura-2-en/) 或选择浏览器朗读。在「声音管理 → 动态英文朗读」中可随时更改。旧版的自动预合成设置按点击合成处理。字幕出现不再发起云端请求。重复播放优先使用页面内存缓存。服务失败、限流或超时后退回浏览器朗读，若本机没有英语音色会另行询问是否允许使用在线音色。
 
+自托管站点可配置[自选听写服务](providers.md#自选听写服务)。玩家可以在声音管理中切换，新增服务的用量与下方额度分开管理。
+
 ### 云端语音与费用
 
 两项服务共用一个 [Worker](../deploy/speech.mjs) 和 SQLite Durable Object。计数按 UTC 日期重置。每天从 [Workers AI 账户免费额度](https://developers.cloudflare.com/workers-ai/platform/pricing/) 10,000 Neurons 中为本站分配以下预算，预留 500 余量。

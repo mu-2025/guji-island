@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore
 
-from service import live_audio, local_english, narrator, providers
+from service import dictation, live_audio, local_english, narrator, providers
 
 ROOT = Path(__file__).resolve().parent
 os.chdir(ROOT)
@@ -63,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid():
             return self.send_error(403)
         path = self.path.split("?", 1)[0]
+        if self.path == dictation.ROOT:
+            return dictation.handle(self)
         if path == "/status":
             return self.reply(
                 dict(
@@ -96,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("X-Genesis") != "world-v1"
         ):
             return self.send_error(403)
+        if self.path.startswith(dictation.ROOT + "/"):
+            return dictation.handle(self)
         if self.path not in ("/imagine", "/voice", "/english", "/speak"):
             return self.send_error(404)
         try:
