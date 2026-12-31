@@ -244,6 +244,7 @@ function quote(
     site,
     steps,
     duration: recipe.duration,
+    remaining: recipe.duration,
     require: quantities(recipe.require ?? []),
     spend: quantities(recipe.spend),
     give: quantities(recipe.give),
@@ -325,6 +326,16 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
       }
       Object.assign(view.stock, offer.stock);
       Object.assign(view.capacities, offer.capacities);
+      const d = actor.data;
+      if (
+        d.portJob === id &&
+        d.portMinute === String(w.minute - 1) &&
+        distance(actor, target) <= a.range &&
+        Number.isSafeInteger(d.portElapsed) &&
+        +d.portElapsed > 0 &&
+        +d.portElapsed < a.duration
+      )
+        offer.action.remaining -= +d.portElapsed;
       view.actions.push(offer.action);
     }
     if (!found && rejected.length < 32) rejected.push({ id: a.id, reason: "missing" });
@@ -399,14 +410,7 @@ export function usePort(
   const rule = schema.recipes.find((a) => a.id === option.id.split("/")[0])!;
   if (distance(actor, target) > rule.range) return finish("distance");
   if (option.unavailable) return finish(option.unavailable);
-  const progress =
-    d.portJob === option.id &&
-    d.portMinute === String(w.minute - 1) &&
-    Number.isSafeInteger(d.portElapsed) &&
-    +d.portElapsed > 0 &&
-    +d.portElapsed < rule.duration
-      ? +d.portElapsed
-      : 0;
+  const progress = rule.duration - option.remaining;
   if (new Set([...Object.keys(d), "portMinute", "portJob", "portElapsed"]).size > 56)
     return finish("capacity");
   d.portMinute = String(w.minute);

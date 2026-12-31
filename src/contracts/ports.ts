@@ -22,6 +22,7 @@ export type Offer = {
   site: number;
   steps: number;
   duration: number;
+  remaining: number;
   require: Record<string, number>;
   spend: Record<string, number>;
   give: Record<string, number>;
@@ -41,6 +42,12 @@ export type ActionView = {
 export type Nomination = Pick<ActionView, "version" | "minute" | "actor"> & { action: string };
 export type ChangeOfStock = { owner: string; key: string; unit: string; before: number; after: number };
 export type Status =
+  | "satisfied"
+  | "unavailable"
+  | "depth"
+  | "moving"
+  | "blocked"
+  | "fleeing"
   | "completed"
   | "working"
   | "held"
