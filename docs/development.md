@@ -2,6 +2,8 @@
 
 [首次构建与运行](../README.md) · [贡献指南](../CONTRIBUTING.md) · [接入 Agent 或 API](providers.md) · [主线构建与发布](releases.md)
 
+从[引擎分层与首批任务](engine-development.md)查看开源迭代顺序、模块职责和本地验证入口。
+
 ## 核对正在运行的版本
 
 打开「我的世界 → 设置」查看当前页面加载的造物引擎和游戏构建号。在完整 Git 仓库中，引擎号取最近修改造物相关文件的提交，游戏构建号取当前提交。末尾的 `+` 表示构建时有未提交的修改。浅克隆只能追溯到可见的历史，无 Git 信息时使用打包入口文件的指纹。Actions 构建还会显示运行号。
@@ -11,8 +13,8 @@
 ## 一条指令如何改变世界
 
 1. [Composer](../src/ui/Composer.tsx) 收集文字或用户主动录制的语音。[请求队列](../src/engine/queue.ts) 先尝试匹配已有口令和[本机短句](../src/bridge/fast.ts)。点击星光会跳过这一步。
-2. 自由创作由 [protocol.ts](../src/bridge/protocol.ts) 整理相关物种、场景、最近的事件与对话。[本机服务](../guji_island.py) 校验请求来源和大小，调用一个[适配器](../service/providers)。
-3. 网页解析返回文本，先在副本上应用变更。模型生成的造型和法则在 Worker 内的 QuickJS 环境中运行。校验和预加载完成后，队列复查等待期间的冲突，再提交到当前世界。
+2. [请求分发](../src/bridge/creation.ts) 根据版本选择通路。[场景整理](../src/bridge/protocol.ts) 为完整版准备上下文，交给[本机服务](../guji_island.py)。轻量版只在用户启用后发送当前岛的必要信息与主动引用。
+3. [引擎解析提案](../src/engine/proposal.ts)，先在副本上应用变更。模型生成的造型和法则在 Worker 内的 QuickJS 环境中运行。校验和预加载完成后，队列复查等待期间的冲突，再提交到当前世界。
 4. [存储层](../src/engine/storage.ts) 将世界与回放资料写入 IndexedDB。回放和手动修复使用独立副本。回放不请求模型。
 
 ### 自动修复造型

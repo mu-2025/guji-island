@@ -313,7 +313,8 @@ export function advance(
   lib: Library,
   reports: Report[],
   failed?: (l: Law) => void,
-  habitat?: import("./living/brain").Habitat,
+  habitat?: import("./living/perception").Habitat,
+  residents?: import("../contracts/resident").ResidentOptions,
 ) {
   const pending = schedule(w);
   const assisted = applyReports(w, lib, reports, false, failed);
@@ -326,7 +327,7 @@ export function advance(
     assisted.add(h.id);
     if (h.hunt.bite) assisted.add(h.hunt.target);
   }
-  ecology(w, lib, assisted, habitat);
+  ecology(w, lib, assisted, habitat, residents);
   for (const e of [...w.entities]) {
     if (
       e.role === "object" &&

@@ -6,6 +6,8 @@
 - [添加造物和互动组合](docs/collection.md) · [接入 AI 服务](docs/providers.md) · [开发说明](docs/development.md)
 - 请遵守[行为准则](CODE_OF_CONDUCT.md)。密钥泄露、沙箱或隐私问题请走[私密安全报告](SECURITY.md)。
 
+引擎开发者可先看[模块分工与可独立领取的任务](docs/engine-development.md)。协议回归运行 `pnpm check:contracts`，无需外部服务。
+
 ## 按影响分级
 
 先读[产品原则](PRODUCT.md)，涉及界面、交互或 3D 时再看[设计规范](DESIGN.md)。一个 PR 解决一个问题，按最高影响选一级。**分级只决定要验证什么，不增加审批人。**

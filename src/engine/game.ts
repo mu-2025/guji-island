@@ -7,7 +7,7 @@ import { readSetting, writeSetting, type Quality } from "./settings";
 import { isQuality, type QualityLevel } from "../art/quality";
 import { restoreTone, silence } from "../bridge/reader";
 import type { Stage } from "../art/stage";
-import { blank } from "../bridge/protocol";
+import { blank } from "./proposal";
 import { restoreCopy } from "./backup";
 import { edit } from "./changes";
 import { splitRecords } from "./records";

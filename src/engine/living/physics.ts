@@ -13,7 +13,7 @@ import {
   sky,
 } from "../types";
 import { floorAt, worldY } from "../position";
-import { radius, type Habitat } from "./brain";
+import { radius, type Habitat } from "./perception";
 export interface Contact {
   a: string;
   b: string;

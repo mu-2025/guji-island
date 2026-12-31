@@ -2,7 +2,7 @@
 
 **用英语，创造你的世界。** · Guji Island: Project Genesis
 
-[在线试玩](https://guji-island.online/) · [迁移旧站存档](docs/cloudflare.md#存档和域名) · [一起共建](#一起共建) · [本地运行](#本地运行) · [更新记录](CHANGELOG.md)
+[在线试玩](https://guji-island.online/) · [迁移旧站存档](docs/cloudflare.md#存档和域名) · [游戏架构](#游戏架构) · [一起共建](#一起共建) · [本地运行](#本地运行) · [更新记录](CHANGELOG.md)
 
 咕叽岛是一款开源的单人 3D 沙盒游戏。点「进入小岛」，在底部依次输入两句话，看看夜空里多了什么。
 
@@ -16,6 +16,24 @@
 点一下树、动物或浮洲，看见「已选中」后，说或输入 `Make it bigger.` 就能把它变大。点名字看详情，点空白处取消选择。默认拖动只旋转视角，点「编辑」才能拖动物体，摆好后点「完成」。
 
 想自己定规则？[接入 AI](docs/cloudflare.md#浏览器语音和-ai) 后，试试 `Create a flower that glows only when it rains.`，再用 `Make it rain.` 和 `Stop the rain.` 看看花会不会随雨亮起、熄灭。
+
+## 游戏架构
+
+**只用这个仓库就能运行和开发游戏。** 比如让一盏灯在夜里亮起。玩家可以自己连接条件与效果，也可以请已启用的服务提出方案。规则保存后，每次入夜都由小岛自己点灯，断网也能继续。
+
+```mermaid
+flowchart TD
+    U["玩家输入与编辑器"] -->|手动编辑或内置指令| P["造物与法则提案"]
+    U -->|玩家选择启用| S["可选的智能服务"]
+    S -->|返回建议| P
+    P --> V["本地校验与试运行"]
+    V -->|通过后提交| W["世界引擎 · 时间、物理、资源与居民"]
+    W --> R["画面、足迹、存档与回放"]
+```
+
+世界引擎负责判断动作能否执行、资源是否足够、实际发生了什么。居民在本地感知环境、选择目标并执行行动。开发者可以替换目标选择方式，或按[公开协议](docs/world-service.md)接入自己的创作服务。默认玩法和测试无需模型密钥。
+
+安装依赖后，运行 `pnpm check:contracts` 验证离线行为和服务兼容性。要参与开发，请看[引擎分层与首批任务](docs/engine-development.md)和[造物引擎总计划](https://github.com/mu-2025/guji-island/issues/57)。
 
 ## 一起共建
 
@@ -31,8 +49,6 @@
 - 开发者和 Agent 先看[产品原则](PRODUCT.md)、[视觉与交互规范](DESIGN.md)和[分级与 PR 示例](CONTRIBUTING.md#按影响分级)。
 - 想改代码或文档？从[贡献指南](CONTRIBUTING.md)和[开发说明](docs/development.md)开始。
 - 想写文章或拍短片？这里有[品牌理念与创作指南](docs/brand.md)。
-
-想给小岛接入自己的智能服务？从[一盏自动亮起的夜灯](docs/world-service.md)跑通造物、法则和执行反馈。
 
 ## 本地运行
 

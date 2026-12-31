@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 function stampVersion() {
   const engineFiles = [
     "src/engine",
+    "src/contracts",
     "src/bridge",
     "src/art",
     "src/repair",

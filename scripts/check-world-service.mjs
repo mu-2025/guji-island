@@ -30,7 +30,8 @@ async function check(enabled) {
       assert.equal(count, 0);
       return;
     }
-    const { browserTurn, parse, requestModelFix } = await load("bridge/protocol");
+    const { requestProposal } = await load("bridge/creation");
+    const { parse, requestModelFix } = await load("bridge/protocol");
     const { start, native } = await load("engine/library");
     const { inspectWork, edit } = await load("engine/changes");
     const { attr, one } = await load("engine/types");
@@ -39,7 +40,17 @@ async function check(enabled) {
     const world = start("unused-name", "blank", 6);
     world.archive.push({ request: "unused-history", recording: "unused-audio" });
     const signal = new AbortController().signal;
-    const turn = () => browserTurn(2, world, native, "Build a night lamp.", undefined, signal);
+    const turn = (connectionId = 2, snapshot = world) =>
+      requestProposal({
+        connectionId,
+        world: snapshot,
+        library: native,
+        text: "Build a night lamp.",
+        signal,
+        audio: "unused-audio",
+        recipes: [],
+        progress() {},
+      });
     await assert.rejects(turn());
     await ai.configure("https://example.invalid/v1", "custom", "unused-secret", false);
     await ai.enableSite();
@@ -52,10 +63,16 @@ async function check(enabled) {
       "@@world",
       JSON.stringify([
         { op: "create", kind: "nightLamp", id: "porch" },
-        { op: "relate", id: "afterDark", control: {
-          to: "porch.lit", value: true, mode: "while",
-          when: [{ read: "sky.night", op: "eq", value: true }],
-        }},
+        {
+          op: "relate",
+          id: "afterDark",
+          control: {
+            to: "porch.lit",
+            value: true,
+            mode: "while",
+            when: [{ read: "sky.night", op: "eq", value: true }],
+          },
+        },
       ]),
     ].join("\n");
     let response = { version: 1, output };
@@ -70,6 +87,7 @@ async function check(enabled) {
       sent = JSON.parse(init.body);
       return Response.json(response);
     };
+    const initial = structuredClone(world);
     const work = parse(await turn());
     assert.deepEqual(Object.keys(sent).sort(), ["kind", "scene", "text", "version"]);
     assert.equal(sent.version, 1);
@@ -102,6 +120,25 @@ async function check(enabled) {
     await ai.switchProfile(ai.getProfiles()[0].uid);
     await assert.rejects(turn());
     assert.equal(count, n);
+    // The binding changes, the resulting world must not. Exercise both a
+    // simulated custom endpoint and the same data decoded entirely offline.
+    globalThis.fetch = async (url, init) => {
+      count++;
+      assert.equal(url, "https://example.invalid/v1/chat/completions");
+      assert.doesNotMatch(init.body, /unused-audio|unused-history|unused-name/);
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: output } }] });
+    };
+    for (const proposal of [parse(await turn(3, initial)), parse(output)]) {
+      const copy = structuredClone(initial);
+      const library = inspectWork(proposal, native);
+      edit(copy, library, proposal, "Build a night lamp.");
+      for (const minute of [1320, 720]) {
+        copy.minute = minute;
+        advance(copy, library, []);
+      }
+      assert.deepEqual(copy, world);
+    }
+    assert.equal(count, n + 1);
     await ai.restoreConnection();
     assert.equal(ai.getProfiles().length, 0);
   } finally {

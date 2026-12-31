@@ -21,7 +21,7 @@ import {
   visual,
   type World,
 } from "../engine/types";
-import { blank } from "./protocol";
+import { blank } from "../engine/proposal";
 const colors: Record<string, string> = {
   red: "#eb6251",
   scarlet: "#ef483e",

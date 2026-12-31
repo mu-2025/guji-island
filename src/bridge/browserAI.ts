@@ -1,3 +1,4 @@
+import { worldEndpoint, worldOutput, worldRequest, type Creation, type Study } from "../contracts/world";
 import { useSyncExternalStore } from "react";
 import study from "../../service/study.json";
 import limits from "../../service/limits.json";
@@ -265,10 +266,9 @@ export async function complete(id: number, text: string, scene: object, signal: 
   return requestModel(id, system, content, { text, scene: snapshot }, signal);
 }
 
-type StudyRequest = { mode: keyof typeof study; input: string };
 export async function studyEnglish(
   id: number | undefined,
-  mode: StudyRequest["mode"],
+  mode: Study["mode"],
   input: string,
   signal: AbortSignal,
 ) {
@@ -291,7 +291,7 @@ async function requestModel(
   id: number,
   system: string,
   content: string,
-  payload: StudyRequest | { text: string; scene: string },
+  payload: Study | Creation,
   signal: AbortSignal,
 ) {
   const config = connection;
@@ -305,7 +305,7 @@ async function requestModel(
   const local = config.endpoint === companion;
   const site = siteAvailable && config.endpoint === siteEndpoint;
   const endpoint = site
-    ? "/api/world/v1"
+    ? worldEndpoint
     : local
       ? companion + (learning ? "/study" : "/create")
       : config.endpoint;
@@ -339,7 +339,7 @@ async function requestModel(
         },
         body: JSON.stringify(
           site
-            ? { version: 1, kind: learning ? "study" : "create", ...payload }
+            ? worldRequest(payload)
             : local
               ? payload
               : {
@@ -379,15 +379,16 @@ async function requestModel(
       }
       const result = JSON.parse(body + decoder.decode());
       const choice = result.choices?.[0];
-      if (site && result.version !== 1) throw Error(invalid);
-      const output = local || site
-        ? result.output
-        : anthropic
-          ? result.content
-              .filter((part: { type: string }) => part.type === "text")
-              .map((part: { text: string }) => part.text)
-              .join("\n")
-          : choice.message.content;
+      const output = site
+        ? worldOutput(result)
+        : local
+          ? result.output
+          : anthropic
+            ? result.content
+                .filter((part: { type: string }) => part.type === "text")
+                .map((part: { text: string }) => part.text)
+                .join("\n")
+            : choice.message.content;
       if (
         (anthropic && result.stop_reason !== "end_turn") ||
         (!local && !site && !anthropic && choice.finish_reason != null && choice.finish_reason !== "stop") ||

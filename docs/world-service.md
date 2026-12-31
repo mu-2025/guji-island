@@ -4,7 +4,7 @@
 
 ## 先跑一个回合
 
-在[开发环境](development.md)安装依赖后，运行 `node scripts/build.mjs && node scripts/check-world-service.mjs`。它向模拟服务请求一盏夜灯，解析蓝图和关系，验证夜里亮、白天熄灭，并覆盖停用、拒绝旧请求和未知版本。无需密钥。对应的服务输出是以下完整字符串。
+在[开发环境](development.md)安装依赖后，运行 `pnpm check:contracts`。它向模拟服务请求一盏夜灯，解析蓝图和关系，验证夜里亮、白天熄灭，并覆盖停用、拒绝旧请求和未知版本。无需密钥。对应的服务输出是以下完整字符串。
 
 ```text
 @@reply {"en":"A night lamp.","cn":"夜灯"}
@@ -19,11 +19,11 @@
 
 | 边界 | 输入和结果 | 当前可执行的依据 |
 | --- | --- | --- |
-| 造物 | `@@blueprint` 定义种类，`@@world` 中的 `create` 建实例。修改已有对象要指明实例 ID | [Blueprint](../src/engine/living/blueprint.ts)、[parse](../src/bridge/protocol.ts)、[prepare](../src/engine/revisions.ts) |
+| 造物 | `@@blueprint` 定义种类，`@@world` 中的 `create` 建实例。修改已有对象要指明实例 ID | [Blueprint](../src/engine/living/blueprint.ts)、[parse](../src/engine/proposal.ts)、[prepare](../src/engine/revisions.ts) |
 | 能力 | 通过 `defaults.provides` 等声明能力，`offers` 按状态判定。标签无法代替库存、可见性或可食性 | [语义计算](../src/engine/living/semantics.ts) |
 | 法则 | `task` 表示任务，`relate` 建持续关系。条件读取对象字段，按模式、优先级和时间结算。世界分钟与现实时间不同 | [Control 与调度](../src/engine/living/programs.ts)、[例子](living-world.md) |
-| 感知 | 居民按视野、遮挡、气味与自身记忆得到线索。创作服务收到的场景摘要不能充当居民的全知视野 | [consider 与 Mind](../src/engine/living/brain.ts) |
-| 行动 | 造物服务给出 `Change[]`，居民在本地提出目标与路径。执行时重验占位、目标、库存和可达性 | [Change](../src/engine/types.ts)、[操作](../src/engine/changes.ts)、[居民行动](../src/engine/living/brain.ts) |
+| 感知 | 居民按视野、遮挡、气味与自身记忆得到线索。创作服务收到的场景摘要不能充当居民的全知视野 | [observe 与 Mind](../src/engine/living/perception.ts) |
+| 行动 | 造物服务给出 `Change[]`，居民在本地提出目标与路径。执行时重验占位、目标、库存和可达性 | [Change](../src/engine/types.ts)、[操作](../src/engine/changes.ts)、[居民结算](../src/engine/living/settlement.ts) |
 | 反馈 | 区分提案、提交与实际完成。按足迹、关系计数与对象状态判断结果。失败、部分完成和等待不能据回复推断 | [世界推进](../src/engine/rules.ts)、[模拟用例](../scripts/check-living.mjs) |
 
 表中类型为当前引擎接口。v1 网络只传创作、定向返修和英语助手请求。居民规划、感知和执行反馈仍在本机，不逐帧上传，不把内部 TypeScript 对象当作稳定的网络格式。运行 `pnpm check:collection` 还会验证资源竞争、记忆隔离、改选和失败路径。
@@ -35,6 +35,8 @@
 - 托管版优先展示本站 AI。勾选同意并启用前不发送请求，启用仅本页有效，支持暂停和切换。已有模型不会自动改道。服务异常时保留内置玩法，不转投其他服务。录音与听写另行授权。
 
 ## 同源 HTTP 接口
+
+[请求和响应类型](../src/contracts/world.ts)定义网络字段。[居民目标选择与回执](engine-development.md#本机居民接口-v1)是独立的本机接口，两者分别演进。
 
 `POST /api/world/v1`，请求与响应均为 UTF-8 JSON。客户端不附带 Cookie、API 密钥、模型名和系统提示，不接受重定向。服务端负责校验来源、限制大小和频率、管理费用及上游配置。不要将这个接口做成可指定任意上游的代理。
 

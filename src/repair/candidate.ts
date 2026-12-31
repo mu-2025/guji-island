@@ -1,4 +1,4 @@
-import { parse } from "../bridge/protocol";
+import { parse } from "../engine/proposal";
 import { edit, inspectWork } from "../engine/changes";
 import { prepare } from "../engine/revisions";
 import { reuse } from "../engine/recipes";
