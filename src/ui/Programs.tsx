@@ -1,3 +1,4 @@
+import { deadline } from "../engine/relations";
 import { Switch } from "./primitives/functional";
 import type { Game } from "../engine/game";
 import { section } from "./Atlas";
@@ -16,7 +17,10 @@ export function Programs({ g, laws = false }: { g: Game; laws?: boolean }) {
               <Switch
                 label={p.name}
                 checked={p.on}
-                disabled={p.result === "对象已移除"}
+                disabled={
+                  p.result === "对象已移除" ||
+                  (p.spec.until != null && p.spec.until <= g.w.minute && !p.on)
+                }
                 onCheckedChange={(on) =>
                   g.apply((on ? "启用" : "暂停") + p.name, [{ op: "toggle", id: p.id, on }])
                 }
@@ -38,6 +42,12 @@ export function Programs({ g, laws = false }: { g: Game; laws?: boolean }) {
                 {t.read} {t.op} {String(t.value)}
               </p>
             ))}
+            {p.spec.unless?.map((t, i) => (
+              <p key={"except" + i}>
+                例外 · {t.read} {t.op} {String(t.value)}
+              </p>
+            ))}
+            {p.spec.until != null && <p>{deadline(p.spec)}</p>}
             <p>
               {p.spec.to} → {String(p.spec.value)}
             </p>

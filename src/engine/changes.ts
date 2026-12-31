@@ -2,7 +2,7 @@ import { bindOrder, interrupt, receipt } from "./outcomes";
 import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
 import { groupSites, poseFor, travelMode } from "./living/groups";
-import { checkLimit, install, detach, replayOverlays } from "./living/programs";
+import { conditionsOf, checkLimit, install, detach, replayOverlays } from "./living/programs";
 import { detachPower, holdPower } from "./living/electricity";
 import { checkChange, setMobility, clearPath, place, PositionLocked } from "./position";
 import { movable } from "./types";
@@ -96,7 +96,7 @@ function changeWorld(w: World, d: Data) {
 }
 type Placement = { miniature: boolean; suggested: boolean; corrections: string[] };
 export function applyOp(w: World, lib: Library, op: Change, placement?: Placement) {
-  if (["task", "relate", "cancel", "toggle", "persist"].includes(op.op)) {
+  if (["task", "relate", "amend", "cancel", "toggle", "persist"].includes(op.op)) {
     install(w, op);
     if (op.id && (op.op === "cancel" || (op.op === "toggle" && !op.on)))
       interrupt(w, op.id, "cancelled");
@@ -382,6 +382,17 @@ export function previewPlace(w: World, lib: Library, op: Change) {
   return view;
 }
 export function edit(w: World, lib: Library, work: Work, request: string) {
+  if (
+    (work.origin !== "control" || work.proposal) &&
+    work.ops.some(
+      (op) =>
+        op.op === "amend" ||
+        op.control?.until !== undefined ||
+        op.control?.unless !== undefined ||
+        op.control?.nightOnly !== undefined,
+    )
+  )
+    throw Error("请在法则预览中确认期限、例外或修改。");
   if (work.origin !== "control" && work.ops.some((o) => o.op === "mobility" || o.op === "place"))
     throw Error("请在造物详情里调整位置锁。");
   if (work.proposal && work.ops.some((o) => o.op === "hunt")) throw Error("捕食需要玩家单独下令。");
@@ -444,7 +455,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     throw Error("请给对象和规则使用不同的编号。");
   if (
     work.laws.length ||
-    work.ops.some((o) => ["forget", "enable", "toggle", "cancel", "remove"].includes(o.op))
+    work.ops.some((o) => ["forget", "enable", "toggle", "cancel", "remove", "amend"].includes(o.op))
   ) {
     w.envFx = {};
     w.entities.forEach((e) => (e.fx = {}));
@@ -504,7 +515,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         if (!id) continue;
         for (const k of Object.keys(op.data ?? {})) {
           const path = id + "." + k;
-          if (w.programs.some((p) => p.spec.when?.some((c) => c.read === path)))
+          if (w.programs.some((p) => conditionsOf(p.spec).some((c) => c.read === path)))
             (w.evidence ??= {})[path] = note.no;
         }
       }

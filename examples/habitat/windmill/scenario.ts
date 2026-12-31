@@ -3,7 +3,10 @@ import { native } from "../../../src/engine/library";
 import { advance } from "../../../src/engine/rules";
 import { distance, num, one, trace, type World } from "../../../src/engine/types";
 import { compatible, port, validateCircuit } from "../../../src/engine/living/electricity";
-import { cell, empty, grid, put } from "../scenes";
+import type { RelationDraft } from "../../../src/contracts/relations";
+import type { Change } from "../../../src/engine/types";
+import { previewRelation } from "../../../src/engine/relations";
+import { act, cell, empty, grid, put } from "../scenes";
 
 export const dusk = 19 * 60;
 export const length = 32;
@@ -13,8 +16,10 @@ export const breeze = (step: number) => {
   return 1;
 };
 
-export type Night = { world: World; wind: null | 0 | 1 | 2; arrived?: number };
+export type Night = { world: World; wind: null | 0 | 1 | 2; arrived?: number; undo?: Change[] };
 export type Adjustment =
+  | { op: "relation"; request: RelationDraft }
+  | { op: "undo" }
   | { op: "priority"; first: string | null }
   | { op: "wire"; port: string; device: string | null }
   | { op: "wind"; level: Night["wind"] };
@@ -66,6 +71,19 @@ export function adjust(n: Night, change: Adjustment): Night {
   const next = structuredClone(n);
   const w = next.world;
   const c = w.circuit!;
+  if (change.op === "relation") {
+    const plan = previewRelation(w, change.request);
+    if (plan.status !== "ready") throw Error(plan.reason);
+    act(w, plan.operation);
+    next.undo = [...(next.undo ?? []), plan.reverse].slice(-32);
+    return next;
+  }
+  if (change.op === "undo") {
+    const reverse = next.undo?.pop();
+    if (!reverse) throw Error("没有可撤销的法则修改。");
+    act(w, { ...reverse, name: "撤销上次法则修改" });
+    return next;
+  }
   let title: string;
   let paths: string[];
   if (change.op === "priority") {

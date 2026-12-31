@@ -71,7 +71,7 @@ export function retry(original: Round, choice: Retry) {
   const end = original.night.world.minute;
   if (end - at.time > length || end <= at.time) throw Error("重试范围超出这一晚。");
   let alternate: Round = {
-    night: { ...frame.before, world: branch.world },
+    night: { ...structuredClone(frame.before), world: branch.world },
     angle: original.records[index - 1]?.angle ?? 0,
     records: structuredClone(original.records.slice(0, index)),
     actions: structuredClone(original.actions.filter((a) => a.minute <= at.time)),
@@ -148,7 +148,15 @@ export function replay(text: string) {
     const c = a.change;
     exact(
       c,
-      c?.op === "wire" ? ["op", "port", "device"] : c?.op === "wind" ? ["op", "level"] : ["op", "first"],
+      c?.op === "wire"
+        ? ["op", "port", "device"]
+        : c?.op === "wind"
+          ? ["op", "level"]
+          : c?.op === "relation"
+            ? ["op", "request"]
+            : c?.op === "undo"
+              ? ["op"]
+              : ["op", "first"],
     );
     while (round.night.world.minute < a.minute) round = play(round);
     round = confirmChange(round, c);

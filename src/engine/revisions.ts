@@ -1,3 +1,4 @@
+import { conditionsOf } from "./living/programs";
 import { clean, key, data } from "./changes";
 import {
   type Entity,
@@ -36,7 +37,7 @@ function mapReferences(work: Work, aliases: Map<string, string>) {
       op.control.to = rebind(op.control.to);
       if (op.control.to.endsWith(".follow") && typeof op.control.value === "string")
         op.control.value = aliases.get(op.control.value) ?? op.control.value;
-      for (const cond of op.control.when ?? []) cond.read = rebind(cond.read);
+      for (const cond of conditionsOf(op.control)) cond.read = rebind(cond.read);
     }
   for (const l of work.laws) {
     // Only rewrite literal lookup arguments, never arbitrary identifiers, statements or user strings.
@@ -216,7 +217,7 @@ export function prepare(w: World, lib: Library, work: Work, selected?: string, u
             (o.control &&
               (o.control.to.startsWith(raw + ".") ||
                 (o.control.to.endsWith(".follow") && o.control.value === raw) ||
-                o.control.when?.some((t) => t.read.startsWith(raw + ".")))),
+                conditionsOf(o.control).some((t) => t.read.startsWith(raw + ".")))),
         ) ||
           work.laws.some(
             (l) => l.code.includes(JSON.stringify(raw)) || l.code.includes("'" + raw + "'"),

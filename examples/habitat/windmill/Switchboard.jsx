@@ -1,5 +1,5 @@
 import React from "react";
-import { Cable, Check, Wind, Lightbulb, Snowflake, Repeat2, Zap } from "lucide-react";
+import { BookOpen, Cable, Check, Wind, Lightbulb, Snowflake, Repeat2, Zap } from "lucide-react";
 import { compatible, port } from "../../../src/engine/living/electricity";
 import { adjust, stepNight } from "./scenario";
 
@@ -46,7 +46,7 @@ const options = [
   [null, "轮换", Repeat2],
 ];
 
-export function Switchboard({ night, finished, draft, propose, commit, cancel }) {
+export function Switchboard({ edit, night, finished, draft, propose, commit, cancel }) {
   const pending = draft ? adjust(night, draft) : night;
   const w = pending.world;
   const c = w.circuit;
@@ -55,9 +55,15 @@ export function Switchboard({ night, finished, draft, propose, commit, cancel })
   const bill = !finished && stepNight(pending).record.bill;
   return (
     <section className="switchboard">
-      <h2>
-        <Zap /> 配电箱
-      </h2>
+      <div className="power-line">
+        <h2>
+          <Zap /> 配电箱
+        </h2>
+        <button onClick={edit} disabled={finished || !!draft}>
+          <BookOpen />
+          编辑法则
+        </button>
+      </div>
       <div className="policy" role="group" aria-label="供电优先级">
         {options.map(([id, label, Icon]) => (
           <button
@@ -112,6 +118,12 @@ export function Switchboard({ night, finished, draft, propose, commit, cancel })
         </label>
       </div>
       {bill && <Bill bill={bill} forecast />}
+      {!!night.world.programs?.length && (
+        <p>
+          已保存 {night.world.programs.length} 条法则，启用{" "}
+          {night.world.programs.filter((p) => p.on).length} 条。实际结果见账单。
+        </p>
+      )}
       {draft ? (
         <div className="approval" role="group" aria-label="确认调整">
           <button onClick={cancel}>取消</button>

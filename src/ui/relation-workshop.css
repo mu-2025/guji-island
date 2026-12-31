@@ -1,0 +1,223 @@
+dialog.relation-desk,
+.night dialog.relation-desk {
+  position: fixed;
+  margin: auto;
+  width: min(520px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dfebe3;
+  border-radius: 22px;
+  box-shadow: 0 15px 65px #082d403d;
+  padding: 20px;
+  background: var(--cream, #fffdf5);
+  color: var(--ink, #1b4240);
+  font:
+    15px/1.48 ui-rounded,
+    "SF Pro Rounded",
+    "PingFang SC",
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+dialog.relation-desk::backdrop {
+  background: #10263e80;
+}
+.relation-desk h2,
+.relation-desk .desk-row,
+.relation-desk .desk-tabs,
+.relation-desk .desk-row > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.relation-desk .desk-row {
+  justify-content: space-between;
+}
+.relation-desk .desk-row + .desk-row {
+  margin-top: 12px;
+}
+dialog.relation-desk h2,
+.night dialog.relation-desk h2 {
+  font-size: 19px;
+  margin: 0;
+}
+dialog.relation-desk h3 {
+  margin: 0;
+  font-size: 16px;
+}
+dialog.relation-desk p,
+.night dialog.relation-desk p {
+  margin: 8px 0 12px;
+  font-size: 14px;
+  color: var(--dim, #51706d);
+}
+.relation-desk .desk-tabs {
+  margin: 13px 0;
+  gap: 6px;
+}
+.relation-desk .desk-tabs button {
+  flex: 1;
+}
+dialog.relation-desk button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  min-height: 40px;
+  border: 1px solid #ceded2;
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: white;
+  color: #175c50;
+}
+dialog.relation-desk .desk-tabs button[aria-pressed="true"],
+dialog.relation-desk button.action:not(.pale) {
+  background: var(--teal, #147767);
+  color: white;
+  border-color: transparent;
+}
+dialog.relation-desk button:hover:enabled {
+  box-shadow: inset 0 0 0 1px #5ea190;
+}
+dialog.relation-desk button.wide {
+  width: 100%;
+}
+dialog.relation-desk :focus-visible {
+  outline: 3px solid #149384;
+  outline-offset: 2px;
+}
+dialog.relation-desk button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.relation-form {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 17px;
+}
+dialog.relation-desk .relation-form label {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr);
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 14px;
+}
+dialog.relation-desk .relation-form :is(select, textarea, input) {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  background: white;
+  border-radius: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid #ceded3;
+  padding: 7px;
+}
+dialog.relation-desk .relation-form :is(input, textarea) {
+  cursor: text;
+  font-size: 16px;
+}
+.relation-form textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+.relation-form summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+.relation-form button.wide {
+  margin: 4px 0 0;
+}
+.relation-desk .active-relation {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid #d5e6da;
+}
+.active-relation small {
+  display: block;
+  font-size: 13px;
+  color: #456966;
+}
+.relation-diff {
+  margin: 14px 0;
+}
+.relation-diff dl {
+  margin: 10px 0;
+}
+.relation-diff dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid #dfebe1;
+  font-size: 14px;
+}
+.relation-diff dt {
+  flex: 0 0 66px;
+  color: #496763;
+}
+.relation-diff dd {
+  margin: 0;
+  flex: 1;
+}
+.relation-diff small {
+  float: right;
+  color: #567471;
+}
+.relation-diff [data-changed="true"],
+.relation-desk p.desk-message {
+  padding: 8px;
+  background: #e4f4e7;
+  border-radius: 8px;
+  color: #076458;
+}
+.relation-diff del {
+  color: #925233;
+}
+.relation-desk .relation-diff .relation-warning {
+  background: #fff1cc;
+  color: #704817;
+  border-radius: 8px;
+  padding: 10px;
+}
+.relation-desk button.wide + .wide,
+.relation-desk button.wide + .desk-row {
+  margin-top: 8px;
+}
+.relation-editor > button + button {
+  margin-top: 9px;
+}
+@media (max-width: 480px) {
+  dialog.relation-desk,
+  .night dialog.relation-desk {
+    padding: 14px;
+    max-height: 94dvh;
+  }
+  dialog.relation-desk h2,
+  .night dialog.relation-desk h2 {
+    font-size: 16px;
+  }
+  .relation-desk .desk-row {
+    gap: 5px;
+  }
+  dialog.relation-desk button {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  .relation-diff dl > div {
+    font-size: 13px;
+  }
+  .relation-diff dt {
+    flex-basis: 54px;
+  }
+}

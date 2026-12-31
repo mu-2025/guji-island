@@ -70,7 +70,15 @@ export function Laws({ g }: { g: Game }) {
           <ArrowRight size={17} />
         </Button>
       )}
-      <RelationEditor world={g.w} submit={(label, op) => g.apply(label, [op])} />
+      <RelationEditor
+        world={g.w}
+        pause={() => g.pause()}
+        submit={(label, op) => {
+          const prior = g.w;
+          g.apply(label, [op]);
+          return g.w !== prior;
+        }}
+      />
       <Programs g={g} laws />
       {section("你制定的法则", <small>{g.w.laws.length} 条</small>)}
       {!g.w.laws.length &&
