@@ -15,7 +15,7 @@ function filename(name: string, minute: number) {
   return safe + "-第" + dayNo(minute) + "天-" + clock(minute).replace(":", "") + ".png";
 }
 
-function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean) {
+function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean, caption: string) {
   const out = document.createElement("canvas");
   out.width = source.width;
   out.height = source.height;
@@ -44,7 +44,7 @@ function compose(source: HTMLCanvasElement, info: PhotoInfo, watermark: boolean)
   ctx.fillStyle = "#fffdf5";
   ctx.font = `700 ${Math.round(34 * scale)}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
   ctx.fillText(
-    info.name,
+    caption.trim() || info.name,
     pad,
     out.height - pad - Math.round(40 * scale),
     Math.max(80, out.width - pad * 2 - brandWidth - Math.round(18 * scale)),
@@ -67,7 +67,7 @@ export function PhotoDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const [watermark, setWatermark] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<"save" | "copy" | null>(null);
   const [info] = useState<PhotoInfo>(() => {
     const w = g.w;
     return {
@@ -76,6 +76,7 @@ export function PhotoDialog({
       line: stamp(w.minute) + " · " + skies[sky(w).weather],
     };
   });
+  const [caption, setCaption] = useState(info.name);
   useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -83,18 +84,18 @@ export function PhotoDialog({
   }, []);
   useLayoutEffect(() => {
     const target = preview.current;
-    const out = compose(source, info, watermark);
+    const out = compose(source, info, watermark, caption);
     if (!target || !out) return;
     target.width = out.width;
     target.height = out.height;
     target.getContext("2d")?.drawImage(out, 0, 0);
-  }, [source, info, watermark]);
+  }, [source, info, watermark, caption]);
   const save = () => {
     const target = preview.current;
-    if (!target || saving) return;
-    setSaving(true);
+    if (!target || busy) return;
+    setBusy("save");
     target.toBlob((blob) => {
-      setSaving(false);
+      setBusy(null);
       if (!blob) {
         g.toast("图片生成失败，请重试。");
         return;
@@ -109,6 +110,32 @@ export function PhotoDialog({
       close();
     }, "image/png");
   };
+  const copy = () => {
+    const target = preview.current;
+    if (!target || busy) return;
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+      g.toast("当前浏览器不支持复制图片，请使用保存图片。");
+      return;
+    }
+    setBusy("copy");
+    target.toBlob((blob) => {
+      if (!blob) {
+        setBusy(null);
+        g.toast("图片生成失败，请重试。");
+        return;
+      }
+      navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]).then(
+        () => {
+          setBusy(null);
+          g.toast("图片已复制到剪贴板。");
+        },
+        () => {
+          setBusy(null);
+          g.toast("复制失败，请允许剪贴板权限或使用保存图片。");
+        },
+      );
+    }, "image/png");
+  };
   return createPortal(
     <dialog
       ref={dialog}
@@ -116,10 +143,10 @@ export function PhotoDialog({
       aria-labelledby="photo-title"
       onCancel={(e) => {
         e.preventDefault();
-        if (!saving) close();
+        if (!busy) close();
       }}
       onClick={(e) => {
-        if (e.target !== e.currentTarget || saving) return;
+        if (e.target !== e.currentTarget || busy) return;
         const b = e.currentTarget.getBoundingClientRect();
         if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
           close();
@@ -138,14 +165,30 @@ export function PhotoDialog({
           />
           <span>添加世界名称、时间与天气水印</span>
         </label>
+        {watermark && (
+          <label className="photo-caption">
+            <span>水印文字</span>
+            <input
+              type="text"
+              value={caption}
+              maxLength={30}
+              placeholder={info.name}
+              aria-label="水印文字"
+              onChange={(e) => setCaption(e.currentTarget.value)}
+            />
+          </label>
+        )}
         <p>图片只在本机生成，不会上传。进入沉浸模式隐藏界面后再拍，画面会更干净。</p>
       </div>
       <div className="repair-actions">
-        <button className="action pale" disabled={saving} onClick={close}>
+        <button className="action pale" disabled={!!busy} onClick={close}>
           关闭
         </button>
-        <button className="action" disabled={saving} onClick={save}>
-          {saving ? "正在保存…" : "保存图片"}
+        <button className="action pale" disabled={!!busy} onClick={copy}>
+          {busy === "copy" ? "正在复制…" : "复制图片"}
+        </button>
+        <button className="action" disabled={!!busy} onClick={save}>
+          {busy === "save" ? "正在保存…" : "保存图片"}
         </button>
       </div>
     </dialog>,

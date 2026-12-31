@@ -14,20 +14,59 @@ dialog.repair.photo-dialog {
   border-radius: 14px;
   background: #102f3c;
 }
-.photo-toggle {
+.repair-content .photo-toggle {
   display: flex;
   align-items: center;
   gap: 9px;
+  margin: 0;
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
 }
-.photo-toggle input {
+.repair-content .photo-toggle input {
   width: 18px;
   height: 18px;
+  margin: 0;
   flex: none;
   accent-color: var(--teal);
+}
+.repair-content .photo-toggle span {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--ink);
+}
+.repair-content .photo-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 600;
+}
+.repair-content .photo-caption span {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--dim);
+}
+.repair-content .photo-caption input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #d7e2da;
+  border-radius: 10px;
+  background: white;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--ink);
+}
+.repair-content .photo-caption input:focus {
+  border-color: var(--teal);
 }
 .photo-content p {
   font-size: 13px;
