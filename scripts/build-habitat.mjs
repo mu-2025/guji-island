@@ -33,10 +33,14 @@ const html = await readFile(dir + "/index.html", "utf8");
 const js = out.outputFiles.find((f) => f.path.endsWith(".js")).text;
 const css = out.outputFiles.find((f) => f.path.endsWith(".css")).text;
 await mkdir("builds/habitat", { recursive: true });
+const page = html.replace(
+  '<script type="module" src="./app.jsx"></script>',
+  () => "<style>" + css + "</style><script>" + js.replaceAll("</script", "<\\/script") + "</script>",
+);
+await writeFile("builds/habitat/index.html", page);
 await writeFile(
-  "builds/habitat/index.html",
-  html.replace(
-    '<script type="module" src="./app.jsx"></script>',
-    () => "<style>" + css + "</style><script>" + js.replaceAll("</script", "<\\/script") + "</script>",
-  ),
+  "builds/habitat/night.html",
+  page
+    .replace("生物与法则实验场", "无风之夜")
+    .replace('<div id="root">', '<body data-scene="night"><div id="root">'),
 );

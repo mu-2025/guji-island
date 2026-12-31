@@ -1,0 +1,104 @@
+import type { PowerBill } from "../../../src/contracts/electricity";
+import { native } from "../../../src/engine/library";
+import { advance } from "../../../src/engine/rules";
+import { distance, num, one, type World } from "../../../src/engine/types";
+import { compatible, port, validateCircuit } from "../../../src/engine/living/electricity";
+import { cell, empty, grid, put } from "../scenes";
+
+export const dusk = 19 * 60;
+export const length = 32;
+export const breeze = (step: number) => {
+  if (step >= 6 && step < 11) return 0;
+  if (step >= 22 && step < 26) return 2;
+  return 1;
+};
+
+export type Night = { world: World; wind: null | 0 | 1 | 2; arrived?: number };
+export type Adjustment =
+  | { op: "priority"; first: string | null }
+  | { op: "wire"; port: string; device: string | null }
+  | { op: "wind"; level: Night["wind"] };
+
+export function startNight(): Night {
+  const w = empty();
+  w.minute = dusk;
+  w.name = "无风之夜";
+  w.env.wind = breeze(0) / 3;
+  put(w, "mill", cell(3, 3), "mill", { windRotor: true });
+  put(w, "lamp", cell(7, 5), "post", { lit: false });
+  put(w, "fish", cell(10, 4), "catch", { decay: 4 });
+  put(w, "home", cell(13, 6), "cabin");
+  put(w, "bear", cell(1, 6), "walker", { metabolism: 0, hunger: 5, sight: 10 });
+  for (const [id, name, provides] of [
+    ["bulb", "路灯", "light"],
+    ["beacon", "信号灯", "light"],
+    ["box", "冷藏箱", "cooling"],
+    ["locker", "冰柜", "cooling"],
+  ]) {
+    const light = provides === "light";
+    const device = put(w, light ? "lamp" : "fridge", light ? cell(7, 5) : cell(10, 4), id, { provides });
+    device.name = name;
+  }
+  w.circuit = {
+    version: 1,
+    cursor: 0,
+    sources: [{ id: "mill", capacity: 2, connected: true }],
+    loads: [
+      { target: "post", field: "lit", device: "bulb", connected: true, units: 1, priority: 1 },
+      { target: "catch", field: "chilled", device: "box", connected: true, units: 1, priority: 0 },
+    ],
+    paths: [{ walker: "walker", lights: ["post"], darkSpeed: 0.4 }],
+  };
+  return { world: w, wind: null };
+}
+
+export function readings(n: Night) {
+  const w = n.world;
+  return {
+    elapsed: w.minute - dusk,
+    arrived: n.arrived,
+    fresh: num(one(w, "catch")!, "fresh"),
+    distance: distance(one(w, "walker")!, one(w, "cabin")!) / grid.unit,
+  };
+}
+
+export function adjust(n: Night, change: Adjustment): Night {
+  const next = structuredClone(n);
+  const w = next.world;
+  const c = w.circuit!;
+  if (change.op === "priority") {
+    if (change.first !== null && !c.loads.some((l) => port(l) === change.first))
+      throw Error("请指定已知的用电端口。");
+    for (const l of c.loads) l.priority = Number(change.first === port(l));
+  } else if (change.op === "wind" && [null, 0, 1, 2].includes(change.level)) {
+    next.wind = change.level;
+  } else if (change.op === "wire") {
+    const line = c.loads.find((l) => port(l) === change.port);
+    if (!line || (change.device !== null && !compatible(w, change.device, line.field)))
+      throw Error("设备已移除或能力不匹配。");
+    if (change.device !== null) line.device = change.device;
+    line.connected = change.device !== null;
+  } else throw Error("无法识别这项调整。");
+  validateCircuit(c);
+  return next;
+}
+
+// Both a preview and a committed minute run the same engine on a fresh copy.
+export function stepNight(n: Night) {
+  const before = readings(n);
+  if (before.elapsed >= length) throw Error("这一晚已经结束。");
+  const next = structuredClone(n);
+  const w = next.world;
+  w.env.wind = (next.wind ?? breeze(before.elapsed)) / 3;
+  const bills: PowerBill[] = [];
+  advance(w, native, [], undefined, grid, undefined, bills);
+  const after = readings(next);
+  if (after.distance < 0.5 && next.arrived == null) next.arrived = w.minute;
+  const record = {
+    bill: bills[0],
+    ...readings(next),
+    moved: before.distance - after.distance,
+    lost: before.fresh - after.fresh,
+  };
+  return { next, record };
+}

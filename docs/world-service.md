@@ -36,7 +36,7 @@
 | 协议 | 主线已有 | 仍待完善 |
 | --- | --- | --- |
 | 造物 | 蓝图、部件、造型修订 | [可编辑装配](https://github.com/mu-2025/guji-island/issues/67) |
-| 能力 | 声明、可见性与库存核对 | [通用端口和单位](https://github.com/mu-2025/guji-island/issues/62) |
+| 能力 | 声明、可见性、库存核对与显式接线计量 | [通用端口和单位](https://github.com/mu-2025/guji-island/issues/62) |
 | 法则 | 条件、优先级、定时任务 | [例外与局部改写](https://github.com/mu-2025/guji-island/issues/60) |
 | 感知 | 视野、气味与有限记忆 | [经历追溯和重置](https://github.com/mu-2025/guji-island/issues/63) |
 | 行动 | 可替换的目标选择、寻路与避险 | [多步行动和中断恢复](https://github.com/mu-2025/guji-island/issues/91) |
@@ -82,7 +82,20 @@ attr(lamp, "lit");     // 检查此刻是否亮着
 offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 ```
 
-夜灯可以提供照明，白天也可能熄灭。食物须有 `servings` 或 `fruit`，并检查 `fresh` 和 `edible`。不能只给空物件贴上食物标签就让居民进食。通用端口和单位见 [#62](https://github.com/mu-2025/guji-island/issues/62)，多个负载争用同一份供给见 [#58](https://github.com/mu-2025/guji-island/issues/58)。
+夜灯可以提供照明，白天也可能熄灭。食物须有 `servings` 或 `fruit`，并检查 `fresh` 和 `edible`。不能只给空物件贴上食物标签就让居民进食。通用端口和单位见 [#62](https://github.com/mu-2025/guji-island/issues/62)。
+
+### 短局的电力分配
+
+在[无风之夜](../examples/habitat/windmill/scenario.ts)中，玩家确认这项本机调整后，下一分钟优先给冷藏供电。房前灯与冷藏各申请 1 单位，风车只提供 1 单位。引擎给冷藏 1，灯 0，余额 0。改成 `post.lit` 则相反，`null` 表示同级轮换。未知端口拒绝，原世界不变。
+
+```json
+{"op":"priority","first":"catch.chilled"}
+```
+
+- 这是二维实验场的输入，不属于 HTTP v1。预览用副本，确认仅改配置。手动换线用 `{"op":"wire","port":"post.lit","device":"beacon"}`，设备为 `null` 表示断开。设备须提供对应的 `light` 或 `cooling` 能力。连接跟随稳定标识，重命名无影响，移除设备后要重新接线。
+- [Circuit v1](../src/contracts/electricity.ts) 随世界保存。每个世界分钟取各已连接电源的实际功率比例乘以额定容量，逐个向下取整后相加。同一设备或输出端口不能接两次。每份容量与用量是 1 到 10000 的整数。每类最多 32 项。没有 `circuit` 的世界沿用直接关系。
+- 物理产电后、生态推进前，[供电结算](../src/engine/living/electricity.ts)按优先级 10 到 0 分配，同级按端口标识轮换。有支出才推进轮换位置。每个端口一次领取足额或 0，余量不跨分钟。未连接、对象缺失、能力不匹配、没有可保鲜库存或规则暂停时不申请。规则对相应端口的覆盖仅作请求，采用胜出规则的优先级。
+- `advance` 可向调用方的第七个参数追加一份 `PowerBill`。它记录起始分钟、各电源供给、总供给、余额及各端口的申请、实得、原因和先获电的端口。未供电的路灯会影响显式关联的夜路速度。鲜度由现有生态系统扣减。测试见 [check-power.mjs](../scripts/check-power.mjs)。
 
 ### 法则协议
 

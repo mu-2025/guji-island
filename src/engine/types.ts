@@ -126,6 +126,7 @@ export interface World {
     seconds?: number;
   }[];
   contacts?: import("./living/physics").Contact[];
+  circuit?: import("../contracts/electricity").Circuit;
   programs?: import("./living/programs").Program[];
   evidence?: Record<string, number>;
   traits: Record<string, boolean>;

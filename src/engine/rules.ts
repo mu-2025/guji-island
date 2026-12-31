@@ -2,6 +2,8 @@ import { updateAnswer, observeRule, resolveOrders, type Observations } from "./o
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
 import { physics } from "./living/physics";
+import type { PowerBill } from "../contracts/electricity";
+import { settlePower } from "./living/electricity";
 import { schedule, settle } from "./living/programs";
 import { applyOp, clean, climate, coord, data, key } from "./changes";
 import { positionFields } from "./position";
@@ -327,6 +329,7 @@ export function advance(
   failed?: (l: Law) => void,
   habitat?: import("./living/perception").Habitat,
   residents?: import("../contracts/resident").ResidentOptions,
+  bills?: PowerBill[],
 ) {
   const before = w.serial;
   const pending = schedule(w);
@@ -334,6 +337,10 @@ export function advance(
   const assisted = applyReports(w, lib, reports, false, failed, observations);
   settle(w, pending);
   physics(w, lib, assisted, habitat);
+  if (w.circuit) {
+    const bill = settlePower(w, w.circuit);
+    bills?.push(bill);
+  }
   const hunters: Entity[] = [];
   for (const h of w.entities) {
     if (!h.hunt) continue;
