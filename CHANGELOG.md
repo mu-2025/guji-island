@@ -9,7 +9,6 @@
 
 ## 已有功能
 
-- [官方域名与存档迁移说明](https://github.com/mu-2025/guji-island/commit/e06c8da)
 - [轻量版首页、浏览器语音和可选 AI 接口](https://github.com/mu-2025/guji-island/commit/d635771)
 - [在线轻量版与世界地图预告](https://github.com/mu-2025/guji-island/commit/11b8ef1)
 - [初始小岛、21 款内置造物及 7 组互动组合](https://github.com/mu-2025/guji-island/commit/d7e27ee)

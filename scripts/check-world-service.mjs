@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
 import { createServer } from "vite";
+import { example } from "./protocol-examples.mjs";
 
 globalThis.indexedDB = indexedDB;
 const original = globalThis.fetch;
@@ -89,6 +90,8 @@ async function check(enabled) {
     };
     const initial = structuredClone(world);
     const work = parse(await turn());
+    assert.deepEqual(parse(example("先跑一个回合", "text")), work);
+    assert.deepEqual(example("法则协议"), work.ops[1]);
     assert.deepEqual(Object.keys(sent).sort(), ["kind", "scene", "text", "version"]);
     assert.equal(sent.version, 1);
     assert.equal(sent.kind, "create");
