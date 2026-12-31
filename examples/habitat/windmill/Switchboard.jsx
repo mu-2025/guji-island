@@ -46,7 +46,7 @@ const options = [
   [null, "轮换", Repeat2],
 ];
 
-export function Switchboard({ edit, night, finished, draft, propose, commit, cancel }) {
+export function Switchboard({ playtest, edit, night, finished, draft, propose, commit, cancel }) {
   const pending = draft ? adjust(night, draft) : night;
   const w = pending.world;
   const c = w.circuit;
@@ -99,23 +99,30 @@ export function Switchboard({ edit, night, finished, draft, propose, commit, can
             </select>
           </label>
         ))}
-        <label>
-          <Wind />
-          风力
-          <select
-            aria-label="风力"
-            disabled={finished || (!!draft && draft.op !== "wind")}
-            value={pending.wind ?? "auto"}
-            onChange={(e) =>
-              propose({ op: "wind", level: e.target.value === "auto" ? null : +e.target.value })
-            }
-          >
-            <option value="auto">跟随天气</option>
-            <option value="0">停风</option>
-            <option value="1">微风</option>
-            <option value="2">强风</option>
-          </select>
-        </label>
+        {playtest ? (
+          <div className="natural-wind">
+            <Wind />
+            自然天气<span>风力随时间变化</span>
+          </div>
+        ) : (
+          <label>
+            <Wind />
+            风力
+            <select
+              aria-label="风力"
+              disabled={finished || (!!draft && draft.op !== "wind")}
+              value={pending.wind ?? "auto"}
+              onChange={(e) =>
+                propose({ op: "wind", level: e.target.value === "auto" ? null : +e.target.value })
+              }
+            >
+              <option value="auto">跟随天气</option>
+              <option value="0">停风</option>
+              <option value="1">微风</option>
+              <option value="2">强风</option>
+            </select>
+          </label>
+        )}
       </div>
       {bill && <Bill bill={bill} forecast />}
       {!!night.world.programs?.length && (

@@ -14,17 +14,30 @@ import {
 
 type Action = { minute: number; change: Adjustment };
 type RecordAt = ReturnType<typeof stepNight>["record"] & { before: Night; after: Night; angle: number };
-export type Round = { night: Night; records: RecordAt[]; angle: number; actions: Action[] };
+type Mode = "sandbox" | "playtest";
+export type Round = { mode: Mode; night: Night; records: RecordAt[]; angle: number; actions: Action[] };
 export type Retry = { minute: number; first: string | null };
 const maxActions = 96;
-export const initial = (): Round => ({ night: startNight(), records: [], angle: 0, actions: [] });
+export const initial = (mode: Mode = "sandbox"): Round => ({
+  mode,
+  night: startNight(),
+  records: [],
+  angle: 0,
+  actions: [],
+});
 export function confirmChange(round: Round, change: Adjustment): Round {
   if (round.actions.length >= maxActions) throw Error("本轮已达调整上限，请先保存或重置。");
   if (round.night.world.minute >= dusk + length) throw Error("这一晚已经结束。");
   return apply(round, change);
 }
+export class ManualWind extends Error {
+  constructor() {
+    super("这份记录调整过风力，请在自由实验 night.html 中打开。");
+  }
+}
 // A retry can include all 96 original edits plus exactly one alternate choice.
 function apply(round: Round, change: Adjustment): Round {
+  if (round.mode === "playtest" && change.op === "wind") throw new ManualWind();
   const night = adjust(round.night, change);
   return {
     ...round,
@@ -71,6 +84,7 @@ export function retry(original: Round, choice: Retry) {
   const end = original.night.world.minute;
   if (end - at.time > length || end <= at.time) throw Error("重试范围超出这一晚。");
   let alternate: Round = {
+    mode: original.mode,
     night: { ...structuredClone(frame.before), world: branch.world },
     angle: original.records[index - 1]?.angle ?? 0,
     records: structuredClone(original.records.slice(0, index)),
@@ -104,6 +118,8 @@ export function retry(original: Round, choice: Retry) {
 // Store only the bounded input journal for this synthetic scene. Reloads build
 // the world and all receipts locally, without accepting imported world facts.
 export const saveKey = "guji-habitat-windmill-v1";
+export const journalKey = (round: Round) =>
+  round.mode === "playtest" ? saveKey + "-playtest" : saveKey;
 export function encode(round: Round, choice?: Retry) {
   return JSON.stringify({
     version: 1,
@@ -121,7 +137,7 @@ function exact(value: object, keys: string[]) {
   )
     throw Error("短局记录含有不支持的字段。");
 }
-export function replay(text: string) {
+export function replay(text: string, mode: Mode = "sandbox") {
   if (!text || text.length > 65536 || new TextEncoder().encode(text).byteLength > 65536)
     throw Error("短局记录为空或过大。");
   const input = JSON.parse(text);
@@ -135,7 +151,8 @@ export function replay(text: string) {
     input.actions.length > maxActions
   )
     throw Error("短局版本或回放范围不正确。");
-  let round = initial();
+  // The entry point, never an imported file, sets the experiment conditions.
+  let round = initial(mode);
   for (const a of input.actions) {
     exact(a, ["minute", "change"]);
     if (

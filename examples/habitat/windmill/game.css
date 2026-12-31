@@ -216,6 +216,19 @@
   display: grid;
   gap: 9px;
 }
+.natural-wind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.natural-wind span {
+  margin-left: auto;
+  color: #526e69;
+  font-size: 14px;
+  font-weight: 500;
+}
 .wires svg {
   color: #587a78;
   margin-right: 3px;

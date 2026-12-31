@@ -38,9 +38,11 @@ const page = html.replace(
   () => "<style>" + css + "</style><script>" + js.replaceAll("</script", "<\\/script") + "</script>",
 );
 await writeFile("builds/habitat/index.html", page);
-await writeFile(
-  "builds/habitat/night.html",
-  page
-    .replace("生物与法则实验场", "无风之夜")
-    .replace('<div id="root">', '<body data-scene="night"><div id="root">'),
-);
+for (const scene of ["night", "playtest"]) {
+  await writeFile(
+    `builds/habitat/${scene}.html`,
+    page
+      .replace("生物与法则实验场", "无风之夜")
+      .replace('<div id="root">', `<body data-scene="${scene}"><div id="root">`),
+  );
+}
