@@ -47,6 +47,8 @@ export function staleConfirmation(w: World, text: string, original?: string) {
 }
 function chat(request: string) {
   const s = request.trim();
+  if (/^(?:my favou?rite [a-z -]+ is|i prefer) [a-z -]{1,48}[.!]?$/i.test(s) && !action.test(s))
+    return true;
   if (/^(?:hi|hello|hey|good (?:morning|evening|night))\b/i.test(s) && action.test(s)) return false;
   if (/^(?:can|could|would|will) (?!you\b)/i.test(s) && s.endsWith("?")) return true;
   return (
@@ -155,7 +157,7 @@ export function receipt(
     const question = /^(?:which|what|where|should|would|could|do|can|shall|may)\b[^.!?]*\?$/i.test(
       work.en,
     );
-    if (!binding && chat(request)) return result("chat", work.en, work.cn);
+    if (!binding && (chat(request) || work.proposal.chatReply)) return result("chat", work.en, work.cn);
     if (question) return result("chat", work.en, "请补充说明，世界尚未改变。");
     if (binding && "status" in binding) return binding;
     return result("failed", "No action started. Please try again.", "没有可执行的操作，世界没有改变。");

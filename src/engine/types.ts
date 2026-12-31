@@ -205,7 +205,7 @@ export type ReplyTo = {
   selected?: string;
 };
 export type Work = {
-  proposal?: { selected?: string };
+  proposal?: { selected?: string; chatReply?: boolean };
   progress?: [number, number][];
   keepPaused?: string;
   replyOnly?: { selected?: string; original?: string };

@@ -24,6 +24,29 @@ html[data-layout] .rehearsal.reply-context > div {
   grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: min(180px, 40dvh);
 }
+.reply-context strong span {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 500;
+}
+.reply-context .follow-up {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0 1px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--teal);
+  cursor: pointer;
+}
+.follow-up input {
+  accent-color: var(--teal);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
 .reply-context strong {
   display: block;
   overflow: auto;
