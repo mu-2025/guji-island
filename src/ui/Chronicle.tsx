@@ -21,13 +21,14 @@ import {
   Eye,
   Search,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import { rows } from "../engine/records";
 import { type Trace, one, stamp, clock, dayNo } from "../engine/types";
 import { Back, Chevron, gotoInput, section } from "./Atlas";
 import { Contrast } from "./Learning";
 import { Listen } from "./Reader";
+import { Highlight } from "./primitives/Highlight";
 const types = {
   player: "你的创造",
   guji: "咕叽",
@@ -51,26 +52,6 @@ const operationIcons = {
   visibility: Eye,
   other: MousePointer2,
 };
-function Mark({ text, needle }: { text: string; needle: string }) {
-  if (!needle) return <>{text}</>;
-  const lower = text.toLowerCase();
-  const parts: ReactNode[] = [];
-  let start = 0;
-  let at = lower.indexOf(needle);
-  while (at !== -1) {
-    if (at > start) parts.push(text.slice(start, at));
-    parts.push(
-      <mark key={at} className="event-mark">
-        {text.slice(at, at + needle.length)}
-      </mark>,
-    );
-    start = at + needle.length;
-    at = lower.indexOf(needle, start);
-  }
-  if (!parts.length) return <>{text}</>;
-  parts.push(text.slice(start));
-  return <>{parts}</>;
-}
 function snippet(text: string, needle: string) {
   const at = text.toLowerCase().indexOf(needle);
   if (at < 0) return text;
@@ -103,7 +84,7 @@ function EventCard({
         </time>
         <Icon size={15} />
         <span>
-          <Mark text={label} needle={needle} />
+          <Highlight text={label} needle={needle} />
         </span>
         {color && <i style={{ background: color }} aria-label={color} />}
         {count > 1 && <small>×{count}</small>}
@@ -126,11 +107,11 @@ function EventCard({
           {dated ? stamp(t.time) : clock(t.time)} · {types[t.source]}
         </small>
         <b>
-          <Mark text={t.title} needle={needle} />
+          <Highlight text={t.title} needle={needle} />
         </b>
         {extra && (
           <small className="event-match">
-            <Mark text={snippet(extra, needle)} needle={needle} />
+            <Highlight text={snippet(extra, needle)} needle={needle} />
           </small>
         )}
       </div>

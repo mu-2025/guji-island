@@ -170,12 +170,6 @@
   color: var(--dim);
   text-align: center;
 }
-.chat-mark {
-  background: #ffe39a;
-  color: inherit;
-  border-radius: 4px;
-  padding: 0 1px;
-}
 .chat-scroll {
   flex: 1;
   min-height: 0;
