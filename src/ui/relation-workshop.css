@@ -221,3 +221,33 @@ dialog.relation-desk .relation-form :is(input, textarea) {
     flex-basis: 54px;
   }
 }
+dialog.relation-desk .phrase-help p {
+  margin: 0 0 8px;
+}
+.phrase-help > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+dialog.relation-desk .phrase-help button.action {
+  font-size: 13px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 15px;
+  background: #eff6f0;
+  color: #14634f;
+}
+dialog.relation-desk .phrase-help button.action:hover {
+  background: #d4f0dc;
+}
+dialog.relation-desk p.phrase-reading {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff0d5;
+  color: #7c4912;
+  margin: 0;
+}
+dialog.relation-desk .phrase-reading[data-ready="true"] {
+  background: #e4f4eb;
+  color: #0c5f4f;
+}

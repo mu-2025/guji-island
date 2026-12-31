@@ -56,8 +56,18 @@ export function relationPhrase(raw: string): RelationDraft {
   const parts = sentence.split(/(?:,? unless |,?除非| when | while )/);
   const exception = /(?: unless |除非)/.test(sentence);
   const condition = inputs[parts[1]];
+  const prefixes: Record<string, Signal> = {
+    天黑后: "night",
+    入夜后: "night",
+    下雨时: "rain",
+    有人在外时: "outside",
+    天黑后有人在外时: "nightOutside",
+    大家到家后: "home",
+    大家都到家后: "home",
+    停风时: "calm",
+  };
   const command = parts[0].match(
-    /^(天黑后|入夜后|下雨时)?(优先冷藏|给食物保鲜|保持冷藏|暂停冷藏|优先照明|开灯|关灯|keep food cold|pause cooling|turn on the lamp|keep the light on|turn off the lamp)( after dark)?$/,
+    /^(?:(天黑后有人在外时|天黑后|入夜后|下雨时|有人在外时|大家到家后|大家都到家后|停风时),?\s*)?(优先冷藏|给食物保鲜|保持冷藏|暂停冷藏|优先照明|开灯|关灯|keep food cold|pause cooling|turn on the lamp|keep the light on|turn off the lamp)( after dark)?$/,
   );
   if (
     !command ||
@@ -73,14 +83,13 @@ export function relationPhrase(raw: string): RelationDraft {
     op: "add",
     field: /冷藏|保鲜|food|cooling/.test(action) ? "chilled" : "lit",
     value: !/(暂停|关灯|off|pause)/.test(action),
-    when:
-      command[1] === "下雨时"
-        ? "rain"
-        : command[1] || command[3]
-          ? "night"
-          : !exception && condition
-            ? condition
-            : "always",
+    when: command[1]
+      ? prefixes[command[1]]
+      : command[3]
+        ? "night"
+        : !exception && condition
+          ? condition
+          : "always",
     ...(exception ? { unless: condition } : {}),
     priority: 5,
     ...(timed ? { duration: { kind: "clock", time: timed[1] } } : {}),

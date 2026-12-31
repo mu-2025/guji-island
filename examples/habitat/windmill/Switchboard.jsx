@@ -46,7 +46,17 @@ const options = [
   [null, "轮换", Repeat2],
 ];
 
-export function Switchboard({ playtest, edit, night, finished, draft, propose, commit, cancel }) {
+export function Switchboard({
+  playtest,
+  edit,
+  night,
+  finished,
+  draft,
+  propose,
+  commit,
+  cancel,
+  locked = false,
+}) {
   const pending = draft ? adjust(night, draft) : night;
   const w = pending.world;
   const c = w.circuit;
@@ -59,7 +69,7 @@ export function Switchboard({ playtest, edit, night, finished, draft, propose, c
         <h2>
           <Zap /> 配电箱
         </h2>
-        <button onClick={edit} disabled={finished || !!draft}>
+        <button onClick={edit} disabled={finished || !!draft || locked}>
           <BookOpen />
           编辑法则
         </button>
@@ -69,7 +79,7 @@ export function Switchboard({ playtest, edit, night, finished, draft, propose, c
           <button
             key={label}
             aria-pressed={active === id}
-            disabled={finished || (!!draft && draft.op !== "priority")}
+            disabled={finished || locked || (!!draft && draft.op !== "priority")}
             onClick={() => propose({ op: "priority", first: id })}
           >
             <Icon />
@@ -77,14 +87,21 @@ export function Switchboard({ playtest, edit, night, finished, draft, propose, c
           </button>
         ))}
       </div>
-      <div className="wires">
+      {playtest && !finished && (
+        <p className="policy-note">
+          {locked
+            ? "开局设置已锁定。可以暂停、看账单或重置。"
+            : "选一个默认顺序。想让顺序随时间改变，可以用「编辑法则」。"}
+        </p>
+      )}
+      <Connections compact={playtest}>
         {c.loads.map((line) => (
           <label key={port(line)}>
             <Cable />
             {names[port(line)]}
             <select
               aria-label={names[port(line)] + "接线"}
-              disabled={finished || (!!draft && draft.port !== port(line))}
+              disabled={finished || locked || (!!draft && draft.port !== port(line))}
               value={line.connected ? line.device : ""}
               onChange={(e) => propose({ op: "wire", port: port(line), device: e.target.value || null })}
             >
@@ -99,12 +116,7 @@ export function Switchboard({ playtest, edit, night, finished, draft, propose, c
             </select>
           </label>
         ))}
-        {playtest ? (
-          <div className="natural-wind">
-            <Wind />
-            自然天气<span>风力随时间变化</span>
-          </div>
-        ) : (
+        {!playtest && (
           <label>
             <Wind />
             风力
@@ -123,12 +135,21 @@ export function Switchboard({ playtest, edit, night, finished, draft, propose, c
             </select>
           </label>
         )}
-      </div>
+      </Connections>
+      {playtest && (
+        <div className="natural-wind">
+          <Wind />
+          自然天气<span>风力随时间变化</span>
+        </div>
+      )}
       {bill && <Bill bill={bill} forecast />}
       {!!night.world.programs?.length && (
         <p>
           已保存 {night.world.programs.length} 条法则，启用{" "}
-          {night.world.programs.filter((p) => p.on).length} 条。实际结果见账单。
+          {night.world.programs.filter((p) => p.on).length} 条。
+          {night.world.programs.every((p) => p.result === "已到期")
+            ? "法则已到期，恢复默认配电顺序。"
+            : "实际结果见账单。"}
         </p>
       )}
       {draft ? (
@@ -140,10 +161,25 @@ export function Switchboard({ playtest, edit, night, finished, draft, propose, c
           </button>
         </div>
       ) : (
-        <p>
-          {finished ? "本轮已结束，重置可以从入夜重新开始。" : "调整后先看预演，确认后从下一分钟生效。"}
-        </p>
+        (!locked || finished) && (
+          <p>
+            {finished
+              ? "本轮已结束，重置可以从入夜重新开始。"
+              : "调整后先看预演，确认后从下一分钟生效。"}
+          </p>
+        )
       )}
     </section>
+  );
+}
+function Connections({ compact, children }) {
+  const lines = <div className="wires">{children}</div>;
+  return compact ? (
+    <details className="connections">
+      <summary>更换设备或断开接线</summary>
+      {lines}
+    </details>
+  ) : (
+    lines
   );
 }
