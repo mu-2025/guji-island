@@ -2,7 +2,7 @@
 
 [首次构建与运行](../README.md) · [贡献指南](../CONTRIBUTING.md) · [接入 Agent 或 API](providers.md) · [主线构建与发布](releases.md)
 
-从[引擎分层与首批任务](engine-development.md)查看开源迭代顺序、模块职责和本地验证入口。
+查阅[六类开放协议详解与代码示例](world-service.md#六类协议详解)，或从[引擎分层与首批任务](engine-development.md)查看开源迭代顺序、模块职责和本地验证入口。
 
 ## 核对正在运行的版本
 

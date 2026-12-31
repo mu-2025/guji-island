@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { createServer } from "vite";
+import { checkProtocolLinks, example } from "./protocol-examples.mjs";
+
+checkProtocolLinks();
 
 const { metafile } = await build({
   entryPoints: ["src/contracts/world.ts", "src/engine/rules.ts", "src/engine/proposal.ts"],
@@ -89,8 +92,19 @@ try {
   assert.deepEqual(view.candidates.map((c) => c.target).sort(), ["apple", "fish"]);
   for (const entry of view.candidates)
     assert.deepEqual(Object.keys(entry).sort(), ["need", "observedAt", "score", "steps", "target"]);
+  // Keep the published exchange reproducible while allowing the ranking formula to evolve.
+  const observation = example("感知协议");
+  for (const candidate of observation.candidates) {
+    assert(Number.isFinite(candidate.score));
+    const actual = view.candidates.find((c) => c.target === candidate.target && c.need === candidate.need);
+    assert(actual);
+    candidate.score = actual.score;
+  }
+  assert.deepEqual(observation, view);
+  assert.deepEqual(example("行动协议"), pickApple(view));
   const alternative = structuredClone(snapshot);
   const [receipt] = step(alternative, pickApple);
+  assert.deepEqual(receipt, example("反馈协议"));
   assert.deepEqual(receipt, {
     version: 1,
     actor: "cub",

@@ -14,6 +14,14 @@ SENSITIVE = {
 }
 VISUAL = ("src/ui/", "src/art/", "src/collection/images/", "src/collection/models/",
           "src/cinema/", "src/main.tsx", "src/layout-mode.ts")
+# Signal likely contract changes without forcing edits for internal-only refactors.
+PROTOCOL_FILES = {
+    "src/engine/proposal.ts", "src/engine/types.ts", "src/engine/changes.ts",
+    "src/engine/rules.ts", "src/engine/living/blueprint.ts", "src/engine/living/semantics.ts",
+    "src/engine/living/programs.ts", "src/engine/living/perception.ts",
+    "src/engine/living/brain.ts", "src/engine/living/settlement.ts",
+    "src/bridge/protocol.ts", "src/bridge/creation.ts", "src/bridge/browserAI.ts",
+}
 MEDIA = re.compile(
     r"https://github\.com/user-attachments/(?:assets|files)/[\w.-]+"
     r"|!\[[^\]\n]*\]\(https://[^\s)]+\)"
@@ -33,7 +41,7 @@ def check(body, paths, author=""):
     fields = {}
     errors = []
     for line in body.splitlines():
-        match = re.fullmatch(r"(级别|预览|验证|范围|回退)\s*[:：]\s*(.*)", line.strip())
+        match = re.fullmatch(r"(级别|预览|验证|范围|回退|协议同步)\s*[:：]\s*(.*)", line.strip())
         if match:
             key, value = match.groups()
             if key in fields:
@@ -59,6 +67,12 @@ def check(body, paths, author=""):
         errors.append("样式或游戏画面素材改动需要实机预览，即使目标是保持外观不变。")
     elif not re.fullmatch(r"无[，,、：: ]+.*\w.*", preview):
         errors.append("填写预览：静态、动态，或「预览：无，具体原因」。")
+
+    protocol = any(p.startswith("src/contracts/") or p in PROTOCOL_FILES for p in paths)
+    if protocol and not {"README.md", "docs/world-service.md"}.issubset(paths):
+        note = re.fullmatch(r"无变化[，,、：: ]+(.+)", fields.get("协议同步", ""))
+        if not note or not re.search(r"\w", note[1]) or note[1].strip() in {"具体原因", "待补", "TODO", "无"}:
+            errors.append("协议变更请同步 README.md 和 docs/world-service.md。若无变化，请填写「协议同步：无变化，具体原因」。")
 
     required = ["验证"]
     if level in {"L2", "L3"}:
