@@ -41,8 +41,8 @@ try {
   const { consider } = await load("src/engine/living/brain");
   const { advance } = await load("src/engine/rules");
   const { native } = await load("src/engine/library");
-  const { one } = await load("src/engine/types");
-  const { grid, put, empty, samples } = await load("examples/habitat/scenes");
+  const { one, attr, sky } = await load("src/engine/types");
+  const { grid, put, empty, samples, act } = await load("examples/habitat/scenes");
 
   const extra = { audio: "unused", history: ["unused"], key: "unused", version: 2 };
   assert.deepEqual(worldRequest({ ...extra, text: "Hello", scene: "{}" }), {
@@ -68,6 +68,48 @@ try {
     advance(w, native, [], undefined, grid, { choose, receipts });
     return receipts;
   };
+  // The same weather drives a declared relation and a resident need independently.
+  const { quick } = await load("src/bridge/fast");
+  const { offers } = await load("src/engine/living/semantics");
+  const rain = empty();
+  put(rain, "bear", 54, "cub", { hunger: 8 });
+  const lamp = put(rain, "lamp", 52, "porch", { lit: false, provides: "light" });
+  assert(offers(lamp, "light"));
+  act(rain, example("下雨时点灯"));
+  const noShelter = structuredClone(rain);
+  const hut = put(rain, "home", 57, "hut");
+  assert(offers(hut, "shelter"));
+  function changeWeather(w, text, expected) {
+    const work = quick(w, native, text);
+    assert.deepEqual(work.ops, [{ op: "env", data: { weather: expected } }]);
+    act(w, ...work.ops);
+    assert.equal(sky(w).weather, expected);
+  }
+  const lit = (w) => attr(one(w, "porch"), "lit");
+  assert.equal(step(rain)[0].intent, "idle");
+  assert.equal(lit(rain), false);
+  changeWeather(rain, "Make it rain.", "rain");
+  const walk = step(rain)[0];
+  assert.equal(lit(rain), true);
+  assert.equal(walk.intent, "shelter");
+  assert.equal(walk.target, "hut");
+  assert.equal(walk.result, "moving");
+  assert.equal(step(rain)[0].result, "moving");
+  const arrival = step(rain)[0];
+  assert.equal(arrival.target, "hut");
+  assert.equal(arrival.result, "reached");
+  changeWeather(rain, "Stop the rain.", "clear");
+  assert.equal(step(rain)[0].intent, "idle");
+  assert.equal(lit(rain), false);
+  changeWeather(rain, "Make it storm.", "storm");
+  assert.equal(step(rain)[0].intent, "shelter");
+  assert.equal(lit(rain), false);
+  changeWeather(noShelter, "Make it rain.", "rain");
+  const missing = step(noShelter)[0];
+  assert.equal(lit(noShelter), true);
+  assert.equal(missing.target, undefined);
+  assert.notEqual(missing.result, "reached");
+
   const originalWorld = empty();
   const cub = put(originalWorld, "bear", 54, "cub");
   put(originalWorld, "fish", 53, "fish");

@@ -31,6 +31,17 @@
 
 评估智能水平时，固定场景和规则，再比较是否达成目标、耗费多少步、遇阻后能否调整。改动影响阶段或适用范围时，按[协议文档同步约定](../CONTRIBUTING.md#协议文档同步)在同一 PR 更新证据与简表。
 
+### 当前范围与后续扩展
+
+| 协议 | 主线已有 | 仍待完善 |
+| --- | --- | --- |
+| 造物 | 蓝图、部件、造型修订 | [可编辑装配](https://github.com/mu-2025/guji-island/issues/67) |
+| 能力 | 声明、可见性与库存核对 | [通用端口和单位](https://github.com/mu-2025/guji-island/issues/62) |
+| 法则 | 条件、优先级、定时任务 | [例外与局部改写](https://github.com/mu-2025/guji-island/issues/60) |
+| 感知 | 视野、气味与有限记忆 | [经历追溯和重置](https://github.com/mu-2025/guji-island/issues/63) |
+| 行动 | 可替换的目标选择、寻路与避险 | [多步行动和中断恢复](https://github.com/mu-2025/guji-island/issues/91) |
+| 反馈 | 记录移动、受阻与进食等单步结果 | [长任务完成核验](https://github.com/mu-2025/guji-island/issues/75) |
+
 ## 六类协议详解
 
 [README 简表](../README.md#六类开放协议)概括当前可用范围。造物、能力、法则描述世界，感知、行动、反馈描述居民与世界的交互。六类约定共用引擎，只有部分数据经网络传输。
@@ -94,6 +105,27 @@ offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 - 任务模式有 `once`、`hold`、`every`。关系模式有 `while`、`enter`、`exit`、`every`、`event`。
 - `to` 指定目标字段，`value` 给出值。`effect` 支持临时覆盖 `overlay`、赋值 `set` 和累加 `add`。`while` 与 `hold` 只允许覆盖。天亮后释放夜灯的覆盖，不强制把其他规则的结果改成熄灭。
 - `minutes`、`interval`、`delay`、`cooldown` 按世界分钟计算。`limit` 控制次数，`priority` 范围为 0 到 10。不同模式的组合限制见调度器。通用例外与多轮局部编辑见 [#60](https://github.com/mu-2025/guji-island/issues/60)。
+
+### 下雨时点灯
+
+**天气属于世界环境。** 当前天气由 `sky(w).weather` 给出。玩家说 `Make it rain.`，内置指令会提交一次环境变更。要让一盏已经存在的灯以后逢雨就亮，另用一条持续关系读取天气。假设门灯 ID 为 `porch`，以下对象是 `@@world` 操作数组中的一项。
+
+```json
+{
+  "op": "relate",
+  "id": "rainLight",
+  "control": {
+    "when": [{ "read": "sky.weather", "op": "eq", "value": "rain" }],
+    "mode": "while",
+    "to": "porch.lit",
+    "value": true
+  }
+}
+```
+
+这条关系只匹配 `rain`。如果希望暴风雨也亮灯，可以把 `when` 改为两项，分别匹配 `rain` 和 `storm`，并在 `control` 中加 `"any": true`。雨停后引擎释放临时覆盖，其他光源或规则仍可让灯亮着。
+
+**居民避雨走另一条路径。** 自主居民在雨天和暴风雨中都有避雨需求。小屋提供 `shelter`，居民感知到它后才有相应候选。选择目标、走向目标和到达目标分别由策略与引擎处理。门灯亮灭不证明居民已经到达。参见[同一场雨的两条路径](engine-development.md#同一场雨的两条路径)。
 
 ### 感知协议
 
