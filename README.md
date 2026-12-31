@@ -2,7 +2,7 @@
 
 **用英语，创造你的世界。** · Guji Island: Project Genesis
 
-[在线试玩](https://guji-island.online/) · [迁移旧站存档](docs/cloudflare.md#存档和域名) · [游戏架构](#游戏架构) · [一起共建](#一起共建) · [本地运行](#本地运行) · [更新记录](CHANGELOG.md)
+[在线试玩](https://guji-island.online/) · [游戏架构](#游戏架构) · [一起共建](#一起共建) · [本地运行](#本地运行) · [更新记录](CHANGELOG.md)
 
 咕叽岛是一款开源的单人 3D 沙盒游戏。点「进入小岛」，在底部依次输入两句话，看看夜空里多了什么。
 
