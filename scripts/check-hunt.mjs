@@ -136,6 +136,7 @@ try {
     one(fake, h.id).hunt.target = "guji";
     assert.throws(() => validateHunts(fake));
     applyOp(w, lib, { op: "remove", id: f.id });
+    assert.equal(w.archive.at(-1).status, "failed");
     make(w, reef, 6, 4, { id: f.id });
     for (let i = 0; i < 10; i++) step(w);
     assert(!h.hunt && !h.data.lastMeal && one(w, f.id));
@@ -176,6 +177,8 @@ try {
       for (let i = 0; i < 120 && h.hunt; i++) step(w);
       assert(!one(w, target.id));
       assert.equal(h.data.lastMeal, target.name);
+      assert.equal(w.archive.at(-1).status, "completed");
+      assert.equal(w.archive.at(-1).answer, w.history.findLast((t) => t.status === "completed").en);
     }
     assert.match(w.archive.at(-1).coach.natural, /yellow fish/);
     assert.equal(w.history.filter((x) => x.en.includes(" ate ")).length, 3);

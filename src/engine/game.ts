@@ -745,10 +745,10 @@ export class Game {
           this.repair.running
         )
           break;
-        const meal = advance(w, this.library, reports, this.repair.lawFailure);
-        if (meal && !this.stepTo) {
+        const outcome = advance(w, this.library, reports, this.repair.lawFailure);
+        if (outcome && !this.stepTo) {
           if (this.selected && !one(w, this.selected)) this.select();
-          this.say(meal.en, meal.title, meal.no);
+          this.say(outcome.en, outcome.title, outcome.no);
         }
         if (w.minute % 1440 === 0) this.pin("新的一天 · 第 " + dayNo(w.minute) + " 天");
         if (this.stepTo && w.minute >= this.stepTo) {
@@ -940,8 +940,14 @@ export class Game {
       this.rehearsal = "";
       if (this.tab === "english") this.tab = undefined;
     }
-    if (work.origin !== "control") this.say(work.en, work.cn);
-    else this.notify();
+    if (work.origin !== "control") {
+      const line = snapshot.archive.at(-1)!;
+      this.say(line.answer, line.cn);
+    } else {
+      const stopped = snapshot.history.findLast((t) => t.no > prior.serial && t.status === "failed");
+      if (stopped) this.say(stopped.en, stopped.title, stopped.no);
+      else this.notify();
+    }
     if (!this.speed && work.ops.some((o) => o.op === "hunt"))
       this.toast("已选好目标，点击播放开始追鱼。");
     if (!this.speed && work.ops.some((o) => o.op === "signal"))

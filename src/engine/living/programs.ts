@@ -444,8 +444,8 @@ export function settle(w: World, active: Program[]) {
       const t = trace(w, {
         source: p.kind === "task" ? "player" : "law",
         rule: p.kind === "relate" ? p.id : undefined,
-        title: p.name,
-        en: p.name,
+        title: c.to === "sky.wind" ? (Number(value) > 0 ? "吹风" : "停风") : "写入属性 · " + c.to,
+        en: "Rule applied to " + c.to + ".",
         why: p.reads?.join("，") || "玩家指令",
         actors: id === "sky" ? [] : [id],
         parents: p.parents || [],

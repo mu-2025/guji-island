@@ -40,7 +40,7 @@
 | 法则 | 条件、优先级、定时任务 | [例外与局部改写](https://github.com/mu-2025/guji-island/issues/60) |
 | 感知 | 视野、气味与有限记忆 | [经历追溯和重置](https://github.com/mu-2025/guji-island/issues/63) |
 | 行动 | 可替换的目标选择、寻路与避险 | [多步行动和中断恢复](https://github.com/mu-2025/guji-island/issues/91) |
-| 反馈 | 记录移动、受阻与进食等单步结果 | [长任务完成核验](https://github.com/mu-2025/guji-island/issues/75) |
+| 反馈 | 记录自主行动，核对明确目标的移动、捕食和单份交付 | 任意多步任务的组合条件 |
 
 ## 六类协议详解
 
@@ -171,7 +171,21 @@ offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 | `reached` | 到达非取食目标 |
 | `consumed` | 实际扣掉一份食物 |
 
-回执只说明当前自主行动。玩家交办的长任务可能还有后续步骤，例如走到仓库不代表已交货。完整结果核验见 [#75](https://github.com/mu-2025/guji-island/issues/75)。
+上表只说明当前自主行动。玩家指令另有[本地回执](../src/engine/outcomes.ts)，沿用服务 v1。字幕、朗读、足迹和对话依据同一条执行记录。存档中的可选 `orders` 保存跟踪进度，旧档无需迁移。读档与回放无需再次请求服务。
+
+以 [#75 的合成场景](../scripts/check-outcomes.mjs) 为例，选中兔子说 `Walk over to the lamp.`。即使服务回复已经到达，引擎仍按下表处理。
+
+| 场景 | 回执 |
+| --- | --- |
+| 普通聊天或请求澄清 | `chat`，保留问答 |
+| 行动请求只有 `@@world []` | `failed`，没有可执行操作 |
+| 新法则等待口令 | `waiting`，提示口令。法则名称、台词和触发次数均不证明到达 |
+| 给兔子设置 `move` 目的地 | `queued`，包括世界暂停时 |
+| 绑定的兔子实际迈步 | `running`，核对同一目标的实时距离和高度 |
+| 走到灯旁 | `completed`。若目标移除、行动中断或连续 30 个模拟步没有移动，报告失败。等待口令与暂停不计时 |
+| 换成 `Deliver one fruit to the warehouse.` | 靠近仓库只算 `partial`。同一条法则在交付距离内使双方的基础库存分别减一、加一，并在本步结算后仍成立，才确认交付 |
+
+当前支持可唯一绑定的英文单句、选中后的短指令、一次移动、跟随和单条法则。交付核对 `fruit` 或 `servings`，不自动搬运资源。捕食沿用追逐、接触、合嘴和移除猎物的结算。复杂组合只报告可核实的编辑或规则状态，暂不推断任意脚本的最终目标。
 
 运行 `pnpm check:contracts` 复验上面的[夜灯提案](../scripts/check-world-service.mjs)和[小熊选择](../scripts/check-contracts.mjs)。运行 `pnpm check:collection` 还可检查资源竞争、记忆隔离与失败路径。
 
