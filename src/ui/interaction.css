@@ -121,6 +121,21 @@ html[data-layout] .rehearsal.reply-context > div {
 .event-search {
   margin: 0 0 10px;
 }
+.event-result {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--dim);
+}
+.event-match {
+  color: var(--dim);
+  font-weight: 500;
+}
+.event-mark {
+  background: #ffe39a;
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 1px;
+}
 .day-jump {
   display: flex;
   align-items: center;

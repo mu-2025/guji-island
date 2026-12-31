@@ -20,7 +20,7 @@ import {
   Eye,
   Search,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Game } from "../engine/game";
 import { rows } from "../engine/records";
 import { type Trace, one, stamp, clock, dayNo } from "../engine/types";
@@ -50,20 +50,50 @@ const operationIcons = {
   visibility: Eye,
   other: MousePointer2,
 };
+function Mark({ text, needle }: { text: string; needle: string }) {
+  if (!needle) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const parts: ReactNode[] = [];
+  let start = 0;
+  let at = lower.indexOf(needle);
+  while (at !== -1) {
+    if (at > start) parts.push(text.slice(start, at));
+    parts.push(
+      <mark key={at} className="event-mark">
+        {text.slice(at, at + needle.length)}
+      </mark>,
+    );
+    start = at + needle.length;
+    at = lower.indexOf(needle, start);
+  }
+  if (!parts.length) return <>{text}</>;
+  parts.push(text.slice(start));
+  return <>{parts}</>;
+}
+function snippet(text: string, needle: string) {
+  const at = text.toLowerCase().indexOf(needle);
+  if (at < 0) return text;
+  const start = Math.max(0, at - 24);
+  const end = Math.min(text.length, at + needle.length + 36);
+  return (start > 0 ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");
+}
 function EventCard({
   t,
   g,
   count = 1,
   dated = true,
+  needle = "",
 }: {
   t: Trace;
   g: Game;
   count?: number;
   dated?: boolean;
+  needle?: string;
 }) {
   if (t.operation) {
     const Icon = operationIcons[t.operation] ?? MousePointer2;
     const color = t.operation === "paint" ? t.title.match(/#[0-9a-f]{6}$/i)?.[0] : undefined;
+    const label = color ? t.title.slice(0, -7) : t.title;
     return (
       <button className="operation-line" onClick={() => g.seen(t.no)} data-tip={t.title}>
         <time>
@@ -71,13 +101,20 @@ function EventCard({
           {clock(t.time)}
         </time>
         <Icon size={15} />
-        <span>{color ? t.title.slice(0, -7) : t.title}</span>
+        <span>
+          <Mark text={label} needle={needle} />
+        </span>
         {color && <i style={{ background: color }} aria-label={color} />}
         {count > 1 && <small>×{count}</small>}
       </button>
     );
   }
   const Icon = eventIcons[t.source];
+  const names = t.actors.map((id) => one(g.w, id)?.name ?? "").join(" ");
+  const extra =
+    needle && !t.title.toLowerCase().includes(needle)
+      ? [t.en, t.why, names].find((text) => text?.toLowerCase().includes(needle))
+      : undefined;
   return (
     <button className="event-card row" onClick={() => g.seen(t.no)}>
       <i className={"emblem " + t.source}>
@@ -87,7 +124,14 @@ function EventCard({
         <small>
           {dated ? stamp(t.time) : clock(t.time)} · {types[t.source]}
         </small>
-        <b>{t.title}</b>
+        <b>
+          <Mark text={t.title} needle={needle} />
+        </b>
+        {extra && (
+          <small className="event-match">
+            <Mark text={snippet(extra, needle)} needle={needle} />
+          </small>
+        )}
       </div>
       <Chevron />
     </button>
@@ -244,7 +288,9 @@ export function Events({ g }: { g: Game }) {
               : "还没有足迹。试着让时间快进，或给岛上添一位新邻居。"}
         </p>
       ) : needle ? (
-        <small>找到 {data.length} 条足迹。</small>
+        <small className="event-result" role="status" aria-live="polite">
+          找到 {data.length} 条足迹。
+        </small>
       ) : (
         !manual && <small>点一件事，看看它为什么发生。</small>
       )}
@@ -274,7 +320,7 @@ export function Events({ g }: { g: Game }) {
               </h3>
               {!closed &&
                 items.map(({ entry: t, count }) => (
-                  <EventCard key={t.no} t={t} count={count} g={g} dated={false} />
+                  <EventCard key={t.no} t={t} count={count} g={g} dated={false} needle={needle} />
                 ))}
             </section>
           );
