@@ -4,6 +4,7 @@ import { attr, isNight, one, trace, visible, type Entity, type World } from "../
 import { validateCircuit } from "./electricity";
 import { exact, validKey } from "./ports";
 import { validateMission } from "./missions";
+import { forgetExperiences, validateRecollections } from "./experience";
 
 const bounded = (n: number, max: number, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const same = (a: string[], b: string[]) => a.length === b.length && b.every((k) => a.includes(k));
@@ -86,7 +87,15 @@ export function validateAbility(p: Ability) {
 }
 function validateState(w: World, state: PortState) {
   if (
-    !exact(state, ["binding", "profile", "portMinute", "portElapsed", "portJob"]) ||
+    !exact(state, [
+      "binding",
+      "profile",
+      "portMinute",
+      "portElapsed",
+      "portJob",
+      "trip",
+      "recollections",
+    ]) ||
     !key(state.binding) ||
     !/^b[1-9]\d*$/.test(state.binding) ||
     +state.binding.slice(1) > w.seq ||
@@ -112,6 +121,7 @@ export function validateAbilities(w: World) {
   for (const e of w.entities) {
     if (e.port === undefined) continue;
     validateState(w, e.port);
+    validateRecollections(w, e);
     if (seen.has(e.port.binding)) throw Error("能力绑定重复。");
     seen.add(e.port.binding);
     const { wire } = e.port.profile;
@@ -179,6 +189,10 @@ export function applyAbility(w: World, e: Entity, op?: AbilityEdit) {
   const state = e.port;
   if (!state || op.kind === "install" || state.binding !== op.binding)
     throw Error("连接已变化，请重新选择。");
+  if (op.kind === "forget" && same(Object.keys(op), ["kind", "binding"]) && state.profile.mission) {
+    forgetExperiences(w, { id: e.id, binding: state.binding }, true);
+    return;
+  }
   if (op.kind === "supply" && same(Object.keys(op), ["kind", "binding", "key", "amount"])) {
     const s = state.profile.stock.find((r) => r.key === op.key);
     if (!s || !bounded(op.amount, s.capacity)) throw Error("库存必须在 0 与当前容量之间。");

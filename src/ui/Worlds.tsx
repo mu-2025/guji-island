@@ -22,6 +22,7 @@ import {
   History,
   Leaf,
   Sprout,
+  Cherry,
   MapPinned,
   MessageCircle,
   Monitor,
@@ -500,6 +501,20 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>第一颗果实</b>
           <small>帮饿肚子的团团吃到果实，试试途中给果摊补货</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, true)}
+      >
+        <i className="emblem petals">
+          <Cherry />
+        </i>
+        <div>
+          <b>最后一份果实</b>
+          <small>走 1 分钟，再给小果摊补 1 份，看看谁会换地方</small>
         </div>
         <Plus />
       </button>
