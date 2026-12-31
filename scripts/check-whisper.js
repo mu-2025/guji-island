@@ -63,6 +63,9 @@ async (page) => {
   const stats = () => page.evaluate(() => window.stats);
   await button("暂停").click();
   await input.fill("My draft");
+  if ((await button("用英语听写").count()) || !(await button("发送").isEnabled()))
+    throw Error("Voice and text must share one action");
+  await input.fill("  ");
   await mic.click();
   await button("继续打字").click();
   if (Object.values(await stats()).some(Boolean)) throw Error("Activity before consent");
@@ -82,12 +85,16 @@ async (page) => {
   const speak = async () => {
     await mic.click();
     await preview.filter({ hasText: "云端听写" }).waitFor();
+    await page.waitForFunction(() => {
+      const wave = document.querySelector(".voice-wave path");
+      return wave && wave.getBoundingClientRect().height > 10;
+    });
     await page.waitForTimeout(650);
     await stop.click();
   };
   await speak();
   await mic.waitFor();
-  if ((await input.inputValue()) !== "My draft" || !(await button("撤销").isEnabled()))
+  if ((await input.inputValue()) !== "  " || !(await button("撤销").isEnabled()))
     throw Error("Lost command or draft");
   await page.evaluate(() => { window.hold = true; });
   await speak();

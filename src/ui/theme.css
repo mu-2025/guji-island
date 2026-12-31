@@ -570,10 +570,10 @@ input::placeholder {
 .send {
   border-radius: 50%;
   color: white;
-}
-.mic {
   width: 50px;
   height: 50px;
+}
+.mic {
   box-shadow:
     inset 0 -3px 1px #9c472c35,
     0 3px 6px #d34c2026;
@@ -586,12 +586,10 @@ input::placeholder {
 }
 .send {
   background: var(--teal);
-  width: 42px;
-  height: 42px;
 }
-.send:disabled {
-  background: #e8f2ee;
-  color: #81a29a;
+.compose .send:hover {
+  background: #10695e;
+  color: white;
 }
 .force {
   color: #608981;
@@ -713,101 +711,6 @@ input::placeholder {
 }
 .spin {
   animation: spin 0.96s linear infinite;
-}
-.recording {
-  background: #fff8e9;
-}
-.recording .mic {
-  background: #e6573f;
-}
-.recording .mic:disabled {
-  opacity: 0.55;
-}
-.recording .voice-cancel {
-  background: #e9f2ec;
-  color: #35675e;
-}
-.voice-preview {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-  margin-inline: 6px;
-}
-/* Keep the latest words visible as the transcript or viewport changes. */
-.voice-transcript {
-  display: flex;
-  justify-content: flex-end;
-  padding-left: 10px;
-  margin-left: -10px;
-  mask-image: linear-gradient(to right, transparent, black 10px);
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--dim);
-  font-size: 15px;
-}
-.voice-transcript > span {
-  flex: none;
-}
-.voice-transcript:lang(en) {
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 600;
-}
-/* Browser dictation exposes words, not audio samples. Animate only while listening. */
-.voice-wave {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-  color: var(--teal);
-}
-.voice-wave i {
-  width: 3px;
-  border-radius: 3px;
-  background: currentColor;
-}
-@keyframes voice-pulse {
-  0%, 100% { transform: scaleY(0.28); }
-  45% { transform: scaleY(1); }
-  75% { transform: scaleY(0.52); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .voice-preview[data-phase="listening"] .voice-wave i {
-    animation: voice-pulse 850ms ease-in-out infinite;
-  }
-}
-@container game (max-width: 440px) {
-  .voice-preview {
-    gap: 8px;
-    margin-inline: 4px;
-  }
-  .voice-wave {
-    gap: 2px;
-  }
-}
-.seconds {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.meter {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  align-items: center;
-  flex: 1;
-  overflow: hidden;
-}
-.meter i {
-  display: block;
-  width: 4px;
-  background: #f27647;
-  min-width: 2px;
-  height: 37px;
-  border-radius: 4px;
-  transform: scaleY(calc(0.09 + var(--k) * var(--voice, 0)));
-  transition: transform 0.1s;
 }
 .toast {
   position: absolute;

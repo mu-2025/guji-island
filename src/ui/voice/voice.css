@@ -1,0 +1,215 @@
+.composer.voicing {
+  z-index: 7;
+}
+.voicing > .compose {
+  flex-shrink: 0;
+  z-index: 1;
+}
+.voicing > .jobs {
+  display: none;
+}
+@media (max-height: 680px) {
+  .voicing > .chat {
+    display: none;
+  }
+  html[data-layout] .voicing .rehearsal > div {
+    max-height: 16dvh;
+    overflow: auto;
+  }
+}
+.mic {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.compose.recording {
+  --accent: var(--teal);
+  --ring: #d9fff7;
+  --paper: #fffef9;
+  position: relative;
+  background: var(--paper);
+  margin-top: 142px;
+}
+.compose:has([data-cancel="true"]) {
+  --accent: #b7382d;
+  --ring: #ffdbc6;
+  --paper: #fff3eb;
+}
+.recording .voice-cancel {
+  background: #e9f2ec;
+  color: #35675e;
+}
+.voice-action,
+.voice-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  font-weight: 650;
+  gap: 6px;
+  line-height: 1.3;
+}
+.voice-action {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.voice-time {
+  margin-right: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.voice-time::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff8452;
+  box-shadow: 0 0 0 3px #ff845221;
+}
+.voice-preview {
+  position: absolute;
+  bottom: calc(100% + 23px);
+  left: 50%;
+  translate: -50% 0;
+  width: min(342px, 90%);
+  padding: 14px 18px 16px;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  border-radius: 32px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+  color: var(--accent);
+  isolation: isolate;
+  pointer-events: auto;
+  transform-origin: center bottom;
+  --power: 0;
+}
+.voice-preview[data-cancel="false"][data-phase="listening"] {
+  --power: var(--voice, 0);
+}
+.voice-preview::before,
+.voice-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  box-shadow: 0 0 0 5px var(--ring);
+  opacity: 0.56;
+  transform: scale(calc(1 + var(--power) * 0.03), calc(1 + var(--power) * 0.09));
+}
+.voice-preview::after {
+  opacity: 0.33;
+  box-shadow: 0 0 0 10px var(--ring);
+  transform: scale(calc(1 + var(--power) * 0.06), calc(1 + var(--power) * 0.18));
+}
+.voice-tip {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  rotate: 45deg;
+  translate: -50% 0;
+  background: inherit;
+}
+.voice-transcript {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: flex-end;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.voice-transcript:lang(en) {
+  mask-image: linear-gradient(to right, transparent, black 10px);
+  padding-left: 10px;
+  margin-left: -10px;
+  color: var(--ink);
+  font-size: 23px;
+  font-weight: 700;
+}
+.voice-transcript > span {
+  flex: none;
+}
+.voice-transcript em {
+  font-style: normal;
+  font-weight: 500;
+  color: #497e76;
+}
+.voice-wave {
+  display: grid;
+  width: min(100%, 260px);
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+.voice-wave span {
+  grid-area: 1 / 1;
+  min-height: 0;
+  transform: scaleY(calc(0.15 + var(--power) * 0.85));
+}
+.voice-wave svg {
+  stroke-width: 5;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.voice-wave span:nth-child(2) {
+  opacity: 0.74;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-preview {
+    animation: voice-rise 0.25s cubic-bezier(0.2, 1.42, 0.37, 1);
+  }
+  .voice-preview::before,
+  .voice-wave span {
+    transition: transform 0.1s ease-out;
+  }
+  .voice-preview::after,
+  .voice-wave span:nth-child(2) {
+    transition: transform 0.21s ease-out;
+  }
+}
+@keyframes voice-rise {
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(10px);
+  }
+}
+@container game (max-width: 540px) {
+  .voice-preview {
+    width: min(292px, 90%);
+    padding-inline: 12px;
+  }
+  .voice-transcript:lang(en) {
+    font-size: 21px;
+  }
+  .voice-action,
+  .voice-time {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (max-height: 680px) {
+  .compose.recording {
+    margin-top: 105px;
+  }
+  .voice-preview {
+    bottom: calc(100% + 18px);
+    gap: 4px;
+    padding-block: 9px 11px;
+  }
+  .voice-wave {
+    height: 24px;
+  }
+  .voice-transcript:lang(en) {
+    font-size: 18px;
+  }
+}

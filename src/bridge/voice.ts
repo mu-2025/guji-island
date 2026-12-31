@@ -1,7 +1,7 @@
 import { lite } from "../edition";
-export async function record(meter: (n: number) => void, maxSeconds = 120) {
+export async function record(meter: (n: number) => void, maxSeconds = 120, signal?: AbortSignal) {
   if (lite) throw Error("轻量版不连接本机服务。");
-  const stop = await capture(meter, maxSeconds);
+  const stop = await capture(meter, maxSeconds, signal);
   return () => {
     const { peak, pcm } = stop();
     let binary = "";

@@ -14,11 +14,12 @@ import {
   LoaderCircle,
   Mic,
   Sparkles,
-  Square,
   BookOpen,
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { VoiceControl } from "./voice/VoiceControl";
+import { useVoiceLevel } from "./voice/VoiceBubble";
 import { record } from "../bridge/voice";
 import { useSound } from "../audio/mix";
 import { useVoiceMode } from "../audio/voice";
@@ -125,10 +126,16 @@ function JobLine({ g, j }: { g: Game; j: Task }) {
 export function Composer({ g }: { g: Game }) {
   const connection = useConnection();
   const ref = useRef<HTMLTextAreaElement>(null);
-  const audio = useRef<Awaited<ReturnType<typeof record>> | undefined>(undefined);
-  const [armed, setArmed] = useState(false),
-    [seconds, setSeconds] = useState(-1),
-    [direct, force] = useState(false);
+  const audio = useRef<
+    | {
+        controller: AbortController;
+        stop?: Awaited<ReturnType<typeof record>>;
+        timer?: number;
+      }
+    | undefined
+  >(undefined);
+  const [phase, setPhase] = useState<"idle" | "starting" | "listening" | "limit">("idle");
+  const [direct, force] = useState(false);
   const [service, setService] = useState<{
     provider: string;
     allowAudio: boolean;
@@ -144,10 +151,9 @@ export function Composer({ g }: { g: Game }) {
     return () => controller.abort();
   }, []);
   const offline = lite || service?.provider === "off";
-  const rec = lite ? g.recording : seconds >= 0,
-    level = useRef<HTMLDivElement>(null),
-    alive = useRef(true),
-    rootId = useRef(g.book.id);
+  const rec = g.recording;
+  const level = useVoiceLevel();
+  const rootId = useRef(g.book.id);
   // A previous creation may finish and take focus while the microphone is open.
   const speakingTo = useRef<string | undefined>(undefined);
   const captureTarget = () => {
@@ -180,11 +186,15 @@ export function Composer({ g }: { g: Game }) {
     const session = audio.current;
     if (!session) return;
     audio.current = undefined;
-    setSeconds(-1);
+    clearTimeout(session.timer);
+    setPhase("idle");
     g.recording = false;
     g.notify();
-    const { audio: clip, peak } = session();
-    if (!submit) return;
+    if (!submit || !session.stop) {
+      session.controller.abort();
+      return;
+    }
+    const { audio: clip, peak } = session.stop();
     if (peak < 0.004 || clip.length < 7800) {
       g.toast("没听到完整的话，再试一次吧。");
       return;
@@ -194,36 +204,29 @@ export function Composer({ g }: { g: Game }) {
     force(false);
   };
   useEffect(() => {
-    const id = window.setInterval(() => {
-      if (audio.current) setSeconds((s) => Math.min(120, s + 1));
-    }, 1000);
+    if (lite) return;
+    const cancel = () => stop(false);
     const pause = () => {
-      if (document.hidden) stop(false);
+      if (document.hidden) cancel();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && audio.current) {
         event.stopPropagation();
-        stop(false);
+        cancel();
       }
     };
+    window.addEventListener("pagehide", cancel);
+    window.addEventListener("blur", cancel);
     document.addEventListener("visibilitychange", pause);
     document.addEventListener("keydown", escape, true);
     return () => {
-      alive.current = false;
-      clearInterval(id);
+      window.removeEventListener("pagehide", cancel);
+      window.removeEventListener("blur", cancel);
       document.removeEventListener("visibilitychange", pause);
       document.removeEventListener("keydown", escape, true);
-      audio.current?.();
-      g.recording = false;
+      cancel();
     };
   }, []);
-  useEffect(() => {
-    if (seconds === 120 && audio.current) {
-      // Release the microphone at the limit. Only a tap can submit the clip.
-      const clip = audio.current();
-      audio.current = () => clip;
-    }
-  }, [seconds]);
   useEffect(() => {
     if (g.book.id !== rootId.current) {
       stop(false);
@@ -239,8 +242,7 @@ export function Composer({ g }: { g: Game }) {
     }
   }, [g.draft, rec, g.tab]);
   const mic = async () => {
-    if (armed) return;
-    if (audio.current) return stop();
+    if (audio.current) return;
     if (service && !service.allowAudio && (!service.localSpeech || direct || g.replyTo)) {
       g.toast("语音创作未开启，请使用英文文字。");
       return;
@@ -249,26 +251,30 @@ export function Composer({ g }: { g: Game }) {
       g.warn("浏览器无法使用麦克风。请在本机浏览器打开或使用键盘。");
       return;
     }
-    setArmed(true);
+    const controller = new AbortController();
     const book = g.book.id;
+    silence();
+    captureTarget();
+    audio.current = { controller };
+    g.recording = true;
+    setPhase("starting");
+    g.notify();
     try {
-      silence();
-      const session = await record((n) => {
-        level.current?.style.setProperty("--voice", String(n));
-      });
-      if (!alive.current || book !== g.book.id || document.hidden || g.repair.issue) {
-        session();
-        return;
-      }
-      captureTarget();
-      audio.current = session;
-      g.recording = true;
-      g.notify();
-      setSeconds(0);
+      const finish = await record(level.update, 120, controller.signal);
+      if (controller.signal.aborted) return;
+      if (book !== g.book.id || document.hidden || g.repair.issue) return stop(false);
+      audio.current.stop = finish;
+      audio.current.timer = window.setTimeout(() => {
+        if (audio.current?.controller !== controller) return;
+        const clip = finish();
+        audio.current.stop = () => clip;
+        setPhase("limit");
+      }, 120000);
+      setPhase("listening");
     } catch {
+      if (controller.signal.aborted) return;
+      stop(false);
       g.warn("无法录音，请在浏览器中允许麦克风访问。你也可以直接输入。");
-    } finally {
-      setArmed(false);
     }
   };
   const reply = g.replyTo;
@@ -282,7 +288,7 @@ export function Composer({ g }: { g: Game }) {
     ref.current?.focus();
   };
   return (
-    <div className={g.tab === "log" ? "composer chatting" : "composer"}>
+    <div className={"composer" + (g.tab === "log" ? " chatting" : "") + (rec ? " voicing" : "")}>
       <div className="feedback" role="status" aria-atomic="true">
         {g.note && (
           <div className="toast" key={g.note.timer}>
@@ -397,57 +403,7 @@ export function Composer({ g }: { g: Game }) {
         </div>
       )}
       <div className={"compose shell" + (rec ? " recording" : "")}>
-        {lite ? (
-          <Dictation
-            g={g}
-            captureTarget={captureTarget}
-            restoreTarget={() => restoreTarget(speakingTo.current)}
-          />
-        ) : (
-          <button
-            className="mic"
-            aria-label={seconds === 120 ? "发送语音" : rec ? "结束并发送语音" : "开始用英语说话"}
-            onClick={mic}
-            data-tip={
-              seconds === 120
-                ? "发送语音"
-                : rec
-                  ? "结束并发送"
-                  : service?.allowAudio
-                    ? "录音，原声可能发送给 AI"
-                    : service?.localSpeech
-                      ? "本机短句识别"
-                      : "语音创作未开启"
-            }
-            disabled={armed}
-          >
-            {seconds === 120 ? (
-              <ArrowUp size={21} />
-            ) : rec ? (
-              <Square fill="currentColor" size={18} />
-            ) : armed ? (
-              <LoaderCircle className="spin" />
-            ) : (
-              <Mic size={25} />
-            )}
-          </button>
-        )}
-        {rec ? (
-          !lite && (
-            <>
-              <Btn icon={X} label="放弃录音" cls="voice-cancel" size={18} fire={() => stop(false)} />
-              <div className="meter" ref={level} aria-hidden="true">
-                {Array.from({ length: 19 }, (_, i) => (
-                  <i key={i} style={{ "--k": Math.sin(17 * i) * 0.47 + 0.51 } as any} />
-                ))}
-              </div>
-              <b className="seconds">
-                <span>{service?.allowAudio ? "可发给 AI" : "本机识别"}</span>
-                {seconds === 120 ? "已达上限" : seconds + "s / 120s"}
-              </b>
-            </>
-          )
-        ) : (
+        {!rec && (
           <>
             <textarea
               rows={1}
@@ -507,16 +463,45 @@ export function Composer({ g }: { g: Game }) {
                 }}
               />
             )}
-            <button
-              className="send"
-              data-tip="发送"
-              aria-label="发送"
-              disabled={!g.draft.trim() || g.recording}
-              onClick={send}
-            >
-              {g.note?.sent && !g.draft ? <Check size={23} /> : <ArrowUp size={23} />}
-            </button>
           </>
+        )}
+        {!rec && g.draft.trim() ? (
+          <button className="send" data-tip="发送" aria-label="发送" onClick={send}>
+            <ArrowUp size={23} />
+          </button>
+        ) : lite ? (
+          <Dictation
+            g={g}
+            captureTarget={captureTarget}
+            restoreTarget={() => restoreTarget(speakingTo.current)}
+          />
+        ) : (
+          <VoiceControl
+            phase={phase}
+            label="开始用英语说话"
+            tip={
+              service?.allowAudio
+                ? "按住或轻点录音，原声可能发送给 AI"
+                : service?.localSpeech
+                  ? "按住或轻点录音，本机短句识别"
+                  : "语音创作未开启"
+            }
+            stopLabel={phase === "limit" ? "发送语音" : "结束并发送语音"}
+            cancelLabel="放弃录音"
+            status={
+              phase === "starting"
+                ? "准备中…"
+                : phase === "limit"
+                  ? "已达 120 秒上限"
+                  : service?.allowAudio
+                    ? "录音中 · 可发给 AI"
+                    : "录音中 · 本机识别"
+            }
+            level={level.ref}
+            start={mic}
+            stop={() => stop()}
+            cancel={() => stop(false)}
+          />
         )}
       </div>
     </div>

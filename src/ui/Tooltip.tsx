@@ -41,7 +41,7 @@ export function Tooltip() {
       hide();
       held = null;
       const item = trigger(event);
-      if (event.pointerType !== "touch" || !event.isPrimary || !item || item.closest(".scene")) return;
+      if (event.pointerType !== "touch" || !event.isPrimary || !item || item.closest(".scene, .mic")) return;
       timer = window.setTimeout(() => {
         if (!item.isConnected) return;
         held = item;
@@ -106,7 +106,7 @@ export function Tooltip() {
       else target.removeAttribute("aria-describedby");
     };
   }, [target]);
-  if (!target) return null;
+  if (!target || target.closest(".compose.recording")) return null;
   return createPortal(
     <div ref={bubble} className="game-tip" role="tooltip" id="game-tip">
       {target.dataset.tip || target.getAttribute("aria-label")}

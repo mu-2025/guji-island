@@ -33,15 +33,55 @@ async (page) => {
   const send = button("发送");
   const rain = () => page.evaluate(() => window.speechTest.result("Make it rain."));
   await button("暂停").click();
-  if (await send.isEnabled()) throw Error("Empty send is enabled");
+  const mic = button("用英语听写");
+  const idle = await mic.boundingBox();
+  if (await send.count() || !idle) throw Error("Empty input should only offer voice");
   await input.fill("My draft");
-  if (!(await send.isEnabled())) throw Error("Typed send is disabled");
+  const typed = await send.boundingBox();
+  if (!(await send.isEnabled()) || (await mic.count()) || (await input.inputValue()) !== "My draft")
+    throw Error("Typing should switch to a single send button");
+  if (Math.abs(idle.x - typed.x) > 1 || idle.width !== typed.width)
+    throw Error("Primary action moved");
+  await input.fill("  ");
+  if (await send.count() || !(await mic.isVisible())) throw Error("Whitespace should restore voice");
   await start();
   await button("仅用浏览器听写").click();
   if ((await input.count()) || (await send.count())) throw Error("Keyboard controls in voice mode");
   if ((await stop.innerText()).trim()) throw Error("Stop should be icon-only");
   const preview = page.locator(".voice-transcript");
   if (!(await preview.innerText()).includes("录音中")) throw Error("Missing recording status");
+  await button("取消听写").click();
+  const box = await button("用英语听写").boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart", touchPoints: [{ x, y }],
+  });
+  await page.waitForTimeout(700);
+  if (!(await preview.isVisible()) || (await page.getByRole("tooltip").count()))
+    throw Error("Long press must show only the recording feedback");
+  await session.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await input.waitFor();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(350);
+  if (!(await preview.isVisible())) throw Error("Holding did not start dictation");
+  await rain();
+  await page.mouse.move(x + 100, y - 85);
+  await page.getByText("松开取消", { exact: true }).waitFor();
+  await page.mouse.up();
+  await input.waitFor();
+  if (await button("撤销").isEnabled()) throw Error("Cancelled command executed");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForTimeout(350);
+  await page.mouse.move(x, y - 80);
+  await page.mouse.move(x, y - 10);
+  await page.mouse.up();
+  if (!(await page.evaluate(() => window.speechTest.stopped))) throw Error("Release did not stop");
+  await page.evaluate(() => window.speechTest.onend());
+  await input.waitFor();
+  await start();
   await page.evaluate(() => {
     if (!window.speechTest.continuous) throw Error("Pauses end dictation");
     if (!window.speechTest.interimResults) throw Error("Live results disabled");
@@ -54,7 +94,7 @@ async (page) => {
   if (await button("撤销").isEnabled()) throw Error("Sent without a stop");
   await stop.click();
   await button("撤销").waitFor();
-  if (!(await button("撤销").isEnabled()) || (await input.inputValue()) !== "My draft")
+  if (!(await button("撤销").isEnabled()) || (await input.inputValue()) !== "  ")
     throw Error("Early result was lost or replaced the typed draft");
   const echo = page.locator(".chat-echo");
   await echo.filter({ hasText: "Make it rain." }).waitFor();
@@ -107,7 +147,7 @@ async (page) => {
   await field.fill("Make it rain.");
   await page.evaluate(() => window.speechTest.result("Late result."));
   await button("确认发送").click();
-  if ((await input.inputValue()) !== "My draft") throw Error("Review replaced the typed draft");
+  if ((await input.inputValue()) !== "  ") throw Error("Review replaced the typed draft");
   await input.fill("");
   await start();
   await rain();
@@ -132,7 +172,7 @@ async (page) => {
     window.speechTest.onend();
   });
   await stop.click();
-  if ((await input.inputValue()) || (await send.isEnabled()))
+  if ((await input.inputValue()) || (await send.count()) || !(await mic.isVisible()))
     throw Error("Dictation leaked into the draft");
   await page.locator(".warning").filter({ hasText: "purple star ship" }).waitFor();
   await button("收起提示").click();
@@ -168,6 +208,21 @@ async (page) => {
       undefined,
       { timeout: 2000 },
     );
+    await input.fill("");
+    await start();
+    await page.evaluate(() => window.speechTest.result("Make it rain.", false));
+    await preview.filter({ hasText: "Make it rain." }).waitFor();
+    await page.locator(".voice-preview").evaluate(async (bubble) => {
+      await Promise.all(bubble.getAnimations().map((a) => a.finished));
+      const r = bubble.getBoundingClientRect();
+      const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const chat = document.querySelector(".chat").getBoundingClientRect();
+      if (!bubble.contains(center) || r.top < 0 || r.bottom > innerHeight ||
+          r.left < 0 || r.right > innerWidth || chat.bottom > r.top)
+        throw Error("Recording bubble clipped or covered in chat");
+    });
+    await button("取消听写").click();
+    await log.waitFor();
     const result = await log.evaluate((el) => {
       const last = el.querySelector("article:last-of-type");
       const me = last.querySelector(".mine").getBoundingClientRect();

@@ -114,13 +114,9 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
     padding: 6px 9px 8px 6px;
     gap: 4px;
   }
-  .mic {
+  .mic, .send {
     height: 43px;
     width: 43px;
-  }
-  .send {
-    width: 37px;
-    height: 37px;
   }
   .rail {
     padding: 6px 4px;
@@ -249,7 +245,7 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
   .compose textarea {
     font-size: 15px;
   }
-  .mic {
+  .mic, .send {
     width: 40px;
     height: 40px;
   }
@@ -259,9 +255,6 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
   }
   .clock .divider {
     display: none;
-  }
-  .meter {
-    gap: 3px;
   }
 }
 @container game (max-width:328px) {
@@ -285,7 +278,7 @@ html[data-layout="landscape"] .inspecting .playfield {
     padding-block: 5px 6px;
     min-height: 54px;
   }
-  html[data-layout="landscape"] .mic {
+  html[data-layout="landscape"] :is(.mic, .send) {
     height: 42px;
     width: 42px;
   }
