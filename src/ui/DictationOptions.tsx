@@ -1,54 +1,124 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronRight } from "lucide-react";
 import { browser, choose, discover, useDictation, whisper, type Provider } from "../bridge/dictation";
 import { lite } from "../edition";
+import { Sheet } from "./Sheet";
+import { SettingsButton } from "./primitives/configuration";
+import "./dictation.css";
 
-export function useProviders() {
+import { recognitionAPI } from "./voice/recognition";
+
+function useProviders(load = true) {
   const [providers, set] = useState<Provider[]>();
   useEffect(() => {
+    if (!load) return;
     const controller = new AbortController();
     void discover(controller.signal).then((list) => {
       if (!controller.signal.aborted) set(list);
     });
     return () => controller.abort();
-  }, []);
+  }, [load]);
   return providers;
 }
 
-export function DictationOptions({ providers, done, canUseBrowser }: {
-  providers: Provider[];
-  done?: () => void;
-  canUseBrowser: boolean;
-}) {
+export function DictationSetting({ disabled }: { disabled: boolean }) {
+  const [open, show] = useState(false);
   const current = useDictation();
-  const choices = lite ? [...providers, whisper, ...(canUseBrowser ? [browser] : [])] : providers;
-  const [selected, select] = useState(
-    choices.find((item) => item.id === current?.id && item.name === current.name)?.id ??
-    (done ? choices[0]?.id : ""),
-  );
-  const provider = choices.find((item) => item.id === selected);
+  const providers = useProviders(!lite);
+  if (!lite && !providers?.length && !current) return null;
   return (
-    <div className="mix-status">
-      <label>
+    <>
+      <SettingsButton
+        className="world-config"
+        aria-label="英语听写"
+        aria-describedby="dictation-status"
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={() => show(true)}
+      >
         英语听写
-        <select value={selected} onChange={(e) => select(e.target.value)}>
-          {!done && <option value="">{lite ? "下次询问" : "原有录音方式"}</option>}
-          {choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>
-      {provider && (
-        <p>
-          {provider === browser
-            ? "浏览器可能将录音发给它的语音服务商。"
-            : <>松开发送时，{lite ? "本站" : "本机服务"}会将本句录音交给{provider.name}识别。游戏不保存录音。{!lite && "识别后的文字按现有创作设置处理。"}
-              {provider === whisper && "额度不足时改用浏览器听写，浏览器可能将录音发给它的服务商。"}</>}
-        </p>
+        <span className="setting-value" id="dictation-status">
+          {current?.name ?? (lite ? "使用时询问" : "原有录音方式")}
+        </span>
+        <ChevronRight size={16} aria-hidden />
+      </SettingsButton>
+      {open && createPortal(<DictationOptions initial={providers} close={() => show(false)} />, document.body)}
+    </>
+  );
+}
+
+type Options = { close: () => void; prepare?: () => void };
+
+export function DictationOptions({ close, prepare, initial }: Options & { initial?: Provider[] }) {
+  const loaded = useProviders(!initial);
+  const providers = initial ?? loaded;
+  return (
+    <Sheet title="选择英语听写方式" close={close}>
+      {providers ? (
+        <Choices providers={providers} close={close} prepare={prepare} />
+      ) : (
+        <p role="status">正在获取听写方式…</p>
       )}
-      {(done || selected !== (current?.id ?? "") || provider?.name !== current?.name) && (
-        <button className="sheet-action" onClick={() => { choose(provider); done?.(); }}>
-          {provider ? "同意使用" + provider.name : "恢复默认方式"}
+    </Sheet>
+  );
+}
+
+function Choices({ providers, close, prepare }: Options & { providers: Provider[] }) {
+  const current = useDictation();
+  const choices = lite ? [...providers, whisper, ...(recognitionAPI() ? [browser] : [])] : providers;
+  const [selected, select] = useState(
+    choices.find((item) => item.id === current?.id && item.name === current.name) ?? choices[0],
+  );
+  const unchanged = selected?.id === current?.id && selected?.name === current?.name;
+  const apply = (provider?: Provider) => {
+    choose(provider);
+    close();
+    if (provider) prepare?.();
+  };
+  return (
+    <div className="dictation-options">
+      {choices.length ? (
+        <>
+          <div className="dictation-list" role="radiogroup" aria-label="听写服务">
+            {choices.map((item) => (
+              <label key={item.id}>
+                <input
+                  type="radio"
+                  name="dictation-provider"
+                  checked={item === selected}
+                  onChange={() => select(item)}
+                />
+                {item.name}
+              </label>
+            ))}
+          </div>
+          <div className="dictation-note" aria-live="polite">
+            {selected === browser ? (
+              <>浏览器可能把录音发给它的语音服务商。</>
+            ) : (
+              <>
+                松开后，录音发给{selected.name}识别。
+                {selected === whisper && "额度不足时改用浏览器，可能联网。"}
+              </>
+            )}
+            游戏不保存录音。创作 AI 启用后可能收到指令文字。
+          </div>
+          <small>{prepare ? "按住说话，松开发送，上滑取消。限 30 秒。" : "选择仅在本页有效。"}</small>
+          <button className="sheet-action" onClick={() => unchanged ? close() : apply(selected)}>
+            {unchanged ? "完成" : "同意使用"}
+          </button>
+        </>
+      ) : (
+        <p role="status">暂无可用的听写服务。</p>
+      )}
+      {prepare ? (
+        <button className="sheet-skip" onClick={close}>继续打字</button>
+      ) : current && (
+        <button className="sheet-skip" onClick={() => apply()}>
+          {lite ? "下次使用时询问" : "恢复原有录音方式"}
         </button>
       )}
-      {!done && <p role="status">当前使用{current?.name ?? (lite ? "首次询问" : "原有录音方式")}，选择仅本页有效。</p>}
     </div>
   );
 }

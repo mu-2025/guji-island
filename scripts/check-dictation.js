@@ -56,7 +56,8 @@ async (page) => {
   await mic.click();
   if (await page.getByRole("dialog").count()) throw Error("Tap opened setup");
   await mic.click({ delay: 380 });
-  await button("仅用浏览器听写").click();
+  await page.getByRole("radio", { name: "浏览器听写" }).check();
+  await button("同意使用").click();
   if (await page.evaluate(() => !!window.speechTest)) throw Error("Consent started dictation");
   await start();
   if ((await input.count()) || (await send.count())) throw Error("Keyboard controls in voice mode");

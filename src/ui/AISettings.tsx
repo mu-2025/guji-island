@@ -135,12 +135,12 @@ export function AISettings({
         disabled={g.recording}
         onClick={() => set(true)}
       >
-        {home || panel ? <SlidersHorizontal size={18} /> : <Sparkles size={19} />}
+        {!panel && (home ? <SlidersHorizontal size={18} /> : <Sparkles size={19} />)}
         {panel ? (
-          <span className="world-config-copy">
-            <b>{current ? "AI 已启用" : "AI 配置"}</b>
-            <small>{current ? "管理模型、密钥与连接方式" : "配置模型后可用英语助手与自由创作"}</small>
-          </span>
+          <>
+            AI 配置
+            <span className="setting-value">{current ? "已启用" : "未启用"}</span>
+          </>
         ) : (
           <>
             {home && (current ? "AI 已启用" : "AI 配置")}

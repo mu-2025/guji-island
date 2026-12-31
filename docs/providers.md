@@ -110,7 +110,7 @@ GENESIS_PROVIDER=codex GENESIS_MODEL=your-model python3 guji_island.py
 
 ## 自选听写服务
 
-开源版不包含官方识别凭据。开发者可以接入自己管理的语音适配器。玩家在「声音管理 → 英语听写」选择并同意后，下次按住说话、松开发送才会交给相应服务。选择只在当前页面有效。切换服务会取消当前听写，已经发出的请求无法撤回。识别失败可以重新选择或打字，同一段录音不会转发给另一家。
+开源版不包含官方识别凭据。开发者可以接入自己管理的语音适配器。玩家在「我的世界 → 设置 → 对话与创作 → 英语听写」选择并同意后，下次按住说话、松开发送才会交给相应服务。选择只在当前页面有效。切换服务会取消当前听写，已经发出的请求无法撤回。识别失败可以重新选择或打字，同一段录音不会转发给另一家。
 
 - 本机完整版启动时设置 `GENESIS_ASR_PORT` 为适配器在 127.0.0.1 上的端口（1024–65535）。例如适配器在 4600 时运行 `GENESIS_ASR_PORT=4600 python3 guji_island.py`。本机服务只代理下面的相对路径，不转发浏览器凭据。未设置或选择「原有录音方式」时沿用原有本机识别和语音创作设置。
 - 自托管轻量版使用 `VITE_ASR_SERVICE=v1 pnpm build:lite`，在同源服务器提供下面的接口。未开启或列表不可用时保留原来的 Whisper、浏览器听写和键盘选项。只在服务器配置密钥，勿放入 VITE 变量。
@@ -118,7 +118,7 @@ GENESIS_PROVIDER=codex GENESIS_MODEL=your-model python3 guji_island.py
 
 | 操作 | 同源接口 | 返回 |
 | --- | --- | --- |
-| 打开听写选择或声音管理 | `GET /api/asr/v1` | `{"providers":[{"id":"demo","name":"Demo"}]}`，无服务返回空数组 |
+| 打开听写选项或本机版设置 | `GET /api/asr/v1` | `{"providers":[{"id":"demo","name":"Demo"}]}`，无服务返回空数组 |
 | 开麦前预检 | `POST /api/asr/v1/demo`，请求头 `X-Island-Dictation: check`，空正文 | 204，响应头 `X-Speech-Slot` 为一次性小写 UUID |
 | 松开发送 | 同一地址，`X-Island-Dictation` 改为预检取得的 UUID，`application/octet-stream` 原始 16 kHz 单声道小端 PCM16，0.2–30 秒 | 200 和 `{"text":"Make it rain."}`，听不清返回 422，限额 429，不可用 503 |
 
