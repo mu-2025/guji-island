@@ -1,6 +1,7 @@
 import { studyEnglish } from "./browserAI";
 import { lite } from "../edition";
 import { coaching, english } from "../engine/english";
+import { safeCoaching } from "../engine/intent";
 import type { World, Library, Coaching, Chunk, Work } from "../engine/types";
 import { clock, one, sky } from "../engine/types";
 export type Example = { en: string; cn: string };
@@ -47,7 +48,7 @@ export function savedPhrases(values: unknown): Saved[] {
 }
 export async function revise(entry: Entry, signal: AbortSignal, id?: number) {
   const res = coaching(await ask("coach", entry.request, entry.answer, signal, id));
-  if (!res) throw Error("没有整理出可用的英文。");
+  if (!res || !safeCoaching(res)) throw Error("没有整理出可用的英文。");
   return res;
 }
 export function knownPhrases(w: World, lib: Library, id?: string): Example[] {

@@ -40,7 +40,7 @@
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 可用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，先看理解和预演，再确认 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
-| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | 区分指令与真实到达，交付核对库存。计量短局区分断线与实际零供给，可[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
+| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问颜色不改岛](docs/world-service.md#连续对话)，改色后核对物件和实际颜色。到达看行动，交付核对库存。计量短局区分断线与实际零供给，可[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
 
 **门灯亮了，不代表小熊已经到家。** 即使附近没有小屋，灯也会按规则亮起。小熊只有真的走到小屋旁，引擎才会报告到达。
 
@@ -51,6 +51,8 @@
 [世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
 **想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。长期记忆进度见 [#118](https://github.com/mu-2025/guji-island/issues/118)。
+
+选中初始小屋 Nest，说 `My favorite color is purple.`，打开连续对话，再问 `What color did I say?`。想换成绿色，就说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
 
 ## 一起共建
 

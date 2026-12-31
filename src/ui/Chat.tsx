@@ -193,7 +193,7 @@ function Turn({
             <Reply size={14} />
             回复咕叽
           </button>
-          {!lite && index === 0 && (
+          {!lite && index === 0 && g.repair.canRepair(item.request, item.replyOnly?.selected) && (
             <button className="link" onClick={() => g.repair.absent(item)}>
               <Wrench size={14} />
               没造出来？

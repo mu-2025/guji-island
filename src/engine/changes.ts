@@ -1,6 +1,7 @@
 import { invalidatePower, powerWrite } from "./living/meter-events";
 import { applyAbility } from "./living/abilities";
 import { bindOrder, interrupt, receipt } from "./outcomes";
+import { paintIssue } from "./colors";
 import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
 import { groupSites, poseFor, travelMode } from "./living/groups";
@@ -413,6 +414,13 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     if ("status" in binding) throw Error(binding.cn);
     if (work.ops.some((p) => p.op === "move" && p.id !== binding.actor))
       throw Error("移动指令与行动者不符，请重新指定。");
+  }
+  if (work.paint) {
+    const op = work.ops[0];
+    if (work.ops.length !== 1 || op.op !== "change" || typeof op.data?.color !== "string")
+      throw Error("请指定一个物件和一种颜色。");
+    const problem = paintIssue(one(w, op.id), op.data.color);
+    if (problem) throw Error(problem);
   }
   const restoreSupply = holdPower(w, w.circuit);
   const moved = carryOccupants(w, work.ops);
