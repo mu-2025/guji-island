@@ -39,7 +39,7 @@ export type Pin = {
 };
 type Bindings = DragBindings & {
   onLightning?: () => void;
-  waitingForSound?: () => boolean;
+  waitingForEntry?: () => boolean;
   onFirstScene?: (complete: boolean) => void;
   onSlow: () => boolean;
   quality: () => Quality;
@@ -708,7 +708,7 @@ export class Stage {
   private tick = (now: number) => {
     if (document.hidden) return;
     this.frame = requestAnimationFrame(this.tick);
-    if (this.arrival === "done" && this.ui.waitingForSound?.()) {
+    if (this.arrival === "done" && this.ui.waitingForEntry?.()) {
       this.prev = now;
       return;
     }
