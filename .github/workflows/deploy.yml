@@ -72,6 +72,10 @@ jobs:
     steps:
       - *checkout
       - *stage
+      - name: Configure manual Web Analytics for the official site
+        env:
+          GUJI_WEB_ANALYTICS_TOKEN: ${{ vars.GUJI_WEB_ANALYTICS_TOKEN }}
+        run: python3 scripts/site_analytics.py "$RUNNER_TEMP/island/dist-lite"
       - *node
       - *preflight
       - name: Publish confirmed build

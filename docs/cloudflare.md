@@ -96,6 +96,15 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 如需云端语音，在同一环境的 **Environment variables** 中一次性设置 `GUJI_SPEECH_PLAN=workers-free`，仅适用于 Workers Free 账户。只在此环境设置该变量，避免仓库或组织的同名变量影响取值。正式发布只接受精确值 `workers-free`，其余值或未设置时传入 `SPEECH_PLAN=disabled`，保留内置音频与浏览器语音。详见[云端语音与费用](#云端语音与费用)。
 
+### 官网访问统计
+
+官网使用 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) 统计页面访问和加载性能。启用后，浏览器会加载 Cloudflare 的第三方脚本，向 `https://cloudflareinsights.com/cdn-cgi/rum` 上报统计数据。游戏只向脚本传入公开的站点标识。脚本与游戏在同一页面运行，[手动安装不支持固定版本或完整性摘要](https://developers.cloudflare.com/web-analytics/faq/)。不要在页面网址里放入密钥或个人信息。
+
+1. 在 Cloudflare 的 Web Analytics 中管理官网域名，选择「启用并安装 JS 片段」并更新。保持自动注入关闭，避免重复统计。
+2. 在 GitHub 的 `cloudflare-production` 环境变量 `GUJI_WEB_ANALYTICS_TOKEN` 中填写片段里 32 位小写十六进制的站点标识。此值会公开出现在网页中，切勿填写 API 令牌。
+3. 正式发布任务校验 ZIP 后、Wrangler 预检前，在临时目录的 `index.html` 中加入一份模块脚本，仅为脚本元素额外允许 `https://static.cloudflareinsights.com/beacon.min.js`。下载包、本地构建、独立预检和没有占位符的旧版本保持原样。
+4. 发布后检查页面只加载一次脚本，访问统计请求未被内容安全策略拦截。要停用，可先在 Cloudflare 禁用统计，再移除环境变量并按发布流程重新发布，以移除页面脚本和对应的策略例外。
+
 ### 手动发布
 
 打开 Deploy Cloudflare → Run workflow，选择 `main`。提交号留空时锁定触发时的最新提交。
