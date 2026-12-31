@@ -24,6 +24,8 @@ __pycache__/
 /speech_out/
 /language/
 /checks/
+/.playwright-cli/
+/output/playwright/
 /notes/
 /recordings/
 /backups/

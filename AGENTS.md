@@ -18,6 +18,7 @@
 ## 交付与自验
 
 - 对照任务从玩家视角复测，逐项复核差异、异常路径和范围。按 [PR 模板](.github/pull_request_template.md)填写级别、预览和验证。静态改动贴实机图，动态改动贴短片、动图或连续关键帧。无视觉变化说明原因。更新实现后同步预览。缺少必需证据时保留草稿，不能用占位图、文字承诺或降低分级代替。
+- 有可见变化时，Agent 自行采集并检查脱敏后的实机素材，创建草稿 PR，在正文填写预览类型，再按[自动上传预览](CONTRIBUTING.md#自动上传预览)运行 `python3 scripts/pr_media.py PR编号 checks/截图.png checks/录屏.mp4`，仅传实际需要的文件。回读正文并验证图片、视频和 `island-pr` 后再转为待评审。更新时替换整组素材。不要把手工拖附件留给开发者。
 - L2/L3 写明范围，L3 补充专项验证、风险和回退。不得删减断言、擅自刷新基准或放宽检查来通过 CI。
 - 提交前按 [贡献指南](CONTRIBUTING.md) 运行 `pnpm test`、`pnpm check:collection`、`pnpm build`、`pnpm build:lite`、`python3 scripts/check_public.py --paths` 和 `git diff --cached --check`。界面改动使用独立测试档案验收横屏、竖屏和小屏滚动，核对无密钥时的操作。只用合成数据复现问题。
 - 发布前核对实际提交清单、提交者邮箱、文本中的隐私字段及二进制素材来源。私人数据应独立备份，不要清空用户浏览器数据或覆盖现有备份。
