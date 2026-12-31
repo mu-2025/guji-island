@@ -213,15 +213,23 @@ export function Scene({ g, editing }: { g: Game; editing: boolean }) {
       {!g.hidden && (
         <div ref={pin} className={"pin " + (g.tab === "detail" ? "picked" : "")} hidden>
           {e ? (
-            <div className="object-tag">
+            <div
+              className="object-tag"
+              onPointerDown={(ev) => {
+                if (ev.target !== ev.currentTarget || !draggable || !ev.isPrimary || ev.button !== 0)
+                  return;
+                ev.stopPropagation();
+                g.stage?.drag.handle(ev.nativeEvent, e.id, "ground", ev.currentTarget);
+              }}
+            >
               <button
                 className="tag-name"
                 aria-label={"查看 " + e.name}
                 data-tip={draggable ? "拖动平移，点击查看" : "查看 " + e.name}
                 onPointerDown={(ev) => {
                   if (!draggable || !ev.isPrimary || ev.button !== 0) return;
-                  ev.currentTarget.setPointerCapture(ev.pointerId);
-                  g.stage?.drag.handle(ev.nativeEvent, e.id, "ground");
+                  ev.stopPropagation();
+                  g.stage?.drag.handle(ev.nativeEvent, e.id, "ground", ev.currentTarget);
                 }}
                 onClick={(ev) => {
                   if (!draggable || !ev.detail) g.select(e.id);
@@ -238,8 +246,8 @@ export function Scene({ g, editing }: { g: Game; editing: boolean }) {
                   data-tip="拖动调节高度"
                   onPointerDown={(ev) => {
                     if (!ev.isPrimary || ev.button !== 0) return;
-                    ev.currentTarget.setPointerCapture(ev.pointerId);
-                    g.stage?.drag.handle(ev.nativeEvent, e.id, "height");
+                    ev.stopPropagation();
+                    g.stage?.drag.handle(ev.nativeEvent, e.id, "height", ev.currentTarget);
                   }}
                   onClick={(ev) => {
                     if (!ev.detail) g.select(e.id);
