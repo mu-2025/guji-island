@@ -50,7 +50,7 @@
 
 [世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
-**想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。长期记忆进度见 [#118](https://github.com/mu-2025/guji-island/issues/118)。
+**想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。更多当前支持范围见协议说明。
 
 选中初始小屋 Nest，说 `My favorite color is purple.`，打开连续对话，再问 `What color did I say?`。想换成绿色，就说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
 

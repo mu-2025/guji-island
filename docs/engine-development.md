@@ -1,6 +1,6 @@
 # 开源引擎迭代指南
 
-从[总任务 #57](https://github.com/mu-2025/guji-island/issues/57)选择一项，按[贡献指南](../CONTRIBUTING.md)提交。**只克隆本仓就能开发、验证和交付游戏功能。** 所有示例使用合成世界，验收不需要账号、在线模型或另外的服务端实现。
+从[开放任务](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue%20is%3Aopen)选择一项，按[贡献指南](../CONTRIBUTING.md)提交。**只克隆本仓就能开发、验证和交付游戏功能。** 所有示例使用合成世界，验收不需要账号、在线模型或另外的服务端实现。
 
 ## 第一次运行
 
@@ -16,11 +16,11 @@ pnpm build:habitat
 
 ## 从哪些任务开始
 
-先查[系统地图](systems.md)，确认主要修改位置和数据来源。按[总任务 #57](https://github.com/mu-2025/guji-island/issues/57)中的开放 Issue 确认范围。[首轮拆分草案](parallel-work.md)留作接口设计参考，开始前先跑已有场景。
+先查[系统地图](systems.md)，确认主要修改位置和数据来源。按公开 Issue 确认任务范围，开始前先跑已有场景。
 
 - 执行结果见 [#116](https://github.com/mu-2025/guji-island/pull/116)，有限供给可用[无风之夜](living-world.md#无风之夜)复验。
 - [#59](https://github.com/mu-2025/guji-island/issues/59) 可在短局查看[已记录的原因](world-service.md#从同一快照重试)，用不同优先级对比两个快照副本。
-- [#61](https://github.com/mu-2025/guji-island/issues/61) 的自由试玩继续观察玩家是否会主动创造新规则。可使用[开场和匿名空表](playtest-guide.md)。自动回归只验证机制。
+- 自由试玩参见[无风之夜操作指南](playtest-guide.md)。自动回归只验证机制。
 - 正式游戏从「我的世界 → 新建」进入果摊、果园、翼片或升降台。要对照多个系统共用一份库存，先跑[最后两份电](world-service.md#最后两份电)，再按下表定位。
 
 ## 系统与协议
