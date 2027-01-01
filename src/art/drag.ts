@@ -87,7 +87,7 @@ export class Drag {
     this.ray.params.Points.threshold = hitRadius;
     for (const a of this.actors.values())
       if (a.group.visible)
-        for (const root of [a.figure.root, a.mounts?.root])
+        for (const root of [a.figure.root, a.mounts?.root, a.lift?.root])
           root?.traverseVisible((o) => {
             if (
               (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points) &&

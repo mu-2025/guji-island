@@ -465,16 +465,19 @@ function atmosphere(w: World) {
     wind: Math.round((next === "storm" ? 1.4 : 0.16 + rand(w) * 0.84) * 100) / 100,
     temperature: next === "snow" ? -3 : Math.round(14 + rand(w) * 14),
   };
+  const hasLift = w.entities.some((e) => e.hoist);
+  if (hasLift && w.evidence?.["sky.wind"] && w.evidence["sky.wind"] === w.envCause)
+    delete w.evidence["sky.wind"];
   if (before !== sky(w).weather) {
     w.envCause = trace(w, {
       title: "天气转为" + skies[next],
-      ...(w.circuit ? { basis: "observed" as const } : {}),
+      ...(w.circuit || hasLift ? { basis: "observed" as const } : {}),
       why: "风与天气法则推进，上一段天气结束了。",
       en: "The weather changed from " + before + " to " + next + ".",
       source: "nature",
       actors: [],
     }).no;
-    if (w.circuit && w.envFx.wind == null) (w.evidence ??= {})["sky.wind"] = w.envCause;
+    if ((w.circuit || hasLift) && w.envFx.wind == null) (w.evidence ??= {})["sky.wind"] = w.envCause;
   }
 }
 export function ecology(

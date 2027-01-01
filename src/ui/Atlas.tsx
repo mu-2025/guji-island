@@ -5,6 +5,8 @@ import { Orchard } from "./Orchard";
 import { ResidentGoal } from "./ResidentGoal";
 import { Observation } from "./Overview";
 import { WingEditor } from "./WingEditor";
+import { LiftEditor } from "./LiftEditor";
+import { canCarry, motors } from "../engine/living/hoist";
 import { semanticView } from "../engine/living/semantics";
 import { refit, refitOffer } from "../engine/living/refit";
 import { travelMode } from "../engine/living/groups";
@@ -373,6 +375,7 @@ export function Detail({ g }: { g: Game }) {
       </Button>
       {s.source && <ModelHealth g={g} id={e.id} />}
       {g.fromOverview && visible(e) && <Observation g={g} e={e} />}
+      {e.hoist && <LiftEditor g={g} e={e} />}
       {e.mounts?.parts.length ? <WingEditor g={g} e={e} /> : null}
       {e.port?.profile.mission && <ResidentGoal g={g} e={e} />}
       {e.port?.plot && <Orchard key={e.port.binding} g={g} e={e} />}
@@ -445,6 +448,9 @@ export function Detail({ g }: { g: Game }) {
       )}
       <AbilityEditor key={e.id} e={e} g={g} />
       {!e.mounts?.parts.length && visible(e) && <WingEditor g={g} e={e} />}
+      {!e.hoist && canCarry(e) && visible(e) && motors(g.w).some((m) => m.id !== e.id) && (
+        <LiftEditor g={g} e={e} />
+      )}
       {!g.fromOverview && visible(e) && <Observation g={g} e={e} />}
       <div className="options">
         <button

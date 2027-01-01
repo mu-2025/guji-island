@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useLayoutMode } from "../layout-mode";
 import {
   ArrowLeft,
+  ArrowUpDown,
   AlertTriangle,
   Footprints,
   Cat,
@@ -45,6 +46,7 @@ import "./overview.css";
 
 type Frame = ReturnType<typeof readFrame>;
 const icon = (m: ObjectView): LucideIcon => {
+  if (m.hoist) return ArrowUpDown;
   if (m.wire === "lit") return Lightbulb;
   if (m.wire === "source") return Zap;
   if (m.wire === "chilled") return Snowflake;
@@ -515,9 +517,11 @@ export function Overview({ g }: { g: Game }) {
               <div className="overview-status">
                 <b>{item.name}</b>
                 <span>
-                  {item.wire
-                    ? { lit: "照明设备", chilled: "冷藏设备", source: "供电设备" }[item.wire]
-                    : item.action}
+                  {item.hoist
+                    ? "升降台"
+                    : item.wire
+                      ? { lit: "照明设备", chilled: "冷藏设备", source: "供电设备" }[item.wire]
+                      : item.action}
                 </span>
               </div>
               <Body item={item} />
@@ -533,7 +537,7 @@ export function Overview({ g }: { g: Game }) {
               )}
               {target && (
                 <Button wide variant="pale" onClick={() => choose(target.id)}>
-                  目标 · {target.name}
+                  {item.hoist ? "动力端" : "目标"} · {target.name}
                 </Button>
               )}
               {!snapshot && (

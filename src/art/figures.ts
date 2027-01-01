@@ -27,6 +27,7 @@ import {
 import { floorAt, worldY } from "../engine/position";
 import { provisions } from "./provisions";
 import { MountedParts } from "./wings";
+import { LiftView } from "./lift";
 const factories: Record<string, (e: Entity) => Figure> = {
   guji: companion,
   cottage,
@@ -253,6 +254,7 @@ function paintables(o: T.Group) {
 }
 export class Actor {
   mounts?: MountedParts;
+  lift?: LiftView;
   private props?: ReturnType<typeof provisions>;
   private dimensions: Pick<Species,"radius"|"height">;
   group = new T.Group();
@@ -319,6 +321,7 @@ export class Actor {
     wind: number,
     real: number,
     pose?: { walk: number; travel: number },
+    lib?: Library,
   ) {
     const u = pose ? 1 : 1 - Math.exp(-dt * 12);
     const prev = Math.hypot(e.x - this.x, e.z - this.z);
@@ -360,6 +363,13 @@ export class Actor {
     this.group.visible = visible(e);
     if (e.mounts?.parts.length && !this.mounts) this.mounts = new MountedParts(this.group);
     this.mounts?.update(w, e, this.dimensions, dt, !!pose);
+    if (e.hoist && lib) {
+      this.lift ??= new LiftView(this.group);
+      this.lift.update(w, e, lib);
+    } else if (this.lift) {
+      dispose(this.lift.root);
+      this.lift = undefined;
+    }
     if(e.port && !this.props){
       this.props=provisions(this.group,this.dimensions.radius,this.dimensions.height);
     }

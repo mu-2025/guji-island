@@ -598,7 +598,12 @@ export function validatePrograms(w: World) {
       w.contacts.length > 128 ||
       w.contacts.some(
         (c) =>
-          !c || !key(c.a) || !key(c.b) || !int(c.start) || ![c.nx, c.nz, c.speed].every(Number.isFinite),
+          !c ||
+          !key(c.a) ||
+          !key(c.b) ||
+          !int(c.start) ||
+          ![c.nx, c.nz, c.speed].every(Number.isFinite) ||
+          (c.ny !== undefined && c.ny !== 1 && c.ny !== -1),
       ))
   )
     return invalid();

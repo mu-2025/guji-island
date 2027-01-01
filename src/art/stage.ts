@@ -770,6 +770,7 @@ export class Stage {
         this.wind,
         this.boot,
         resume ? { walk: 0, travel: a.traveled } : undefined,
+        lib,
       );
     }
     this.refreshScenery(w, now);
