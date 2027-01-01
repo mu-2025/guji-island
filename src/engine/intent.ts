@@ -68,10 +68,15 @@ export function intent(
   selected?: string,
   quote?: ReplyTo,
 ): Intent {
-  const s = command(text).replace(/^(?:i want|i['’]d like|i would like) you to (?:please )?/, "");
   const read = { kind: "chat" } as const;
   if (chat(text) || chatReply(text)) return read;
   if (quote && roofRequest(text)) return roofPaint(w, selected, quote);
+  const request = command(text)
+    .replace(/^i(?:’d| would) like\b/, "i'd like")
+    .replace(/^(?:i want|i'd like) you to (?:please )?/, "");
+  // "I'd like to create …" invites a new design. For an edit such as
+  // "I'd like to paint Nest teal", bind the target and value as usual.
+  const s = request.replace(/^(?:i want|i'd like) to (?!create )/, "");
   // A reply skips local execution but is still bound by the same local plan.
   const plan = quick(w, lib, s, selected);
   const op = plan && typeof plan !== "string" && plan.ops.length === 1 ? plan.ops[0] : undefined;

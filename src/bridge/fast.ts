@@ -175,19 +175,23 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
   const meal = mealCommand(w, text, selected);
   if (meal) return meal;
   const s = command(text);
-  if (/^(what time is it|what's the time|几点了)$/.test(s))
-    return blank("It's " + clock(w.minute) + ".", "现在是 " + clock(w.minute) + "。");
-  // Check the original wording before punctuation is stripped for local cues.
-  if (chat(text) || (s !== "continue" && chatReply(text))) return;
+  const conversational = chat(text) || (s !== "continue" && chatReply(text));
+  // A saved greeting can also be a local cue. Keep the punctuation on chat
+  // lines so a question like "Hello?" cannot activate a saved "Hello!".
+  const cue = conversational ? (line: string) => line.trim().toLowerCase() : norm;
+  const phrase = cue(text);
   const calls = w.laws
     .filter((l) => l.on)
     .flatMap(
       (l) =>
         l.cues
-          ?.filter((c) => norm(c) === norm(text))
+          ?.filter((c) => cue(c) === phrase)
           .map((c) => ({ op: "signal" as const, id: l.id, name: c })) || [],
     );
   if (calls.length) return blank("I heard you!", "已喊出口令", calls);
+  if (/^(what time is it|what's the time|几点了)$/.test(s))
+    return blank("It's " + clock(w.minute) + ".", "现在是 " + clock(w.minute) + "。");
+  if (conversational) return;
   const simple = [
     { phrase: "build a windmill", template: "windmill", title: "风车", en: "Windmill" },
     { phrase: "add a forager", template: "animal", title: "觅食兽", en: "Forager" },

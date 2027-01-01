@@ -323,7 +323,13 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   );
   await blocked("dialogue", "Can you paint it teal?", reply([paint("tree")]));
   await blocked("dialogue", "I want you to paint Nest teal.", reply([paint("tree")]));
-  for (const text of [instruction, "Can you paint it teal?", "I want you to paint Nest teal."]) {
+  for (const text of [
+    instruction,
+    "Can you paint it teal?",
+    "I want you to paint Nest teal.",
+    "I’d like to paint Nest teal.",
+    "I would like to paint Nest teal.",
+  ]) {
     const { g, send, commits } = fixture();
     const tree = structuredClone(g.w.entities.find((e) => e.id === "tree"));
     assert.equal(await send(text, reply([paint("house")], claim, "我改了树。", { natural: claim })), 1);
@@ -403,6 +409,56 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   // Exercise the public queue before using implementation-specific helpers.
   const { acceptRemoval, keepObject, intent, checkWrites, Refused } = await load("engine/intent");
   const { prepare } = await load("engine/revisions");
+  // The saved-cue button submits an ordinary line. Only the enabled law
+  // should hear it, and a quoted greeting must not grant a provider a signal.
+  for (const mode of ["ordinary", "manual", "dialogue"]) {
+    const { g, send, commits } = fixture(mode);
+    const cue = "Hello!";
+    const signal = { op: "signal", id: "greet", name: cue };
+    const law = { id: signal.id, title: "Greeting", code: "if (called) return;", cues: [cue] };
+    g.w.laws.push({ ...law, on: true }, { ...law, id: "paused", on: false });
+    if (mode === "ordinary") {
+      assert.equal(await send(cue, reply([paint("tree")])), 0, "Saved cue called the provider");
+      assert.deepEqual(commits[0].ops, [signal]);
+      assert.equal(g.w.laws[0].signal?.words, cue);
+      assert.equal(g.w.laws[1].signal, undefined);
+      g.w.laws[0].signal = undefined;
+      for (const text of ["Hello?", "Hello there!"]) {
+        assert.equal(await send(text, reply()), 1, text);
+        assert.equal(g.w.laws[0].signal, undefined);
+      }
+      g.w.laws[0].on = false;
+      assert.equal(await send(cue, reply()), 1);
+      assert.equal(g.w.laws[0].signal, undefined);
+    } else {
+      assert.equal(await send(cue, reply([signal])), 1);
+      assert.equal(commits.length, 0);
+      assert.equal(g.w.laws[0].signal, undefined);
+    }
+  }
+  // The English helper suggests a typographic apostrophe. The same creation
+  // request must work when typed, pasted, or expanded into full words.
+  for (const prefix of ["I'd like", "I’d like", "I would like"]) {
+    const { g, send, commits } = fixture();
+    const text = prefix + " to create a sky whale.";
+    const scope = intent(g.w, native, text, g.selected);
+    assert.notEqual(scope.kind, "chat", text);
+    checkWrites(scope, parse(reply([{ op: "create", kind: "island_whale_v1" }])));
+    assert.throws(() => checkWrites(scope, parse(reply([remove]))), Refused);
+    const add = prefix + " to create a rock.";
+    assert.equal(await send(add, reply([{ op: "create", kind: "rock" }])), 1);
+    assert.equal(commits.length, 1, add);
+    assert.equal(g.w.entities.filter((e) => e.kind === "rock").length, 1, add);
+    assert.equal(g.w.archive.at(-1).request, add);
+    for (const words of [
+      " to know how to create a rock.",
+      " an example.",
+      " green.",
+      " not to create it.",
+      " to paint Nest teal.",
+    ])
+      await blocked("dialogue", prefix + words, reply([paint("tree")]));
+  }
   // The chat view rechecks the latest clarification against a changing island.
   const { RepairDesk } = await load("repair/desk");
   {

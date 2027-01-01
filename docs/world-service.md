@@ -359,6 +359,8 @@ offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 | 本轮输入 | 可接受的结果 |
 | --- | --- |
 | `My favorite color is purple.`、`Why that color?`、`I want to know why Nest is orange.`、`Actually, green instead.`、`Don’t paint it.`、`Yes.` | 可以回答或澄清。出现任何改动、附加造型或法则时整份拦下，不触发自动修复或移除确认。 |
+| 已启用法则登记了 `Hello!` | 在普通输入中说出完整口令或点击「已保存的口令」，本机只向匹配的法则发信号，无需 AI。对话式口令保留标点，`Hello?` 不触发 `Hello!`。引用问答时，服务不能替玩家把这句问候改成信号。 |
+| `I’d like to create a sky whale.` | 英语助手中的弯引号、直引号和 `I would like` 都能表达创作请求。`I would like to know how to create a sky whale.` 仍是提问。`I’d like to paint Nest teal.` 仍核对目标和颜色。 |
 | 回复中说 `Make it rain.` 或 `Add two rocks.` | 沿用本机能识别的指令，分别核对天气字段或新增的种类与总数。允许两块石头分开添加。夹带其他对象的改动会拦下整份提案。 |
 | `Paint Nest teal.` 或选中 Nest 后说 `Can you paint it teal?` | 按本机调色表核对一条操作。假设 Nest 的实例编号是 `house`，只允许 `{"op":"change","id":"house","data":{"color":"#309c94"}}`。改错对象、颜色、同时改名或附带其他操作均不提交。 |
 | `Could you transform the cottage into a castle?` | 礼貌提出改造时，核对动作、对象和改造要求。只接受针对这座小屋的修改或造型更新。只问 `Could you explain how to transform the cottage into a castle?` 时仍然只回答。 |
