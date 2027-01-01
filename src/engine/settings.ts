@@ -19,6 +19,7 @@ type Settings = {
   performanceMonitor: boolean;
   quality: Quality;
   keepVoice: boolean;
+  keepDictation: boolean;
   tone: Tone;
   phrases: Saved[];
   capture: CapturePrefs;
