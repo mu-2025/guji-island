@@ -4,7 +4,6 @@ import { SoundOptions } from "./Sound";
 import {
   ArrowRight,
   CloudRain,
-  ExternalLink,
   Maximize2,
   Minimize2,
   PaintBucket,
@@ -118,14 +117,6 @@ export function LiteHelp({ g }: { g: Game }) {
         AI
         新造型会先在副本里试跑。检查失败或刚上岛的动画出错时，咕叽会请同一模型自动修复一次，可能额外计费。你可以随时取消。
       </p>
-      <a
-        className="link"
-        href="https://github.com/mu-2025/guji-island"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        查看源码与安装说明 <ExternalLink size={14} />
-      </a>
     </>
   );
 }
