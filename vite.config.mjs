@@ -48,6 +48,7 @@ function stampVersion() {
     }
   }
   const run = process.env.GITHUB_RUN_NUMBER;
+  const cloudCommit = process.env.CF_PAGES_COMMIT_SHA;
   return [
     {
       tag: "meta",
@@ -56,6 +57,7 @@ function stampVersion() {
         content: revision(...engineFiles),
         "data-build": revision(),
         "data-run": /^\d+$/.test(run) ? run : "",
+        "data-cloud-commit": /^[a-f0-9]{40}$/.test(cloudCommit) ? cloudCommit : "",
       },
     },
   ];
