@@ -1,0 +1,10 @@
+{
+  "format": "guji-playset",
+  "version": 1,
+  "permissions": ["power"],
+  "slots": ["lit", "resident", "chilled"],
+  "rules": [
+    { "kind": "power", "target": 0, "subject": 1, "when": "nightOutside", "priority": 9, "value": true },
+    { "kind": "power", "target": 2, "when": "always", "unless": "night", "priority": 8, "value": true }
+  ]
+}

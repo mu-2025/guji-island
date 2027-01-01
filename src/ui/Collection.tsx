@@ -4,6 +4,7 @@ import { collection, designs, design, picture } from "../collection";
 import { scenes, assemble } from "../collection/scenes";
 import { native, capacity } from "../engine/library";
 import type { Game } from "../engine/game";
+import { PlaysetButton } from "./Playset";
 import { Emblem, roles, section } from "./Atlas";
 import "./collection.css";
 
@@ -55,6 +56,7 @@ export function Species({ g }: { g: Game }) {
           placeholder="搜中文或英文名称"
         />
       </label>
+      {tab === "组合" && <PlaysetButton g={g}/>}
       {(tab === "我的" || tab === "组合") && (
         <div className="collection-info">
           <span>{tab === "组合" ? "每组附带一条法则" : "此浏览器保存的造型"}</span>

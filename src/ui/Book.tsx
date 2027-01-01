@@ -1,6 +1,7 @@
 import { Button, Switch } from "./primitives/functional";
 import { RelationEditor } from "./RelationEditor";
 import { Programs } from "./Programs";
+import { PlaysetButton } from "./Playset";
 import { lite } from "../edition";
 import { ArrowRight, Feather, Pencil, Trash2, Wrench } from "lucide-react";
 import { explain } from "../repair/explain";
@@ -79,6 +80,7 @@ export function Laws({ g }: { g: Game }) {
           return g.w !== prior;
         }}
       />
+      <PlaysetButton g={g}/>
       <Programs g={g} laws />
       {section("你制定的法则", <small>{g.w.laws.length} 条</small>)}
       {!g.w.laws.length &&

@@ -62,7 +62,7 @@ function timing(now: number, duration: Duration): Pick<Control, "until" | "night
   return fail("期限仅支持 1 到 14400 分钟或 1 到 7 晚。");
 }
 const test = (read: string, value: boolean | string): Test => ({ read, op: "eq", value });
-function tests(signal: Signal, subject?: string): Test[] {
+export function signalTests(signal: Signal, subject?: string): Test[] {
   const away = subject ? subject + ".outsideShelter" : "sky.residentsOutside";
   switch (signal) {
     case "always":
@@ -154,8 +154,8 @@ function prepare(w: World, draft: RelationDraft): Preview {
       value: draft.value,
       priority: draft.priority,
       mode: "while",
-      when: tests(draft.when, subject),
-      ...(draft.unless !== undefined ? { unless: tests(draft.unless, subject) } : {}),
+      when: signalTests(draft.when, subject),
+      ...(draft.unless !== undefined ? { unless: signalTests(draft.unless, subject) } : {}),
       ...(draft.duration !== undefined ? timing(w.minute, draft.duration) : {}),
     };
     op = { op: "relate", control, name: e.name + " · " + (draft.field === "lit" ? "照明" : "冷藏") };
@@ -183,12 +183,12 @@ function prepare(w: World, draft: RelationDraft): Preview {
       control.priority = patch.priority;
     else if ("enabled" in patch && typeof patch.enabled === "boolean") on = patch.enabled;
     else if ("when" in patch) {
-      control.when = tests(patch.when, subjectOf(p.spec));
+      control.when = signalTests(patch.when, subjectOf(p.spec));
       control.any = false;
     } else if ("unless" in patch) {
       if (patch.unless === null) delete control.unless;
       else if (patch.unless === "always") return fail("例外不能始终成立。");
-      else control.unless = tests(patch.unless, subjectOf(p.spec));
+      else control.unless = signalTests(patch.unless, subjectOf(p.spec));
     } else return fail();
     if (control.unless?.length && JSON.stringify(control.when) === JSON.stringify(control.unless))
       return fail("条件和例外会始终相互抵消。");

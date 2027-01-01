@@ -16,6 +16,7 @@ import { native, start } from "./library";
 import { gardenWorld } from "./living/garden-world";
 import { sharedMarket } from "./living/shared-market";
 import { orchardWorld } from "./living/orchard-world";
+import { relayWorld } from "./living/relay-world";
 import { CreationQueue, type Task } from "./queue";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
@@ -222,6 +223,8 @@ export class Game {
     no: 0,
   };
   recipes: Recipe[] = [];
+  // A local clipboard only. Never store it with a world or a service request.
+  playset?: import("../contracts/playset").Playset;
   private lastSpeak = 0;
   private revision = 0;
   private next = 0;
@@ -502,6 +505,15 @@ export class Game {
           : gardenWorld(title || "第一颗果实");
     await this.openBook({ id: store.uuid(), world, paused: true }, true);
     this.select({ garden: "pilot", market: "b", orchard: "peach" }[scene], true);
+  }
+  async createRelay(receiver: boolean) {
+    if (this.maintenanceBlocked) {
+      this.toast("请先结束创作、回放或修复。");
+      return;
+    }
+    await this.persist();
+    await this.openBook({ id: store.uuid(), world: relayWorld(receiver), paused: true }, true);
+    this.panel("laws");
   }
   rename(name: string) {
     if (!name.trim()) return;
