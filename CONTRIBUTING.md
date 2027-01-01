@@ -40,7 +40,7 @@
 
 有可见变化时改用 `预览：静态` 或 `预览：动态`，紧接着粘贴 GitHub 附件、Markdown 图片或可访问的实测媒体链接。按[预览要求](DESIGN.md#pr-里展示什么)给出对比、尺寸或完整动作。涉及界面、渲染、布局和造物模型路径至少按 L1 核对，纯逻辑重构可注明无视觉变化的原因。改动游戏样式或图片素材时，即使目标是保持原样也要附图。L2/L3 加一行 `范围：…`，L3 再加 `回退：…`。字段可用中英文冒号，内容写在同一行，详细结果可以另起段落。
 
-`island-pr` 在 PR 打开、更新提交、编辑正文或转为待评审时检查格式、关键路径分级和预览引用。仅改正文无需重新推代码。检查不会下载附件或评价画面，提交者需确认内容真实、可见且对应最新实现。存档、沙箱和发布等[关键路径](scripts/check_pr.py)按 L3 检查。仅更新依赖清单或工作流的 Dependabot PR 自动识别，仍需通过构建和测试。可用 `python3 scripts/check_pr.py --body-file checks/pr.md --base origin/main` 在本地检查已提交的分支与正文草稿。
+`island-pr` 在 PR 打开、重新打开、更新提交或编辑时检查格式、关键路径分级和预览引用。仅改正文无需重新推代码。检查不会下载附件或评价画面，提交者需确认内容真实、可见且对应最新实现。存档、沙箱和发布等[关键路径](scripts/check_pr.py)按 L3 检查。仅更新依赖清单或工作流的 Dependabot PR 自动识别，仍需通过构建和测试。草稿转为待评审不会再次触发检查。
 
 ## 自动上传预览
 
@@ -85,6 +85,18 @@ pnpm build:lite
 ```
 
 以上检查使用模拟接口和合成数据，无需登录模型服务。修改界面请用独立测试档案核对横屏、竖屏及小屏，说明实际验证范围。涉及存档时，验证刷新、导出和导入副本。不要用真实玩家数据复现。
+
+提交代码后、创建 PR 前，将正文放入本地忽略的 `checks/pr.md`，运行 `python3 scripts/check_pr.py --body-file checks/pr.md --base origin/main`。需要先创建草稿上传预览时，补齐后再校验。Fork 开发者使用最新的 `upstream/main` 作为基准。
+
+合并前在已验证的开发分支上用实际编号复查当前提交和远端正文。若提交不同或合入新主线，更新分支并重新运行本地测试和构建。仅编辑说明时复查正文和预览即可。
+
+```sh
+mkdir -p checks
+gh pr view 123 --json headRefOid,body \
+  --jq "if .headRefOid == \"$(git rev-parse HEAD)\" then .body else error(\"PR 与本地 HEAD 不一致\") end" \
+  > checks/pr-review.md &&
+  python3 scripts/check_pr.py --body-file checks/pr-review.md --base origin/main
+```
 
 ## 提交和合并
 

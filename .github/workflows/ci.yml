@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
 
+# Supersede old PR builds, never a main artifact build.
+concurrency:
+  group: island-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -14,6 +19,23 @@ env:
   GENESIS_ALLOW_AUDIO: "0"
 
 jobs:
+  description:
+    # Match pr.yml's required check name and serialize against body edits.
+    name: island-pr
+    if: github.event_name == 'pull_request'
+    concurrency:
+      group: island-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check scope, risk and preview references
+        run: python3 scripts/check_pr.py
+
   verify:
     # The main ruleset requires this exact check name from GitHub Actions.
     name: island-ci
@@ -34,8 +56,11 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm check:collection
+      - name: Test the proposed merge
+        if: github.event_name == 'pull_request'
+        run: |
+          pnpm test
+          pnpm check:collection
       - run: pnpm build
       - run: pnpm build:lite
       - run: pnpm check:web-gateway
