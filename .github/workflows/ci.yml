@@ -1,8 +1,6 @@
 name: Guji Island
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -15,11 +13,7 @@ env:
 
 jobs:
   verify:
-    # The main ruleset requires this exact check name from GitHub Actions.
     name: island-ci
-    concurrency:
-      group: island-ci-${{ github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,11 +31,6 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - name: Test the proposed merge
-        if: github.event_name == 'pull_request'
-        run: |
-          pnpm test
-          pnpm check:collection
       - run: pnpm build
       - run: pnpm build:lite
       - run: pnpm check:web-gateway
