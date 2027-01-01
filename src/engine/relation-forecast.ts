@@ -1,11 +1,10 @@
 import type { Charge, PowerBill } from "../contracts/electricity";
 import type { Output } from "../contracts/relations";
-import { edit } from "./changes";
 import { port } from "./living/electricity";
 import { outside } from "./living/programs";
 import { semanticView } from "./living/semantics";
 import { verifyRelation, type Ready } from "./relations";
-import { advance } from "./rules";
+import { advance, editSnapshot } from "./rules";
 import { attr, clock, dayNo, num, one, visible, type Library, type World } from "./types";
 
 export type Difference = { label: string; before: string; after: string };
@@ -254,7 +253,7 @@ export function previewConsequences(w: World, lib: Library, ready: Ready) {
   const a = trial(w),
     b = trial(w);
   const cn = "法则 · " + plan.name;
-  edit(
+  editSnapshot(
     b.world,
     lib,
     { ops: [structuredClone(plan.operation)], origin: "control", cn, en: "", species: [], laws: [] },

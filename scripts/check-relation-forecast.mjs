@@ -14,7 +14,7 @@ try {
   const { relationPhrase } = await get("phrases");
   const { native, make, start } = await get("library");
   const { one, num, clock } = await get("types");
-  const { advance } = await get("rules");
+  const { advance, attach } = await get("rules");
   const { restoreCopy } = await get("backup");
   const { edit } = await get("changes");
   const { previewConsequences, futureClock, windowMinutes } = await get("relation-forecast");
@@ -23,8 +23,10 @@ try {
   const { applyAbility } = await get("living/abilities");
   const { appliance } = await get("living/equipment");
   globalThis.fetch = () => assert.fail("network");
-  const act = (w, op, cn) =>
+  const act = (w, op, cn) => {
     edit(w, native, { origin: "control", ops: [op], species: [], laws: [], en: "", cn }, cn);
+    attach(w, native);
+  };
   const record = (w, plan) => act(w, verifyRelation(w, plan).operation, "法则 · " + plan.name);
   const next = (w) => {
     const bills = [];
@@ -100,6 +102,62 @@ try {
     assert.throws(() => relationPhrase(s));
   }
   const common = relayWorld(false);
+  // A restored world can still have the old coordinates of an attached
+  // resident. The actual edit aligns it before the next condition sample.
+  {
+    const w = copy(common);
+    one(w, "runner").data.anchor = w.entities.find((e) => e.kind === "cottage").id;
+    const loaded = await restore(w);
+    const saved = copy(loaded);
+    const plan = compare(loaded, relationPhrase("优先冷藏"));
+    assert.deepEqual(loaded, saved);
+    const first = field(plan.first, "菇篮 · 鲜度");
+    assert.equal(first.before, "99%");
+    record(loaded, plan.verify(loaded));
+    next(loaded);
+    assert.equal(num(one(loaded, "basket"), "fresh"), 100);
+    assert.equal(first.after, num(one(loaded, "basket"), "fresh") + "%");
+  }
+
+  {
+    const { previewFitting } = await get("mount-edit");
+    const { wing } = await get("living/fittings");
+    const { exportPlayset, portableChoices } = await get("recipes");
+    const { choicesFor, previewPlayset } = await get("playsets");
+    const { previewLift } = await get("lift-edit");
+    const { rigSetup } = await get("living/hoist");
+    const { liftWorld } = await get("living/lift-world");
+    const w = copy(common);
+    one(w, "runner").data.anchor = w.entities.find((e) => e.kind === "cottage").id;
+    const saved = copy(w);
+    const light = previewFitting(w, native, "guide", "hub", { ...wing("hub"), drive: "light" });
+    assert(light.notes.some((n) => n.includes("未供电")));
+    const pack = exportPlayset(
+      w,
+      portableChoices(w).map((c) => c.key),
+    );
+    const island = relayWorld(true);
+    one(island, "guest").data.anchor = island.entities.find((e) => e.kind === "cottage").id;
+    const original = copy(island);
+    const ids = { lit: "firefly", chilled: "keeper", resident: "guest" };
+    const bindings = pack.slots.map(
+      (slot) => choicesFor(island, slot).find((e) => e.id === ids[slot]).value,
+    );
+    const reuse = previewPlayset(island, native, pack, bindings);
+    assert(reuse.forecast.includes("冰晶 · 获得 1 份电"));
+    assert.deepEqual(island, original);
+    assert.deepEqual(w, saved);
+    const lifting = liftWorld("Anchor");
+    const load = one(lifting, "ore");
+    make(lifting, native.rock, -3, -3, { id: "rail", data: { anchor: load.id } });
+    const prior = copy(lifting);
+    const motion = previewLift(lifting, native, load, { ...rigSetup(load), gear: 2 });
+    assert(motion.notes.some((n) => n.includes("碰到阻挡")));
+    assert.deepEqual(lifting, prior);
+    act(lifting, motion.confirm(lifting), motion.label);
+    next(lifting);
+    assert.equal(load.hoist.last.result, "contact");
+  }
   const stock = (w) => one(w, "blossom").port.profile.stock[0].amount;
   const base = copy(common);
   const normal = compare(common, relationPhrase("优先冷藏"));

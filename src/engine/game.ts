@@ -9,7 +9,6 @@ import { restoreTone, silence } from "../bridge/reader";
 import type { Stage } from "../art/stage";
 import { blank } from "./proposal";
 import { restoreCopy } from "./backup";
-import { edit } from "./changes";
 import { forkSnapshot } from "./snapshots";
 import { splitRecords } from "./records";
 import { native, start } from "./library";
@@ -22,7 +21,7 @@ import { liftWorld } from "./living/lift-world";
 import { CreationQueue, type Task } from "./queue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
-import { advance, attach } from "./rules";
+import { advance, editSnapshot } from "./rules";
 import { Runner } from "../bridge/runner";
 import { RepairDesk } from "../repair/desk";
 import * as store from "./storage";
@@ -1012,8 +1011,7 @@ export class Game {
     if (this.dragging) this.stage?.drag.cancel();
     const prior = this.w;
     const snapshot = structuredClone(prior);
-    const affected = edit(snapshot, lib, work, requestText);
-    attach(snapshot, lib);
+    const affected = editSnapshot(snapshot, lib, work, requestText);
     const recording = work.origin === "voice" ? this.newRecording(pcm) : undefined;
     if (work.origin === "voice" && snapshot.archive.length)
       snapshot.archive.at(-1)!.recording = recording?.key ?? soundId;
