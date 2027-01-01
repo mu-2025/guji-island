@@ -18,7 +18,7 @@ export const providers = [
   {
     name: "OpenAI",
     endpoint: "https://api.openai.com/v1/chat/completions",
-    models: ["gpt-5-mini", "gpt-5-nano"],
+    models: ["gpt-5.4-mini", "gpt-5.4"],
   },
   claude,
   gemini,
