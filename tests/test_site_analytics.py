@@ -20,14 +20,11 @@ class SiteAnalyticsTests(unittest.TestCase):
         self.page.write_text(self.html)
         self.token = "a" * 32
 
-    def test_only_production_stages_one_script_before_preflight(self):
-        workflow = Path(".github/workflows/deploy.yml").read_text()
-        preview, production = workflow.split("\n  release:\n")
-        self.assertNotIn("GUJI_WEB_ANALYTICS_TOKEN", preview)
-        self.assertNotIn("site_analytics.py", preview)
-        self.assertIn("GUJI_WEB_ANALYTICS_TOKEN: ${{ vars.GUJI_WEB_ANALYTICS_TOKEN }}", production)
-        self.assertLess(production.index("*stage"), production.index("site_analytics.py"))
-        self.assertLess(production.index("site_analytics.py"), production.index("*preflight"))
+    def test_public_ci_does_not_configure_production_and_optional_snippet_is_idempotent(self):
+        for path in Path(".github/workflows").glob("*.y*ml"):
+            workflow = path.read_text()
+            self.assertNotIn("GUJI_WEB_ANALYTICS_TOKEN", workflow)
+            self.assertNotIn("site_analytics.py", workflow)
         self.assertTrue(configure(self.folder, self.token))
         self.assertFalse(configure(self.folder, self.token))
         html = self.page.read_text()
