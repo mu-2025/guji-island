@@ -212,6 +212,57 @@ export async function checkShared({ server, store, id }) {
   assert.equal(other.data.color, "#77c745");
   assert.deepEqual(g.queue, []);
   await store.removeWorld(book.id);
+
+  // Confirm between two autosaves. Read the stored world immediately, without
+  // letting the clock tick, for both a new visit and a replacement.
+  const fresh = { id: id(), world: structuredClone(original) };
+  await store.write(fresh);
+  const island = { ...g, book: fresh, w: fresh.world, speed: 1 };
+  const visits = new IslandMemories(island);
+  await visits.load();
+  const first = structuredClone(fresh.world);
+  const target = fresh.world.entities.find((e) => e.id === home.id);
+  const neighbor = { ...target, id: "otherHouse", name: "Bud" };
+  fresh.world.entities.push(neighbor);
+  let prior;
+  for (const house of [target, neighbor]) {
+    fresh.world.minute += 10;
+    trace(fresh.world, { actors: [], title: "", en: "", why: "", source: "player", operation: "move" });
+    visits.visit(house, prior);
+    await visits.confirm(visits.panel.note);
+    assert(!visits.failure);
+    const restored = await store.getWorld(fresh.id);
+    const { items } = await store.readNotes(fresh.id);
+    assert.equal(items.length, 1);
+    assert.equal(stillHere(restored.world, items[0])?.id, house.id, "visit after immediate reload");
+    assert.deepEqual(restored.world, fresh.world);
+    const [, summaries] = await store.open();
+    assert.equal(summaries.find((s) => s.id === fresh.id).time, fresh.world.minute);
+    assert(!stillHere(first, items[0]), "undo must not revive a future appointment");
+    assert(!stillHere({ ...restored.world, minute: items[0].time - 1 }, items[0]));
+    if (prior) assert.equal(items[0].id, prior.id);
+    prior = visits.page.items[0];
+  }
+  const checkpoint = await store.getWorld(fresh.id);
+  fresh.world.minute++;
+  visits.choose("green", "picker");
+  await visits.confirm(visits.panel.note);
+  assert.deepEqual(await store.getWorld(fresh.id), checkpoint, "color saves leave the world alone");
+  await assert.rejects(
+    store.writeNotes(fresh.id, visits.page.revision, visits.page, () => true, book),
+    /切换/,
+  );
+  const newer = await store.writeNotes(fresh.id, visits.page.revision, visits.page, () => true);
+  visits.visit(
+    target,
+    visits.page.items.find((n) => n.kind === "visit"),
+  );
+  await visits.confirm(visits.panel.note);
+  assert.match(visits.failure, /没有保存成功/);
+  assert.deepEqual(await store.readNotes(fresh.id), newer);
+  assert.deepEqual(await store.getWorld(fresh.id), checkpoint, "a conflict must not advance the world");
+  await store.removeWorld(fresh.id);
+
   console.log(
     "Shared island notes: explicit plans, recorded changes, superseded colors, undo and identity checks passed.",
   );
