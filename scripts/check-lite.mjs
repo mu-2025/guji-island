@@ -24,6 +24,16 @@ for (const path of files) {
     );
   }
   if (name === "index.html") {
+    const html = code.replaceAll("&#39;", "'");
+    const policy = `<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https:">`;
+    if (process.env.VITE_AI_ACCESS === "key") {
+      assert(
+        html.includes(policy) && html.indexOf(policy) < html.indexOf("<script"),
+        "Expected the hosted connection policy before any scripts",
+      );
+    } else {
+      assert(!html.includes(policy), "Local editions must retain loopback pairing");
+    }
     assert.equal(code.split("<!-- guji:site-analytics -->").length, 2);
     assert.match(code, /<!-- guji:site-analytics -->\s*<\/body>/);
   }
