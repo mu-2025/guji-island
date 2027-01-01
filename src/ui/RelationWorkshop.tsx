@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, ChevronRight, Undo2, X } from "lucide-react";
 import { Button } from "./primitives/functional";
 import type { Duration, Output, RelationDraft, Signal } from "../contracts/relations";
-import { clock, visible, type World } from "../engine/types";
+import { clock, one, visible, type World } from "../engine/types";
 import type { Control, Test } from "../engine/living/programs";
 import {
   deadline,
@@ -13,7 +13,9 @@ import {
   type Preview,
   type Ready,
 } from "../engine/relations";
-import { relationPhrase } from "../engine/phrases";
+import { relationPhrase, withPriority } from "../engine/phrases";
+import type { Comparison } from "./project-relation";
+import { RelationOutlook } from "./RelationOutlook";
 import "./relation-workshop.css";
 
 const signals: Record<Signal, string> = {
@@ -36,6 +38,21 @@ export function testName(t: Test) {
       return t.read.split(".")[0] + (t.value ? " 在外" : " 已回家");
   }
   return t.read + " " + t.op + " " + String(t.value);
+}
+function clauseText(world: World, spec: Control) {
+  function describe(t: Test) {
+    const read = testName(t);
+    if (!t.read.endsWith(".outsideShelter") || t.op !== "eq") return read;
+    const id = t.read.split(".")[0];
+    const person = one(world, id);
+    if (!person) return read;
+    const name = world.entities.some((e) => e !== person && e.name === person.name)
+      ? person.name + " · " + id
+      : person.name;
+    return name + (t.value ? "在外" : "已回家");
+  }
+  const when = spec.when?.map(describe).join(spec.any ? "或" : "且") || "始终";
+  return when + (spec.unless?.length ? "，除非" + spec.unless.map(describe).join("且") : "");
 }
 function fields(spec: Control, on: boolean) {
   return [
@@ -304,13 +321,17 @@ function PhraseHelp({
   world,
   choose,
   until,
+  local,
 }: {
   world: World;
   choose: (s: string) => void;
   until?: number;
+  local: boolean;
 }) {
-  const lighting = endpoints(world, "lit").length > 0;
-  const cooling = endpoints(world, "chilled").length > 0;
+  const lamps = endpoints(world, "lit"),
+    food = endpoints(world, "chilled");
+  const lighting = lamps.length > 0;
+  const cooling = food.length > 0;
   const outside = world.entities.some((e) => e.role === "walker" && visible(e));
   const exampleTime = Math.min(
     until ?? Infinity,
@@ -320,7 +341,7 @@ function PhraseHelp({
   const time = exampleTime > world.minute ? "到 " + clock(exampleTime) : "";
   const examples = [
     ...(lighting ? ["优先照明" + time] : []),
-    ...(cooling ? [outside ? "大家到家后优先冷藏" : "优先冷藏" + time] : []),
+    ...(cooling ? [local ? "优先冷藏" : outside ? "大家到家后优先冷藏" : "优先冷藏" + time] : []),
     ...(editable(world).length
       ? [time ? "改" + time : "暂停这条法则"]
       : outside && lighting
@@ -334,7 +355,23 @@ function PhraseHelp({
   if (!examples.length) return <p>还没有可用的灯或食物。先在「万物」添加照明或冷藏能力。</p>;
   return (
     <div className="phrase-help">
-      <p>说清想让什么运行、什么时候运行。下面的例句可以点选后改写。</p>
+      {local && (
+        <p className="relation-context">
+          {[
+            lighting &&
+              (lamps.length === 1 ? "照明 · " + lamps[0].name : "照明 · " + lamps.length + " 个目标"),
+            cooling &&
+              (food.length === 1 ? "冷藏 · " + food[0].name : "冷藏 · " + food.length + " 个目标"),
+          ]
+            .filter(Boolean)
+            .join("　")}
+        </p>
+      )}
+      <p>
+        {local
+          ? "点例句再改写。可以加上截止时间或优先级，预览后再确认。"
+          : "说清想让什么运行、什么时候运行。下面的例句可以点选后改写。"}
+      </p>
       <div>
         {[...new Set(examples)].map((s) => (
           <Button
@@ -362,20 +399,19 @@ function Reading({ world, value, until }: { world: World; value: string; until?:
     if (p.status === "ready") {
       const spec = p.next.spec;
       const output = spec.to.endsWith(".lit") ? "照明" : "冷藏";
-      const condition = spec.when?.map(testName).join(spec.any ? "或" : "且") || "始终";
-      const except = spec.unless?.length ? "，除非" + spec.unless.map(testName).join("且") : "";
       feedback =
         (clause.op === "patch" ? "修改已有法则" : "新法则") +
         " · " +
         (p.next.on
-          ? condition + "，" + (spec.value ? "优先申请" : "暂停") + output + except
+          ? clauseText(world, spec) + "，" + (spec.value ? "申请" : "暂停") + output
           : "停用" + output + "法则") +
         (spec.until ? "，" + deadline(spec) : "") +
+        (p.next.on ? "，优先级 " + spec.priority : "") +
         "。";
       if (until && spec.until && spec.until > until) feedback += "这一晚只演算到 " + clock(until) + "。";
       if (p.conflicts.length) feedback += "已有同类法则，预览时可以核对。";
       ok = true;
-    } else feedback = p.reason;
+    } else feedback = p.reason + (p.status === "choose" ? "点「预览法则」选择目标。" : "");
   } catch {
     feedback = "还没读懂。可以点选上面的例句，改动作、条件或截止时间。";
   }
@@ -392,6 +428,7 @@ export function RelationWorkshop({
   close,
   undo,
   forecast,
+  project,
   guided = true,
   until,
 }: {
@@ -400,6 +437,7 @@ export function RelationWorkshop({
   close: () => void;
   undo?: () => void;
   forecast?: (plan: Ready) => ReactNode;
+  project?: (plan: Ready) => Comparison;
   guided?: boolean;
   until?: number;
 }) {
@@ -407,7 +445,15 @@ export function RelationWorkshop({
   const [edit, modify] = useState<string>();
   const [phrase, type] = useState("");
   const [text, mode] = useState(guided);
-  const [pending, set] = useState<{ input: RelationDraft; plan: Preview }>();
+  const [pending, set] = useState<{
+    input: RelationDraft;
+    plan: Preview;
+    outcome?: Comparison;
+    version: number;
+    restore?: number;
+  }>();
+  const version = useRef(0);
+  const [long, expand] = useState(false);
   const [message, say] = useState("");
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -416,18 +462,29 @@ export function RelationWorkshop({
   }, []);
   function reset() {
     set(undefined);
+    expand(false);
     say("");
     modify(undefined);
     type("");
   }
-  function preview(input: RelationDraft) {
+  function preview(input: RelationDraft, restore?: number) {
     say("");
-    set({ input, plan: previewRelation(world, input) });
+    const plan = previewRelation(world, input);
+    try {
+      const outcome = plan.status === "ready" ? project?.(plan) : undefined;
+      set({ input, plan, outcome, version: ++version.current, restore });
+    } catch {
+      set({
+        input,
+        version: ++version.current,
+        plan: { status: "reject", reason: "无法完成预演，原世界未变。请检查设备或重新选择。" },
+      });
+    }
     dialog.current?.scrollTo(0, 0);
   }
   function submit(plan: Ready) {
     try {
-      commit(verifyRelation(world, plan));
+      commit(pending?.outcome ? pending.outcome.verify(world) : verifyRelation(world, plan));
       reset();
       say(plan.next.on ? "已保存。下一分钟按当时的条件执行。" : "法则已停用。已经发生的结果保留。");
     } catch (e) {
@@ -436,6 +493,29 @@ export function RelationWorkshop({
     }
   }
   const plan = pending?.plan;
+  function retry() {
+    if (
+      !pending?.outcome?.first ||
+      !plan ||
+      plan.status !== "ready" ||
+      plan.request.op !== "add" ||
+      !plan.request.value
+    )
+      return;
+    const input = plan.request;
+    const priority = pending.restore ?? 10;
+    if (pending.restore === undefined && (!pending.outcome.first.canRaise || input.priority >= 10))
+      return;
+    const suggested = text ? withPriority(phrase, priority) : "";
+    if (suggested.length > 150) return;
+    return {
+      priority,
+      run: () => {
+        if (text) type(suggested);
+        preview({ ...input, priority }, pending.restore === undefined ? input.priority : undefined);
+      },
+    };
+  }
   const list = editable(world);
   return (
     <dialog
@@ -460,13 +540,49 @@ export function RelationWorkshop({
         <>
           {plan.status === "ready" ? (
             <>
-              <Difference plan={plan} />
+              {pending.outcome ? (
+                <>
+                  <div className="outlook-title">
+                    <h3>
+                      {plan.previous ? "修改" : "新增"} · {plan.name}
+                    </h3>
+                    <p>
+                      {plan.next.on
+                        ? clauseText(world, plan.next.spec) +
+                          " · " +
+                          (plan.next.spec.value ? "申请" : "暂停") +
+                          " · 优先级 " +
+                          plan.next.spec.priority
+                        : "停用法则"}{" "}
+                      · {deadline(plan.next.spec)}
+                    </p>
+                  </div>
+                  <RelationOutlook
+                    key={pending.version}
+                    view={pending.outcome}
+                    revise={retry()}
+                    long={long}
+                    expand={expand}
+                  />
+                  <details className="outlook-details" open={!!plan.previous || !pending.outcome.first}>
+                    <summary>
+                      核对条件、例外和冲突
+                      {plan.conflicts.length ? " · " + plan.conflicts.length + " 条提示" : ""}
+                    </summary>
+                    <Difference plan={plan} />
+                  </details>
+                </>
+              ) : (
+                <Difference plan={plan} />
+              )}
               {forecast?.(plan)}
-              <p>
-                {world.circuit
-                  ? "未触发或命中例外时，恢复原配电顺序。申请仍须有电和接线。"
-                  : "条件不再成立时，释放这条法则的效果。"}
-              </p>
+              {(!pending.outcome || !pending.outcome.first) && (
+                <p>
+                  {world.circuit
+                    ? "未触发或命中例外时，恢复原配电顺序。申请仍须有电和接线。"
+                    : "条件不再成立时，释放这条法则的效果。"}
+                </p>
+              )}
             </>
           ) : (
             <p role="status">{plan.reason}</p>
@@ -547,6 +663,7 @@ export function RelationWorkshop({
             >
               <PhraseHelp
                 world={world}
+                local={!!project}
                 until={until}
                 choose={(value) => {
                   say("");
@@ -570,6 +687,10 @@ export function RelationWorkshop({
                 <p>入夜后开灯到 19:09。下句可以说「改到 19:06」。</p>
                 <p>Keep food cold unless someone is outside after dark.</p>
                 <p>Only for the next two nights.</p>
+                <p>
+                  优先冷藏到 19:04，优先级 10。可选 0 到 10，默认 5。单独改一项可写「优先级改为 8」。
+                </p>
+                <p>Keep food cold until 19:04, priority 10.</p>
               </details>
               <Button type="submit" wide disabled={!phrase.trim()}>
                 预览法则 <ChevronRight size={16} />

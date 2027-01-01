@@ -1,6 +1,7 @@
 import { Button } from "./primitives/functional";
 import { semanticView } from "../engine/living/semantics";
-import { endpoints } from "../engine/relations";
+import { endpoints, type Ready } from "../engine/relations";
+import type { Comparison } from "./project-relation";
 import { RelationWorkshop } from "./RelationWorkshop";
 import { useState } from "react";
 import { visible, type World, type Change, type Scalar } from "../engine/types";
@@ -9,10 +10,12 @@ import type { Control } from "../engine/living/programs";
 // Only typed public ports are selectable. Custom scripts retain their own editor.
 export function RelationEditor({
   world,
+  project,
   submit,
   pause,
 }: {
   world: World;
+  project?: (plan: Ready) => Comparison;
   pause?: () => void;
   submit: (label: string, op: Change) => boolean | void;
 }) {
@@ -68,44 +71,12 @@ export function RelationEditor({
     submit(name, { op: type === "once" ? "task" : "relate", name, control });
   }
   return (
-    <details className="paper relation-editor">
-      <summary>连接条件与结果</summary>
-      <label>
-        当
-        <select value={from} aria-label="触发条件" onChange={(e) => pick(e.target.value)}>
-          {conditions.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        就
-        <select value={to} aria-label="产生效果" onChange={(e) => choose(e.target.value)}>
-          <option value="">选择对象和效果</option>
-          {outputs.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        执行
-        <select aria-label="执行方式" value={type} onChange={(e) => set(e.target.value)}>
-          <option value="while">条件成立期间持续</option>
-          <option value="enter">每次开始时持续 3 分钟</option>
-          <option value="once">只执行一次，持续 3 分钟</option>
-        </select>
-      </label>
-      <Button disabled={!src || !dest} onClick={create}>
-        {type === "once" ? "加入指令" : "添加法则"}
-      </Button>
+    <>
       {pause && (endpoints(world, "lit").length > 0 || endpoints(world, "chilled").length > 0) && (
         <Button
           wide
           variant="pale"
+          className="open-relations"
           onClick={() => {
             pause();
             setUndo([]);
@@ -115,9 +86,45 @@ export function RelationEditor({
           编辑照明和冷藏法则
         </Button>
       )}
+      <details className="paper relation-editor">
+        <summary>连接条件与结果</summary>
+        <label>
+          当
+          <select value={from} aria-label="触发条件" onChange={(e) => pick(e.target.value)}>
+            {conditions.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          就
+          <select value={to} aria-label="产生效果" onChange={(e) => choose(e.target.value)}>
+            <option value="">选择对象和效果</option>
+            {outputs.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          执行
+          <select aria-label="执行方式" value={type} onChange={(e) => set(e.target.value)}>
+            <option value="while">条件成立期间持续</option>
+            <option value="enter">每次开始时持续 3 分钟</option>
+            <option value="once">只执行一次，持续 3 分钟</option>
+          </select>
+        </label>
+        <Button disabled={!src || !dest} onClick={create}>
+          {type === "once" ? "加入指令" : "添加法则"}
+        </Button>
+      </details>
       {open && (
         <RelationWorkshop
           world={world}
+          project={project}
           close={() => show(false)}
           commit={(plan) => {
             if (submit("法则 · " + plan.name, plan.operation) === false)
@@ -135,6 +142,6 @@ export function RelationEditor({
           }
         />
       )}
-    </details>
+    </>
   );
 }

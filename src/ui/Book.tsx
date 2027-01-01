@@ -1,5 +1,6 @@
 import { Button, Switch } from "./primitives/functional";
 import { RelationEditor } from "./RelationEditor";
+import { projectRelation } from "./project-relation";
 import { Programs } from "./Programs";
 import { PlaysetButton } from "./Playset";
 import { lite } from "../edition";
@@ -73,6 +74,7 @@ export function Laws({ g }: { g: Game }) {
       )}
       <RelationEditor
         world={g.w}
+        project={(plan) => projectRelation(g.w, g.library, plan)}
         pause={() => g.pause()}
         submit={(label, op) => {
           const prior = g.w;
