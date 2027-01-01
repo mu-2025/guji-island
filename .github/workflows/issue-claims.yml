@@ -28,15 +28,11 @@ jobs:
           changes=()
           if jq -e '.assignees | length > 0' <<< "$issue" >/dev/null; then
             has 可认领 && changes+=(--remove-label 可认领)
-            has 需求已明确 && changes+=(--remove-label 需求已明确)
             if ! has 已认领 && ! has 待验收; then
               changes+=(--add-label 已认领)
             fi
           elif has 已认领; then
             changes+=(--remove-label 已认领)
-            if ! grep -Exq '维护者主导|仅调研|等待前置|待验收|可认领' <<< "$labels"; then
-              changes+=(--add-label 可认领)
-            fi
           fi
           if (( ${#changes[@]} )); then
             gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" "${changes[@]}"
