@@ -146,12 +146,14 @@ async (page) => {
     await lookup.click();
     await test.getByRole("option", { name: "alpha" }).click();
     if ((await model.inputValue()) !== "alpha") throw Error("Mouse selection failed");
-    if (await button("暂停 AI").count()) throw Error("Model enabled before saving");
+    if (await test.locator(".ai-config.connected, .home-config.connected").count())
+      throw Error("Model enabled before saving");
     await button("保存并启用").click();
-    await button("暂停 AI").waitFor();
+    await dialog.getByRole("button", { name: "OpenAI", exact: true, pressed: true }).waitFor();
     await test.reload();
     await button("AI 配置").click();
-    await button("暂停 AI").waitFor();
+    await dialog.getByRole("button", { name: "OpenAI", exact: true, pressed: true }).waitFor();
+    if (await button("暂停 AI").count()) throw Error("Unexpected pause action");
     if ((await button("OpenAI").getAttribute("aria-pressed")) !== "true") throw Error("Lost selection");
     await button("配置 OpenAI").click();
     if (await key.inputValue()) throw Error("Saved key exposed");
@@ -201,6 +203,18 @@ async (page) => {
     await button("OpenAI").waitFor();
     if ((await dialog.locator(".ai-tick").count()) || (await button("new.invalid").count()))
       throw Error("Removing active relay must leave AI off");
+    await test.reload();
+    await button("AI 配置").click();
+    await dialog.locator('.ai-card[data-ready=true] .ai-select[aria-label="OpenAI"]').waitFor();
+    if (await dialog.locator(".ai-tick").count()) throw Error("Unexpected activation on reload");
+    await button("OpenAI").click();
+    await dialog.getByRole("button", { name: "OpenAI", exact: true, pressed: true }).waitFor();
+    await button("配置 OpenAI").click();
+    test.once("dialog", (d) => d.accept());
+    await button("删除配置").click();
+    await button("OpenAI").waitFor();
+    if (await dialog.locator(".ai-tick, .ai-card[data-ready=true]").count())
+      throw Error("Deleting the last key must leave no active or configured provider");
     if (calls !== 8 || unexpected.length) throw Error("Saving contacted provider");
     return { calls, directories, providers: names, cancellation: true, restored: true, switching: true };
   } finally {

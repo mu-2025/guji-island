@@ -56,19 +56,19 @@ async (page) => {
   await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-only");
   if (await dialog.getByRole("checkbox").count()) throw Error("Unexpected key settings checkbox");
-  await dialog.locator(".ai-details summary").click();
+  if (await dialog.locator(".ai-form details").count()) throw Error("Unexpected API details");
   for (const [width, height] of [
     [844, 390],
     [390, 844],
     [320, 568],
   ]) {
     await page.setViewportSize({ width, height });
-    await dialog.getByText(/自动修复一次/).scrollIntoViewIfNeeded();
+    await dialog.getByText(/密钥仅保存在当前浏览器/).scrollIntoViewIfNeeded();
     await b("保存并启用").scrollIntoViewIfNeeded();
     if (await dialog.evaluate((el) => el.scrollWidth > el.clientWidth)) throw Error("AI sheet overflow");
   }
   await b("保存并启用").click();
-  await b("暂停 AI").waitFor();
+  await dialog.getByRole("button", { name: "OpenAI", exact: true, pressed: true }).waitFor();
   await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   const input = page.locator(".compose textarea");
   const create = async (n) => {

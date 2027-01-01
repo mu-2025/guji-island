@@ -27,7 +27,7 @@ async (page) => {
       await dialog.locator("[name=model]").fill("test-only");
       if (await dialog.getByRole("checkbox").count()) throw Error("Unexpected key settings checkbox");
       await b("保存并启用").click();
-      await b("暂停 AI").waitFor();
+      await dialog.getByRole("button", { name: "OpenAI", exact: true, pressed: true }).waitFor();
       await dialog.getByRole("button", { name: "关闭", exact: true }).click();
     }
     let calls = 0;
