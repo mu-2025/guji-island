@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { silence } from "../bridge/reader";
 
 export function Sheet({
@@ -7,11 +7,13 @@ export function Sheet({
   close,
   children,
   keepReading = false,
+  back,
 }: {
   title: string;
   close: () => void;
   children: React.ReactNode;
   keepReading?: boolean;
+  back?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -39,6 +41,11 @@ export function Sheet({
       }}
     >
       <div className="sheet-heading">
+        {back && (
+          <button type="button" onClick={back} aria-label="返回" title="返回">
+            <ArrowLeft size={20} />
+          </button>
+        )}
         <h2>{title}</h2>
         <button type="button" onClick={close} aria-label="关闭" autoFocus>
           <X size={20} />

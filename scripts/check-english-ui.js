@@ -90,9 +90,10 @@ async (page) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-model");
-  await dialog.locator("[name=remember]").uncheck();
-  await dialog.locator("input[type=checkbox][required]").check();
-  await b("启用 AI").click();
+  if (await dialog.getByRole("checkbox").count()) throw Error("Unexpected key settings checkbox");
+  await b("保存并启用").click();
+  // Enabling replaces the setup hint with the translation action.
+  await dialog.waitFor({ state: "detached" });
   if (calls.length) throw Error("Automatic model call");
   await b("译成英语").click();
   await b("填入输入框").waitFor();

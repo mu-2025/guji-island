@@ -1,20 +1,32 @@
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { listModels, useProfiles } from "../bridge/browserAI";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
+import { listModels } from "../bridge/browserAI";
+import { readCatalog, newest, type Catalog } from "../bridge/modelCatalog";
 import type { Provider } from "../bridge/aiProviders";
 import { SettingsButton } from "./primitives/configuration";
 
 // Keep the secret in the form. Only a deliberate click may use it for discovery.
-export function AIModelPicker({ provider, locked }: { provider: Provider; locked: boolean }) {
-  const profiles = useProfiles();
-  const here = profiles.filter((p) => p.endpoint === provider.endpoint && p.available);
-  const saved = here.filter((p) => p.remembered);
-  const [reuse, setReuse] = useState("");
+export function AIModelPicker({
+  provider,
+  address,
+  reuse,
+  initial,
+  locked,
+}: {
+  provider?: Provider;
+  address: string;
+  reuse: string;
+  initial?: string;
+  locked: boolean;
+}) {
+  const [catalog, setCatalog] = useState<Catalog>(new Map());
+  const fallback = provider?.models[0] ?? "";
+  const [typedKey, setTypedKey] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const [fetching, setFetching] = useState(false);
   const [error, warn] = useState("");
   const [model, setModel] = useState<{ id: string; manual: boolean }>({
-    id: provider.models[0],
+    id: initial ?? fallback,
     manual: false,
   });
   const [expanded, expand] = useState(false);
@@ -27,7 +39,9 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
   const id = useId();
   const options = models.length
     ? models
-    : [...new Set([...provider.models, ...here.map((p) => p.model)])];
+    : catalog.size
+      ? newest(catalog)
+      : [...(provider?.models ?? [])];
   const query = filter.trim().toLowerCase();
   const matches = query ? options.filter((item) => item.toLowerCase().includes(query)) : options;
   const open = expanded && matches.length > 0;
@@ -41,29 +55,70 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
     show(false);
     input.current?.focus();
   };
-  const changeKey = (uid: string) => {
+  const changeKey = () => {
     pending.current?.abort();
-    setReuse(uid);
     setFetching(false);
     warn("");
     show(false);
     if (models.length && !model.manual) setModel({ id: "", manual: false });
     setModels([]);
   };
-  useEffect(() => () => pending.current?.abort(), []);
+  useLayoutEffect(() => {
+    changeKey();
+    setTypedKey(false);
+    return () => pending.current?.abort();
+  }, [address, reuse]);
+  useEffect(() => {
+    if (!provider) return;
+    const request = new AbortController();
+    readCatalog(provider.name, request.signal)
+      .then((data) => {
+        if (!request.signal.aborted && !pending.current) setCatalog(data);
+      })
+      .catch(() => {}); // Keep the bundled choices when offline.
+    return () => request.abort();
+  }, [provider]);
   useEffect(() => {
     if (!expanded) return;
-    // Let the outside control receive its click before collapsing the inline list.
-    // Closing on blur would move the control between pointerdown and pointerup.
+    // Keep option clicks usable even when focus moves to a touch target.
     const outside = (event: MouseEvent) => {
       if (!picker.current?.contains(event.target as Node)) show(false);
     };
     document.addEventListener("click", outside, true);
     return () => document.removeEventListener("click", outside, true);
   }, [expanded]);
-  useEffect(() => {
-    if (reuse && !saved.some((p) => p.uid === reuse)) changeKey("");
-  }, [profiles, reuse]);
+  useLayoutEffect(() => {
+    const field = input.current,
+      menu = list.current;
+    if (!open || !field || !menu) return;
+    const viewport = window.visualViewport;
+    const place = () => {
+      const r = field.getBoundingClientRect();
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? innerHeight);
+      const below = bottom - r.bottom - 14;
+      const above = r.top - top - 14;
+      const up = below < Math.min(menu.scrollHeight, 200) && above > below;
+      menu.style.width = r.width + "px";
+      menu.style.left = r.left + "px";
+      menu.style.maxHeight = Math.max(48, Math.min(226, up ? above : below)) + "px";
+      menu.style.top = (up ? r.top - menu.offsetHeight - 6 : r.bottom + 6) + "px";
+    };
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(field);
+    resize.observe(menu);
+    const sheet = field.closest("dialog");
+    sheet?.addEventListener("scroll", place);
+    viewport?.addEventListener("resize", place);
+    viewport?.addEventListener("scroll", place);
+    return () => {
+      resize.disconnect();
+      sheet?.removeEventListener("scroll", place);
+      viewport?.removeEventListener("resize", place);
+      viewport?.removeEventListener("scroll", place);
+    };
+  }, [open, matches.length]);
   useEffect(() => {
     if (open && cursor >= 0) list.current?.children[cursor]?.scrollIntoView({ block: "nearest" });
   }, [cursor, open]);
@@ -73,8 +128,13 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
     if (locked || fetching || !form) return;
     const key = String(new FormData(form).get("key") ?? "");
     show(false);
-    if (!reuse && !key.trim()) {
-      warn("请先填写 API 密钥。");
+    if (!address.trim()) {
+      warn("请填写 API 地址。");
+      form.querySelector<HTMLInputElement>("[name=endpoint]")?.focus();
+      return;
+    }
+    if (!provider && !reuse && !key.trim()) {
+      warn("请填写 API 密钥。");
       form.querySelector<HTMLInputElement>("[name=key]")?.focus();
       return;
     }
@@ -84,7 +144,20 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
     setFetching(true);
     warn("");
     try {
-      const ids = await listModels(provider.endpoint, key, reuse, request.signal);
+      const account = key.trim() || reuse;
+      let latest = catalog;
+      if (provider) {
+        try {
+          latest = await readCatalog(provider.name, request.signal);
+          if (!request.signal.aborted) setCatalog(latest);
+        } catch {
+          if (!account) throw Error("目录暂不可用，可手填模型 ID。");
+        }
+      }
+      if (request.signal.aborted) return;
+      const ids = account
+        ? await listModels(address, key, key.trim() ? "" : reuse, request.signal, latest)
+        : newest(latest);
       if (request.signal.aborted) return;
       setModels(ids);
       // Never silently select a different, potentially billable model.
@@ -103,44 +176,23 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
 
   return (
     <>
-      <div className="ai-secret">
-        <div className="ai-line">
-          <label htmlFor={id + (reuse ? "-reuse" : "-key")}>API 密钥</label>
-          {saved.length > 0 && (
-            <select
-              id={id + "-reuse"}
-              className="ai-key-choice"
-              name="reuse"
-              aria-label="选择密钥"
-              value={reuse}
-              onChange={(e) => changeKey(e.target.value)}
-            >
-              <option value="">使用新密钥</option>
-              {saved.map((p) => (
-                <option key={p.uid} value={p.uid}>
-                  沿用 {p.model} 的密钥
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        {!reuse && (
-          <input
-            id={id + "-key"}
-            type="password"
-            required
-            pattern=".*\S.*"
-            name="key"
-            autoComplete="off"
-            maxLength={4096}
-            placeholder={"粘贴 " + provider.name + " API Key"}
-            onChange={() => changeKey("")}
-          />
-        )}
-      </div>
-      <small className="ai-destination">
-        查询和调用时，密钥直接发给 {new URL(provider.endpoint).hostname}
-      </small>
+      <label className="ai-secret">
+        API 密钥
+        <input
+          key={address}
+          type="password"
+          required={!reuse}
+          name="key"
+          autoComplete="new-password"
+          maxLength={4096}
+          pattern=".*\S.*"
+          placeholder={reuse ? "已保存，输入新密钥可替换" : "输入 API Key"}
+          onChange={(e) => {
+            changeKey();
+            setTypedKey(!!e.target.value.trim());
+          }}
+        />
+      </label>
       <div
         className="ai-picker"
         ref={picker}
@@ -157,13 +209,15 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
           <label htmlFor={id}>模型</label>
           <SettingsButton
             variant="pale"
+            aria-label="刷新模型列表"
+            title={typedKey || reuse ? "用当前密钥向服务商刷新模型" : "刷新模型目录"}
+            aria-busy={fetching}
             className="ai-fetch"
             disabled={locked}
             aria-disabled={locked || fetching}
             onClick={(e) => void fetchModels(e.currentTarget)}
           >
-            <RefreshCw size={14} aria-hidden />
-            {fetching ? "获取中…" : models.length ? "刷新列表" : "获取模型列表"}
+            <RefreshCw size={16} aria-hidden />
           </SettingsButton>
         </div>
         <div className="ai-combo">
@@ -191,7 +245,7 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
               expand(true);
             }}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
+              if (e.nativeEvent.isComposing || !options.length) return;
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 if (!open) show(true);
@@ -199,7 +253,7 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
                 point(
                   e.key === "ArrowDown" ? (cursor + 1) % count : cursor <= 0 ? count - 1 : cursor - 1,
                 );
-              } else if (open && e.key === "Enter" && cursor >= 0) {
+              } else if (open && e.key === "Enter" && cursor >= 0 && matches[cursor]) {
                 e.preventDefault();
                 pick(matches[cursor]);
               }
@@ -207,6 +261,7 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
           />
           <button
             type="button"
+            disabled={!options.length}
             aria-label={open ? "收起模型列表" : "展开模型列表"}
             onClick={() => {
               input.current?.focus();
@@ -243,7 +298,7 @@ export function AIModelPicker({ provider, locked }: { provider: Provider; locked
           </div>
         )}
         <small className="ai-model-status" role="status">
-          {error || (models.length ? "已获取 " + models.length + " 个模型" : "")}
+          {error}
         </small>
       </div>
     </>

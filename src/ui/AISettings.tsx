@@ -2,8 +2,9 @@ import { useState } from "react";
 import {
   Check,
   ChevronRight,
-  KeyRound,
-  LockKeyhole,
+  Settings,
+  Plus,
+  Globe,
   Pause,
   ShieldCheck,
   SlidersHorizontal,
@@ -23,6 +24,7 @@ import {
   switchProfile,
   useConnection,
   useProfiles,
+  validateEndpoint,
 } from "../bridge/browserAI";
 import { providers, type Provider } from "../bridge/aiProviders";
 import type { Game } from "../engine/game";
@@ -45,15 +47,12 @@ const icons: Record<Provider["name"], string> = {
   智谱: zhipu,
 };
 
-function Consent({ recipient, temporary = false }: { recipient: string; temporary?: boolean }) {
+function Consent({ recipient }: { recipient: string }) {
   return (
     <>
       <label className="ai-consent">
         <input type="checkbox" required />
-        <span>
-          同意向 {recipient} 发送指令、相关对话、场景和英语助手内容。
-          {temporary ? "仅本页有效。" : "服务商可能留存数据并计费。"}
-        </span>
+        <span>同意向 {recipient} 发送指令、相关对话、场景和英语助手内容。 仅本页有效。</span>
       </label>
       <details className="ai-details">
         <summary>
@@ -64,7 +63,6 @@ function Consent({ recipient, temporary = false }: { recipient: string; temporar
         <div>
           创作会发送未匹配的指令、相关对话、场景、造型代码和法则。造型出错时会把代码和诊断发回原模型，每次创作最多自动修复一次，可能额外计费。
           英语助手按需发送待译文字、单轮对话或物体、时间和天气信息。
-          {!temporary && "密钥加密保存在此浏览器，不随世界导出。共享设备请取消记住配置。"}
         </div>
       </details>
     </>
@@ -75,78 +73,6 @@ type PanelActions = {
   locked: boolean;
   run: (action: () => Promise<void>, close?: boolean) => Promise<void>;
 };
-
-function SavedModels({
-  profiles,
-  locked,
-  run,
-}: PanelActions & { profiles: ReturnType<typeof useProfiles> }) {
-  const current = useConnection();
-  return (
-    <section className="ai-saved">
-      <div className="ai-line">
-        <h3>我的模型</h3>
-        {current && (
-          <button disabled={locked} onClick={() => run(() => switchProfile())}>
-            <Pause size={14} />
-            暂停 AI
-          </button>
-        )}
-      </div>
-      <div className="model-list">
-        {profiles.map((item) => {
-          const selected = current?.uid === item.uid;
-          const preset = providers.find((p) => p.endpoint === item.endpoint);
-          const name =
-            siteAvailable && item.endpoint === siteEndpoint
-              ? "本站 AI"
-              : subscriptionAvailable && item.endpoint === companion
-                ? "Codex"
-                : (preset?.name ?? new URL(item.endpoint).host);
-          return (
-            <div className="model-row" key={item.uid} data-active={selected}>
-              <button
-                disabled={locked || selected || !item.available}
-                aria-pressed={selected}
-                onClick={() => run(() => switchProfile(item.uid))}
-              >
-                {preset ? <img src={icons[preset.name]} alt="" /> : <Sparkles size={20} />}
-                <span>
-                  <strong>{name}</strong>
-                  {!item.remembered && <small>仅本页</small>}
-                  <span>{item.model}</span>
-                  {!preset && item.endpoint.startsWith("https:") && <small>{item.endpoint}</small>}
-                </span>
-                <b>
-                  {selected ? (
-                    <>
-                      <Check size={15} />
-                      使用中
-                    </>
-                  ) : item.available ? (
-                    "启用"
-                  ) : (
-                    "缺少密钥"
-                  )}
-                </b>
-              </button>
-              <button
-                disabled={locked}
-                aria-label={"删除 " + name + " " + item.model}
-                onClick={() => {
-                  if (confirm("删除 " + name + " · " + item.model + "？"))
-                    void run(() => removeProfile(item.uid));
-                }}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
 
 function SubscriptionForm({ saving, locked, run }: PanelActions & { saving: boolean }) {
   return (
@@ -182,10 +108,136 @@ function SubscriptionForm({ saving, locked, run }: PanelActions & { saving: bool
           placeholder="输入终端显示的配对码"
         />
       </label>
-      <Consent recipient="OpenAI" temporary />
+      <Consent recipient="OpenAI" />
       <button className="sheet-action" disabled={locked}>
         {saving ? "配对中…" : "配对并启用"}
       </button>
+    </form>
+  );
+}
+
+type Profile = ReturnType<typeof useProfiles>[number];
+type Service = { preset?: Provider; endpoint: string; profile?: Profile };
+
+function ApiForm({ service, run, locked, back }: PanelActions & { service: Service; back: () => void }) {
+  const existing = useProfiles();
+  const profiles = existing.filter((p) => p.endpoint === service.endpoint);
+  const [uid, setUid] = useState(service.profile?.uid);
+  const saved = profiles.find((p) => p.uid === uid);
+  const [address, setAddress] = useState(service.endpoint);
+  const [changed, setChanged] = useState(false);
+  const reuse = !changed && saved?.available && saved.remembered ? saved.uid : "";
+  let host = "";
+  try {
+    host = new URL(validateEndpoint(address)).host;
+  } catch {
+    /* Incomplete address */
+  }
+  return (
+    <form
+      className="ai-form"
+      method="post"
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        const key = String(data.get("key") ?? "").trim();
+        void run(async () => {
+          if (!key && !reuse) throw Error("请填写 API 密钥。");
+          const endpoint = validateEndpoint(address);
+          const model = String(data.get("model")).trim();
+          if (!service.preset && providers.some((p) => p.endpoint === endpoint))
+            throw Error("此地址已有服务商，请返回对应卡片配置。");
+          if (
+            profiles.some((p) => p.uid !== uid && p.model === model && p.endpoint === endpoint) ||
+            (endpoint !== service.endpoint && existing.some((p) => p.endpoint === endpoint))
+          )
+            throw Error("此配置已存在，请返回对应卡片编辑。");
+          await configure(endpoint, model, key, true, key ? "" : reuse, uid);
+          back();
+        });
+      }}
+    >
+      {profiles.length > 1 && (
+        <label>
+          已存配置
+          <select
+            className="ai-key-choice"
+            value={uid}
+            onChange={(e) => {
+              setAddress(service.endpoint);
+              setChanged(false);
+              setUid(e.target.value);
+            }}
+          >
+            {profiles.map((p) => (
+              <option key={p.uid} value={p.uid}>
+                {p.model}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!service.preset && (
+        <label>
+          API 地址
+          <input
+            name="endpoint"
+            type="url"
+            required
+            maxLength={512}
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="https://api.example.com/v1"
+            value={address}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              setChanged(true);
+            }}
+          />
+        </label>
+      )}
+      <AIModelPicker
+        key={uid}
+        provider={service.preset}
+        address={address}
+        reuse={reuse}
+        initial={saved?.model}
+        locked={locked}
+      />
+      <details className="ai-details">
+        <summary>
+          {host || "兼容 OpenAI 的 HTTPS 接口"}
+          {host && " · 可能计费"}
+          <ChevronRight size={14} />
+        </summary>
+        <div>
+          密钥直发所选服务商。启用后，指令、相关对话、场景、造型代码、法则和英语助手内容可能被留存。出错时将代码和诊断发回原模型，每次创作最多自动修复一次，可能额外计费。
+        </div>
+      </details>
+      <div className="ai-actions">
+        {saved && (
+          <button
+            type="button"
+            className="ai-remove"
+            aria-label="删除配置"
+            title="删除配置"
+            disabled={locked}
+            onClick={() => {
+              if (confirm("删除 " + saved.model + " 的配置？"))
+                void run(async () => {
+                  await removeProfile(saved.uid);
+                  back();
+                });
+            }}
+          >
+            <Trash2 size={18} />
+          </button>
+        )}
+        <button className="sheet-action" disabled={locked}>
+          保存并启用
+        </button>
+      </div>
     </form>
   );
 }
@@ -194,11 +246,23 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
   const [error, warn] = useState("");
   const [saving, setSaving] = useState(false);
   const [subscription, setSubscription] = useState(false);
-  const [provider, select] = useState<Provider>();
+  const [service, select] = useState<Service>();
   const profiles = useProfiles();
+  const current = useConnection();
+  const special =
+    subscriptionAvailable || siteAvailable
+      ? profiles.find((p) => p.endpoint === companion || p.endpoint === siteEndpoint)
+      : undefined;
+  const custom = profiles.filter(
+    (p) => p.endpoint.startsWith("https:") && !providers.some((v) => v.endpoint === p.endpoint),
+  );
+  const services: Service[] = [
+    ...providers.map((preset) => ({ preset, endpoint: preset.endpoint })),
+    ...Array.from(new Set(custom.map((p) => p.endpoint)), (endpoint) => ({ endpoint })),
+  ];
   const busy = !!g.active || g.queue.length > 0 || g.recording;
   const locked = busy || saving;
-  const choose = (item?: Provider) => {
+  const choose = (item?: Service) => {
     select(item);
     warn("");
   };
@@ -217,54 +281,40 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
     }
   };
   return (
-    <Sheet key={provider?.name} title="AI 配置" close={() => !saving && dismiss()}>
+    <Sheet
+      key={service ? "edit" : "list"}
+      title={service ? (service.preset?.name ?? "自定义服务商") : "AI 配置"}
+      back={service ? () => !saving && choose() : undefined}
+      close={() => !saving && dismiss()}
+    >
       <div className="ai-panel">
-        {provider ? (
-          <form
-            method="post"
-            autoComplete="off"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              void run(
-                () =>
-                  configure(
-                    provider.endpoint,
-                    String(data.get("model")),
-                    String(data.get("key") ?? ""),
-                    data.has("remember"),
-                    String(data.get("reuse") ?? ""),
-                  ),
-                true,
-              );
-            }}
-          >
-            <div className="ai-line ai-provider-heading">
-              <strong>
-                <img src={icons[provider.name]} alt="" />
-                {provider.name}
-              </strong>
-              <button type="button" disabled={saving} onClick={() => choose()}>
-                更换服务商
-              </button>
-            </div>
-            <AIModelPicker provider={provider} locked={locked} />
-            <label className="ai-consent">
-              <input type="checkbox" name="remember" defaultChecked />
-              记住配置
-              <small>
-                <LockKeyhole size={13} />
-                本机加密保存
-              </small>
-            </label>
-            <Consent recipient={provider.name} />
-            <button className="sheet-action" disabled={locked}>
-              {saving ? "正在启用…" : "启用 AI"}
-            </button>
-          </form>
+        <div className="ai-privacy">
+          <ShieldCheck size={18} />
+          <span>密钥仅保存在当前浏览器，本站不存储。</span>
+        </div>
+        {service ? (
+          <ApiForm service={service} run={run} locked={locked} back={() => choose()} />
         ) : (
           <>
-            {profiles.length > 0 && <SavedModels profiles={profiles} locked={locked} run={run} />}
+            {special && (
+              <div className="ai-line">
+                <button
+                  disabled={locked || current?.uid === special.uid}
+                  aria-pressed={current?.uid === special.uid}
+                  onClick={() => run(() => switchProfile(special.uid))}
+                >
+                  {special.endpoint === companion ? "Codex" : "本站 AI"} · {special.model}
+                  {current?.uid === special.uid && <Check size={15} />}
+                </button>
+                <button
+                  aria-label="断开连接"
+                  disabled={locked}
+                  onClick={() => run(() => removeProfile(special.uid))}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            )}
             {siteAvailable && !profiles.some((p) => p.endpoint === siteEndpoint) && (
               <details className="ai-site">
                 <summary>
@@ -278,7 +328,7 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
                     void run(enableSite, true);
                   }}
                 >
-                  <Consent recipient="本站 AI" temporary />
+                  <Consent recipient="本站 AI" />
                   <button className="sheet-action" disabled={locked}>
                     启用本站 AI
                   </button>
@@ -305,30 +355,72 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
             {subscriptionAvailable && subscription ? (
               <SubscriptionForm saving={saving} locked={locked} run={run} />
             ) : (
-              <section>
-                <div className="ai-line">
-                  <h3>{profiles.length ? "添加模型" : "选择服务商"}</h3>
-                  {!subscriptionAvailable && (
-                    <small>
-                      <KeyRound size={14} />
-                      API 密钥
-                    </small>
-                  )}
-                </div>
+              <>
                 <div className="ai-providers">
-                  {providers.map((item) => (
-                    <button key={item.name} type="button" disabled={saving} onClick={() => choose(item)}>
-                      <img src={icons[item.name]} alt="" />
-                      {item.name}
-                    </button>
-                  ))}
+                  {services.map(({ preset, endpoint }) => {
+                    const items = profiles.filter((p) => p.endpoint === endpoint);
+                    const profile =
+                      items.find((p) => p.uid === current?.uid) ??
+                      items.findLast((p) => p.available) ??
+                      items.at(-1);
+                    const active = !!profile && current?.uid === profile.uid;
+                    const name = preset?.name ?? new URL(endpoint).host;
+                    const edit = () => choose({ preset, endpoint, profile });
+                    return (
+                      <div
+                        className="ai-card"
+                        key={endpoint}
+                        data-ready={!!profile?.available}
+                        data-active={active}
+                        title={preset ? profile?.model : endpoint}
+                      >
+                        <button
+                          className="ai-select"
+                          disabled={locked}
+                          aria-label={name}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (!profile?.available) edit();
+                            else if (!active) void run(() => switchProfile(profile.uid));
+                          }}
+                        >
+                          {active && (
+                            <span className="ai-tick">
+                              <Check size={13} strokeWidth={3} />
+                            </span>
+                          )}
+                          {preset ? <img src={icons[preset.name]} alt="" /> : <Globe size={26} />}
+                          <span>{name}</span>
+                        </button>
+                        <button
+                          className="ai-gear"
+                          aria-label={"配置 " + name}
+                          title={"配置 " + name}
+                          disabled={locked}
+                          onClick={edit}
+                        >
+                          <Settings size={16} />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
-              </section>
+                <button className="ai-add" disabled={locked} onClick={() => choose({ endpoint: "" })}>
+                  <Plus size={17} />
+                  自定义服务商
+                </button>
+              </>
             )}
-            {(profiles.length > 0 || home) && (
+            {(home || current || profiles.length > 1) && (
               <div className="ai-footer">
                 {home && <StorageSettings g={g} />}
-                {profiles.length > 0 && (
+                {current && (
+                  <button disabled={locked} onClick={() => run(() => switchProfile())}>
+                    <Pause size={14} />
+                    暂停 AI
+                  </button>
+                )}
+                {profiles.length > 1 && (
                   <button
                     className="ai-clear"
                     disabled={locked}
