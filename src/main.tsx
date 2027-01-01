@@ -10,16 +10,7 @@ import { LiteHelp } from "./ui/Lite";
 import { WorldMap } from "./ui/WorldMap";
 import { Overview } from "./ui/Overview";
 import { ArrowLeft, Pause, Sunrise, X } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Game, type Tab, type Task } from "./engine/game";
 import { lock } from "./engine/storage";
@@ -35,6 +26,8 @@ import { Composer } from "./ui/Composer";
 import { Repair } from "./ui/Repair";
 import "./ui/repair.css";
 import { Tooltip } from "./ui/Tooltip";
+// An open island must still replay after a deployment removes the old asset URLs.
+import Film from "./ui/Film";
 import { CaptureDialog, type CaptureTab } from "./ui/Capture";
 import { shortcutTabs } from "./ui/shortcuts";
 import { Btn, labels, Scene, Tools, Top, ViewTools } from "./ui/controls";
@@ -47,7 +40,6 @@ import { Time, Worlds } from "./ui/Worlds";
 import "./ui/home.css";
 installLayoutMode();
 const g = new Game();
-const Film = lazy(() => import("./ui/Film"));
 const panels = {
   objects: Atlas,
   english: English,
@@ -359,11 +351,7 @@ function App() {
           close={() => setCapture(undefined)}
         />
       )}
-      {g.reel && (
-        <Suspense fallback={<div className="toast">正在打开回放…</div>}>
-          <Film g={g} line={g.reel} />
-        </Suspense>
-      )}
+      {g.reel && <Film g={g} line={g.reel} />}
       {g.tab &&
         g.tab !== "log" &&
         (g.tab === "overview" ? (
