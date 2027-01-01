@@ -1,95 +1,13 @@
-name: Deploy Cloudflare
-run-name: ${{ (inputs.dry_run || github.actor_id != github.repository_owner_id) && '仅预检' || '发布' }} · ${{ inputs.publish_sha || github.sha }}
+name: Legacy deployment retired
 on:
   workflow_dispatch:
-    inputs:
-      publish_sha:
-        description: '留空选 main 最新版，或填 40 位提交号。仅仓库所有者可发布'
-        type: string
-        required: false
-        default: ''
-      dry_run:
-        description: '仅预检，不发布（所有者不勾选将直接发布，无二次审批；其他成员始终仅预检）'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-  actions: read
-
-defaults:
-  run:
-    shell: bash
 
 jobs:
-  preflight:
-    if: >-
-      github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' &&
-      github.run_attempt == 1 && (inputs.dry_run || github.actor_id != github.repository_owner_id)
+  notice:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - &stage
-        name: Wait for main CI, verify artifact and stage static files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EXPECTED_SHA: ${{ inputs.publish_sha || github.sha }}
-        run: |
-          python3 -m scripts.deploy_lite --stage "$RUNNER_TEMP/island" --expect "$EXPECTED_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
-      - &node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - &preflight
-        name: Install Wrangler and preflight without credentials
-        run: |
-          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund wrangler@4.176.2
-          cd "$RUNNER_TEMP/island"
-          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --dry-run
-          echo "预检通过，目标 Worker 为 guji-island。" >> "$GITHUB_STEP_SUMMARY"
-      - run: echo "仅预检，未发布。只有仓库所有者可发起正式发布。" >> "$GITHUB_STEP_SUMMARY"
-
-  release:
-    if: >-
-      github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && !inputs.dry_run &&
-      github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
-    runs-on: ubuntu-latest
-    timeout-minutes: 32
-    concurrency:
-      group: guji-cloudflare-production
-      cancel-in-progress: false
-    environment:
-      name: cloudflare-production
-      # The dispatched ref may differ from the selected build. Record the real SHA in the summary.
-      deployment: false
-    steps:
-      - *checkout
-      - *stage
-      - name: Configure manual Web Analytics for the official site
-        env:
-          GUJI_WEB_ANALYTICS_TOKEN: ${{ vars.GUJI_WEB_ANALYTICS_TOKEN }}
-        run: python3 scripts/site_analytics.py "$RUNNER_TEMP/island/dist-lite"
-      - *node
-      - *preflight
-      - name: Publish confirmed build
-        env:
-          GUJI_SPEECH_PLAN: ${{ vars.GUJI_SPEECH_PLAN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID}"
-          : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
-          cd "$RUNNER_TEMP/island"
-          plan=disabled
-          if [[ "$GUJI_SPEECH_PLAN" == "workers-free" ]]; then plan=workers-free; fi
-          echo "语音服务模式：$plan" >> "$GITHUB_STEP_SUMMARY"
-          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --var "SPEECH_PLAN:$plan" | tee "$RUNNER_TEMP/deploy.log"
-          echo "已发布到 https://guji-island.online/" >> "$GITHUB_STEP_SUMMARY"
-          grep -F 'Current Version ID:' "$RUNNER_TEMP/deploy.log" >> "$GITHUB_STEP_SUMMARY" || true
+      - run: |
+          echo "旧版组合部署已停用。公开前端由独立发布通道使用 main CI 静态产物更新；本工作流不会部署。" >> "$GITHUB_STEP_SUMMARY"
