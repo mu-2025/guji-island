@@ -19,7 +19,8 @@ type Card =
   | { kind: "list" | "colors" | "checking" }
   | { kind: "houses"; visit?: Visit }
   | { kind: "save"; note: Note; house?: Entity }
-  | { kind: "forget"; note?: Note };
+  | { kind: "forget"; note?: Note }
+  | { kind: "retryForget"; note: Note };
 type Use = {
   note: Note;
   connectionId?: number;
@@ -148,6 +149,7 @@ export class IslandMemories {
 
   async save(items: Note[], paused: boolean, action: "save" | "visit" | "forget" = "save") {
     const deleting = action === "forget";
+    const prompt = this.panel;
     if (!this.editable || !this.page) return;
     const page = this.page,
       epoch = this.epoch,
@@ -155,6 +157,7 @@ export class IslandMemories {
     if (page.paused && !deleting && items !== page.items) return;
     this.clear();
     this.busy = true;
+    let nextPanel: Card = { kind: "list" };
     this.message = "";
     this.g.notify();
     const current = () => epoch === this.epoch && this.g.book.id === book && !this.g.switching;
@@ -165,22 +168,28 @@ export class IslandMemories {
       const next = await writeNotes(book, page.revision, { items, paused }, current, checkpoint);
       if (!current()) return;
       this.page = next;
-      this.message = deleting
-        ? "已从本岛记忆中忘掉。"
-        : paused
-          ? "已暂停，仍可查看和删除。"
-          : page.paused
-            ? "已恢复，选用后才会生效。"
-            : "记住了。只有你选用时才会用到。";
+      if (deleting) this.message = "已从本岛记忆中忘掉。";
+      else if (paused)
+        this.message = ""; // The persistent pause notice stays visible.
+      else if (page.paused) this.message = "已恢复，选用后才会生效。";
+      else if (prompt?.kind === "save" && prompt.note.kind === "color") {
+        const changed = page.items.some((item) => item.kind === "color");
+        this.message = (changed ? "已更正为" : "已记住你喜欢") + colorName(prompt.note.word) + "。";
+      } else if (action === "visit") this.message = "已记住小屋约定。";
+      else if (prompt?.kind === "save") this.message = "已记住这段共同经历。";
+      else this.message = "已更新小屋约定。";
     } catch {
-      if (epoch === this.epoch)
-        this.failure = deleting
-          ? "删除没有完成。重开后可能还在，请重新读取再试。"
-          : "没有保存成功。已停用本次参考，请重新读取再试。";
+      if (epoch !== this.epoch) return;
+      this.failure = deleting
+        ? "删除没有完成。请重新读取再试。"
+        : "没有保存成功。已停用本次参考，请重新读取再试。";
+      if (deleting && prompt?.kind === "forget" && prompt.note && this.panel === prompt) {
+        nextPanel = { kind: "retryForget", note: prompt.note };
+      }
     } finally {
       if (epoch === this.epoch) {
         this.busy = false;
-        if (this.panel) this.panel = { kind: "list" };
+        if (this.panel) this.panel = nextPanel;
         this.g.notify();
       }
     }
@@ -286,6 +295,42 @@ export class IslandMemories {
   forget = (note?: Note) => {
     if (!this.page || this.panel?.kind !== "forget" || this.panel.note !== note) return;
     return this.save(note ? this.page.items.filter((n) => n !== note) : [], this.page.paused, "forget");
+  };
+
+  cancelForget = async () => {
+    if (this.busy || this.panel?.kind !== "retryForget") return;
+    this.panel = { kind: "list" };
+    await this.load();
+  };
+
+  retryForget = async () => {
+    const { panel, page, book } = this;
+    if (
+      panel?.kind !== "retryForget" ||
+      !page ||
+      this.busy ||
+      this.g.switching ||
+      this.g.book.id !== book
+    )
+      return;
+    // The failed transaction may have raced a different writer. Re-read before
+    // retrying, and keep the revision check in the write transaction as well.
+    await this.load();
+    if (this.panel !== panel || this.book !== book || this.g.book.id !== book) return;
+    const fresh = this.page?.items.find((n) => noteId(n) === noteId(panel.note));
+    if (
+      !this.editable ||
+      this.page?.revision !== page.revision ||
+      !fresh ||
+      JSON.stringify(fresh) !== JSON.stringify(panel.note)
+    ) {
+      this.panel = { kind: "list" };
+      if (!this.failure) this.message = "记忆或写入权限已变化，请重新确认。";
+      this.g.notify();
+      return;
+    }
+    this.panel = { kind: "forget", note: fresh };
+    return this.forget(fresh);
   };
 
   use = async (note: Note, connectionId?: number) => {
