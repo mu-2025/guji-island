@@ -5,9 +5,15 @@ import { advance, jobs } from "../engine/rules";
 import { distance, type Library, one, size, sky } from "../engine/types";
 import type { Take } from "./memory";
 import type { Frame, Path } from "./path";
+// Each replay uses a fresh worker. Observe a failed boot even before the first message.
+const ready = boot.then(lawVM).catch(() => undefined);
 self.onmessage = async ({ data }: { data: { take: Take; lib: Library } }) => {
   const { take, lib } = data;
-  const vm = lawVM(await boot);
+  const vm = await ready;
+  if (!vm) {
+    self.postMessage({ unavailable: true });
+    return;
+  }
   try {
     const w = take.after;
     const travel: Record<string, number> = {};
