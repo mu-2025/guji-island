@@ -34,7 +34,7 @@ jobs:
             fi
           elif has 已认领; then
             changes+=(--remove-label 已认领)
-            if ! grep -Exq '维护者主导|仅调研|待开放|等待前置|可预研|待验收|可认领' <<< "$labels"; then
+            if ! grep -Exq '维护者主导|仅调研|等待前置|待验收|可认领' <<< "$labels"; then
               changes+=(--add-label 可认领)
             fi
           fi
