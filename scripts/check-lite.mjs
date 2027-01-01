@@ -8,7 +8,7 @@ const files = await readdir(root, { recursive: true });
 for (const path of files) {
   const name = path.replaceAll("\\", "/");
   assert(
-    /^(?:THIRD-PARTY-NOTICES\.txt|_headers|index\.html|guji\.png|icon\.png|assets(?:\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|wasm)|\/island-[\w-]{8}\.mp4|\/(?:cove|dusk|grove|wind|rain|snow|bolt|thunder|waves|prompts)-[\w-]{8}\.mp3)?)$/.test(
+    /^(?:THIRD-PARTY-NOTICES\.txt|ai-models\.json|_headers|index\.html|guji\.png|icon\.png|assets(?:\/[\w.-]+-[\w-]{8}\.(?:js|css|webp|wasm)|\/island-[\w-]{8}\.mp4|\/(?:cove|dusk|grove|wind|rain|snow|bolt|thunder|waves|prompts)-[\w-]{8}\.mp3)?)$/.test(
       name,
     ),
     "Unexpected public asset: " + name,
@@ -49,6 +49,7 @@ for (const path of files) {
   );
 }
 assert.equal(captureSites, 1, "Expected the consent-gated dictation bundle");
+assert(files.includes("ai-models.json"));
 assert(files.includes("index.html") && files.some((p) => p.endsWith(".wasm")));
 await copyFile(
   new URL("../THIRD-PARTY-NOTICES.txt", import.meta.url),
