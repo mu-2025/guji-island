@@ -1,4 +1,5 @@
 import { causes } from "./causes";
+import { sockets, stateName, wingState } from "./living/fittings";
 import { edge, inland, mood, walkEdge, isletRadius } from "./library";
 import { elevation, worldY } from "./position";
 import { island, index, radius, terrain, sees, sightLimit } from "./living/perception";
@@ -103,6 +104,8 @@ export function readObject(w: World, e: Entity, lib: Library) {
     );
   }
   const last = field ? meter : e.cause;
+  for (const p of e.mounts?.parts ?? [])
+    facts.push(sockets[p.socket] + " · " + stateName[wingState(w, e, p)]);
   const evidence =
     last !== undefined && w.history.some((t) => t.no === last && t.actors.includes(e.id))
       ? last

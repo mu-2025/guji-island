@@ -24,6 +24,7 @@ import {
   Sprout,
   Cherry,
   Trees,
+  Feather,
   MapPinned,
   Scan,
   MessageCircle,
@@ -148,7 +149,8 @@ async function saveCopy(g: Game) {
             (w) =>
               w.programs?.length ||
               w.entities.some(
-                (e) => e.port || e.hunt || e.mind || e.data.autonomy || e.data.body === "dynamic",
+                (e) =>
+                  e.port || e.mounts || e.hunt || e.mind || e.data.autonomy || e.data.body === "dynamic",
               ),
           )
             ? 2
@@ -539,6 +541,20 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>明天还有果子吗</b>
           <small>给咕叽和团团留够吃的，也让两株小苗长起来</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "wings")}
+      >
+        <i className="emblem law">
+          <Feather />
+        </i>
+        <div>
+          <b>会动的翼片</b>
+          <small>同一片翼，装在两只动物和一座小屋上。断电后怎么让它再转起来？</small>
         </div>
         <Plus />
       </button>

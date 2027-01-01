@@ -1,5 +1,6 @@
 import { invalidatePower, powerWrite } from "./living/meter-events";
 import { applyAbility } from "./living/abilities";
+import { applyFitting } from "./living/fittings";
 import { fieldKey } from "./living/cultivation";
 import { bindOrder, interrupt, receipt } from "./outcomes";
 import { cancelHunt, startHunt } from "./living/hunt";
@@ -99,6 +100,12 @@ function changeWorld(w: World, d: Data) {
 }
 type Placement = { miniature: boolean; suggested: boolean; corrections: string[] };
 export function applyOp(w: World, lib: Library, op: Change, placement?: Placement) {
+  if (op.op === "fit") {
+    const e = one(w, op.id);
+    if (!e) throw Error("找不到这个造物。");
+    applyFitting(w, e, op.fit);
+    return [e.id];
+  }
   if (op.op === "ability") {
     const e = one(w, op.id);
     if (!e) throw Error("找不到这个造物。");
@@ -405,6 +412,8 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     )
   )
     throw Error("请在法则预览中确认期限、例外或修改。");
+  if ((work.origin !== "control" || work.proposal) && work.ops.some((o) => o.op === "fit"))
+    throw Error("请在造物详情预览和确认装配。");
   if ((work.origin !== "control" || work.proposal) && work.ops.some((o) => o.op === "ability"))
     throw Error("请在造物详情里确认能力与库存。");
   if (work.origin !== "control" && work.ops.some((o) => o.op === "mobility" || o.op === "place"))

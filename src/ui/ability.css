@@ -1,18 +1,18 @@
-.ability-editor {
+:is(.ability-editor, .wing-editor) {
   overflow-wrap: anywhere;
 }
-.ability-editor summary {
+:is(.ability-editor, .wing-editor) summary {
   font-weight: 700;
   cursor: pointer;
   color: var(--teal);
 }
-.ability-editor label {
+:is(.ability-editor, .wing-editor) label {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 10px 0;
 }
-.ability-editor select,
+:is(.ability-editor, .wing-editor) select,
 .ability-editor input.field {
   min-width: 0;
   flex: 1;
@@ -24,14 +24,14 @@
   border-radius: 10px;
   padding: 8px;
 }
-.ability-editor details {
+:is(.ability-editor, .wing-editor) details {
   font-size: 13px;
   padding: 8px 0;
 }
 .ability-editor .wide {
   margin-top: 10px;
 }
-.ability-editor .split {
+:is(.ability-editor, .wing-editor) .split {
   flex-wrap: wrap;
   gap: 6px;
   font-size: 13px;
@@ -49,7 +49,7 @@
   height: 12px;
   margin: 4px 0 9px;
 }
-.ability-editor [role="alert"] {
+:is(.ability-editor, .wing-editor) [role="alert"] {
   color: #913d27;
 }
 .resident-goal {

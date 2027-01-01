@@ -26,6 +26,7 @@ import {
 } from "./terrain";
 import { floorAt, worldY } from "../engine/position";
 import { provisions } from "./provisions";
+import { MountedParts } from "./wings";
 const factories: Record<string, (e: Entity) => Figure> = {
   guji: companion,
   cottage,
@@ -251,6 +252,7 @@ function paintables(o: T.Group) {
   return [...result];
 }
 export class Actor {
+  mounts?: MountedParts;
   private props?: ReturnType<typeof provisions>;
   private dimensions: Pick<Species,"radius"|"height">;
   group = new T.Group();
@@ -356,6 +358,8 @@ export class Actor {
       this.s * Math.max(0.01, 1 - Math.pow(1 - enter, 3) + Math.sin(enter * Math.PI) * 0.087),
     );
     this.group.visible = visible(e);
+    if (e.mounts?.parts.length && !this.mounts) this.mounts = new MountedParts(this.group);
+    this.mounts?.update(w, e, this.dimensions, dt, !!pose);
     if(e.port && !this.props){
       this.props=provisions(this.group,this.dimensions.radius,this.dimensions.height);
     }
@@ -365,10 +369,11 @@ export class Actor {
     (this.shadow.material as T.Material).opacity = 0.45 / (1 + Math.max(0, this.y - floor) * 0.89);
     // Reuse each object's halo. A wired light follows the settled outlet,
     // even if an overlay asked it to run during an outage.
+    const lampOnWing = e.mounts?.parts.some((f) => f.lamp !== undefined && f.lamp === e.port?.binding);
     const g =
       e.port?.profile.wire === "lit"
         ? e.fx.lit === true
-          ? Math.max(0.78, num(e, "glow"))
+          ? Math.max(lampOnWing ? 0.27 : 0.78, num(e, "glow"))
           : 0
         : num(e, "glow");
     this.halo.material.opacity = cap(g * 0.43, 0, 0.96);
