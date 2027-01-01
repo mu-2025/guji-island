@@ -243,7 +243,7 @@ try {
     new Map([["extra", Date.parse("2026-01-01")], ["old",0]])), ["new","extra","old"]);
   assert.deepEqual(pages, [urls[1],urls[1]+"?after_id=page-two"]);
   const { readFile } = await import("node:fs/promises");
-  const directory = JSON.parse(await readFile("public/ai-models.json", "utf8"));
+  const directory = JSON.parse(await readFile("src/bridge/ai-models.json", "utf8"));
   assert.deepEqual(Object.keys(directory), providers.map(p=>p.name));
   for (const p of providers) {
     assert(p.models.every(id=>directory[p.name][id]));
