@@ -1,4 +1,4 @@
-import { dialogue } from "../engine/dialogue";
+import { dialogue, quoteOf, type Reply } from "../engine/dialogue";
 import { complete, usingSite } from "./browserAI";
 import { lite } from "../edition";
 import { capacity, native } from "../engine/library";
@@ -9,7 +9,6 @@ import {
   isNight,
   type Library,
   type Recipe,
-  type ReplyTo,
   sky,
   type World,
 } from "../engine/types";
@@ -146,6 +145,16 @@ export function context(
     moreKinds: ranked.slice(36, 200).map(({ s }) => [s.kind, s.en, s.tags.slice(0, 5)]),
   };
 }
+// The local start marker has no target or quote. A copy without its live
+// session must not fall back to an ordinary request with archive history.
+function projectReply(reply?: Reply, selected?: string, connectionId?: number) {
+  const session = dialogue(reply);
+  const replyTo = quoteOf(reply);
+  if (reply && !replyTo && !session) throw Error("连聊已结束，请重新开始。");
+  if (session && session.connectionId !== connectionId) throw Error("AI 已切换，请重新选择要回复的对话。");
+  return { session, replyTo, target: reply ? reply.selected : selected };
+}
+
 // Never send the browser archive. Only a chain of explicitly opted-in replies
 // can supply earlier exchanges. The site v1 endpoint accepts a single quote.
 export async function browserTurn(
@@ -155,17 +164,16 @@ export async function browserTurn(
   text: string,
   selected: string | undefined,
   signal: AbortSignal,
-  replyTo?: ReplyTo,
+  reply?: Reply,
 ) {
-  const session = dialogue(replyTo);
-  if (session && session.connectionId !== id) throw Error("AI 已切换，请重新选择要回复的对话。");
+  const { session, replyTo, target } = projectReply(reply, selected, id);
   const conversation = usingSite() ? [] : session?.earlier ?? [];
   const active: Library = { ...native };
   for (const e of w.entities) {
     active[e.kind] = lib[e.kind];
     if (e.visual) active[e.visual] = lib[e.visual];
   }
-  const scene = context(w, active, selected, text);
+  const scene = context(w, active, target, text);
   return complete(
     id,
     text,
@@ -184,13 +192,14 @@ export async function requestRaw(
   progress: (n: number, h: string, preview: string) => void,
   recipes: Recipe[] = [],
   repair?: Record<string, unknown>,
-  replyTo?: ReplyTo,
+  reply?: Reply,
 ) {
   if (lite) throw Error("轻量版不连接 AI 服务。");
+  const { session, replyTo, target } = projectReply(reply, selected);
   const query = replyTo ? [replyTo.original, replyTo.answer, text].join(" ") : text;
-  const scene = context(w, lib, selected, repair ? String(repair.original) : query, recipes);
-  const session = dialogue(replyTo);
+  const scene = context(w, lib, target, repair ? String(repair.original) : query, recipes);
   if (session) scene.conversation = session.earlier;
+  if (session?.isolated) scene.recent = [];
   if (repair) {
     scene.conversation = [];
     scene.recent = [];

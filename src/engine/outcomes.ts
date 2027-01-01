@@ -38,10 +38,11 @@ export type Order = {
 };
 const confirmation =
   /^(?:yes(?:,? (?:please|do it|go ahead))?|ok|okay|sure|go ahead|do it|please do|confirm|again)[.! ]*$/i;
+export const confirmationOnly = (text: string) => confirmation.test(text.trim());
 const action =
   /\b(?:walk|go|run|fly|swim|move|approach|reach|follow|bring|take|deliver|carry|give|hand|eat|feed|catch|fetch|collect|hunt|swallow|chase)\b/i;
 export function staleConfirmation(w: World, text: string, original?: string) {
-  if (!confirmation.test(text.trim())) return false;
+  if (!confirmationOnly(text)) return false;
   const last = w.archive.at(-1);
   const prior = original || last?.replyOnly?.original || last?.request;
   return !!prior && action.test(prior);

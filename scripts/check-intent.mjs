@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { checkColors } from "./check-colors.mjs";
+import { checkTopics } from "./check-topics.mjs";
 
 const first = "My favorite color is purple.";
 const why = "Why that color?";
@@ -44,8 +45,13 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       pause() {
         this.paused = true;
       },
-      play() {
+      play(speed = 1) {
         this.paused = false;
+        this.playing = speed;
+      },
+      undo() {
+        this.undone = true;
+        this.replyTo = undefined;
       },
       repair: {
         resolveMatching() {},
@@ -59,6 +65,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
         notices.push(s);
       },
       warn(s) {
+        this.error = s;
         notices.push(s);
       },
       draftText(s) {
@@ -66,6 +73,10 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       },
       cancelReply() {
         this.replyTo = undefined;
+      },
+      dismiss() {
+        this.failed = undefined;
+        this.error = "";
       },
       quote(item) {
         const { request, answer, replyOnly } = item;
@@ -113,6 +124,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   }
 
   await checkColors({ fixture, reply, scenes, dialogue, setDialogue, connectionId, make, native, site });
+  await checkTopics({ load, fixture, reply, scenes, dialogue, setDialogue, connectionId, site });
 
   async function blocked(mode, text, output, options = {}) {
     const { g, send, commits, repairs, prompts, notices } = fixture(mode);
@@ -680,6 +692,14 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     assert(g.replyTo && queue.canReplace(g.replyTo, connectionId));
     assert.equal(g.w.archive.at(-1).answer, prompt);
     assert.equal(dialogue(g.replyTo).earlier.length, 1);
+    const old = g.replyTo;
+    g.draft = acceptRemoval;
+    queue.chooseTopic("new");
+    assert.equal(g.draft, "");
+    assert(!queue.canReplace(old, connectionId));
+    assert.equal(await send(acceptRemoval, reply([remove, create])), 0);
+    assert.equal(g.w.archive.length, 1);
+    assert(g.w.entities.some((e) => e.id === "tree"));
   }
   for (const choice of [
     "accept",

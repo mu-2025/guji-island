@@ -381,6 +381,7 @@ function renderRoute() {
     if (started) {
       silence();
       if (g.status === "ready") {
+        g.leaveReplies();
         g.panel();
         g.hidden = false;
         void g.persist();

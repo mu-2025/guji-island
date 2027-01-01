@@ -20,6 +20,7 @@ import { relayWorld } from "./living/relay-world";
 import { wingWorld } from "./living/wing-world";
 import { liftWorld } from "./living/lift-world";
 import { CreationQueue, type Task } from "./queue";
+import { dialogue, setDialogue, type Reply } from "./dialogue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
@@ -192,7 +193,7 @@ export class Game {
   history: Snapshot[] = [];
   future: Snapshot[] = [];
   draft = "";
-  replyTo?: ReplyTo;
+  replyTo?: Reply;
   recording = false;
   translation = "";
   saved: Saved[] = [];
@@ -976,8 +977,10 @@ export class Game {
     this.panel("trace");
   };
   cancelReply = () => {
-    if (!this.replyTo || this.recording) return;
+    if (!this.replyTo || (this.recording && !this.atHome)) return;
     this.work.clearOffer();
+    if (this.failed?.replyTo === this.replyTo) this.failed = undefined;
+    setDialogue(this.replyTo, false);
     this.replyTo = undefined;
     if (this.draft === acceptRemoval || this.draft === keepObject) this.draft = "";
     if (!this.active) this.retain("");
@@ -1004,6 +1007,8 @@ export class Game {
     } catch {}
   };
   draftText = (text: string) => {
+    const session = dialogue(this.replyTo);
+    if (session?.choice && session.choice.text !== text.trim()) session.choice = undefined;
     this.draft = text;
     if (!text && !this.active && !this.queue.length) this.retain("");
     this.notify();
@@ -1096,6 +1101,8 @@ export class Game {
   };
 
   private work = new CreationQueue(this);
+  chooseTopic = this.work.chooseTopic;
+  leaveReplies = this.work.leaveReplies;
   canReplace = this.work.canReplace;
   enqueue = this.work.enqueue;
   artFailure = this.work.artFailure;

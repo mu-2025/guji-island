@@ -1,4 +1,5 @@
-import type { Library, Recipe, ReplyTo, World } from "../engine/types";
+import type { Library, Recipe, World } from "../engine/types";
+import type { Reply } from "../engine/dialogue";
 import { lite } from "../edition";
 import { permitted } from "./browserAI";
 import { browserTurn, requestRaw } from "./protocol";
@@ -12,7 +13,7 @@ type Turn = {
   selected?: string;
   audio?: string;
   recipes: Recipe[];
-  replyTo?: ReplyTo;
+  replyTo?: Reply;
   signal: AbortSignal;
   progress: (length: number, heard: string, preview: string) => void;
 };

@@ -171,6 +171,16 @@ export function mealCommand(w: World, text: string, selected?: string, reply?: R
 
 export type Fast =
   ReturnType<typeof blank> | "pause" | "play" | "faster" | "slower" | "undo" | "tomorrow" | undefined;
+// Match only complete playback commands. The conversation path must not
+// run the other shortcuts (including saved cues with the same spelling).
+export function playback(s: string) {
+  if (/^(pause|pause time|stop time|freeze time|暂停|暂停时间)$/.test(s)) return "pause";
+  if (/^(play|resume|resume time|restart time|continue|继续|恢复时间)$/.test(s)) return "play";
+  if (/^(speed up time|speed up|快进|加速时间)$/.test(s)) return "faster";
+  if (/^(slow down time|慢一点|放慢时间)$/.test(s)) return "slower";
+  if (/^(undo|undo that|撤销)$/.test(s)) return "undo";
+}
+
 export function quick(w: World, lib: Library, text: string, selected?: string): Fast {
   const meal = mealCommand(w, text, selected);
   if (meal) return meal;
@@ -235,12 +245,9 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
     )
   )
     return;
-  if (/^(pause|pause time|stop time|freeze time|暂停|暂停时间)$/.test(s)) return "pause";
-  if (/^(play|resume|resume time|restart time|continue|继续|恢复时间)$/.test(s)) return "play";
-  if (/^(speed up time|speed up|快进|加速时间)$/.test(s)) return "faster";
-  if (/^(slow down time|慢一点|放慢时间)$/.test(s)) return "slower";
+  const control = playback(s);
+  if (control) return control;
   if (/^(next day|tomorrow|skip to tomorrow|明天)$/.test(s)) return "tomorrow";
-  if (/^(undo|undo that|撤销)$/.test(s)) return "undo";
   const wc = s.replace(/^(let it |make it |make the weather |start |bring |turn on )/, "");
   const weather: Record<string, string> = {
     rain: "rain",

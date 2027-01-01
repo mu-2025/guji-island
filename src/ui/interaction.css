@@ -51,6 +51,43 @@ html[data-layout] .rehearsal.reply-context > div {
   display: block;
   overflow: auto;
 }
+.reply-heading,
+.topic-choice > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.reply-heading {
+  justify-content: space-between;
+}
+.reply-heading .new-topic,
+.topic-choice .action {
+  font-size: 13px;
+  min-height: 32px;
+  border-radius: 12px;
+  gap: 5px;
+  padding: 5px 10px;
+}
+.topic-choice {
+  overflow: auto;
+  padding-block: 3px;
+}
+.topic-choice > div {
+  margin-top: 6px;
+}
+.compose .send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@container game (max-width: 440px) {
+  .reply-heading .new-topic {
+    padding-inline: 7px;
+  }
+  .reply-heading .new-topic svg {
+    display: none;
+  }
+}
 .reply-suggestions button {
   background: #fff;
   border: 1px solid #dce7dc;
