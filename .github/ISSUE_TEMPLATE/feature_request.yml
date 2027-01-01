@@ -1,6 +1,5 @@
 name: 提议新玩法
 description: 建议新的造物、互动、AI 适配方式或体验改进
-labels: ["enhancement"]
 body:
   - type: textarea
     id: goal
