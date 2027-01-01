@@ -1,6 +1,7 @@
 // Only synthetic IndexedDB records. Never touch a real browser profile.
 import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
+import { checkNotes } from "./check-notes.mjs";
 import { createServer } from "vite";
 
 globalThis.indexedDB = indexedDB;
@@ -24,6 +25,7 @@ try {
   const keys = () => read(db.transaction("active").objectStore("active").getAllKeys());
   const id = () => crypto.randomUUID();
   const world = (archive = []) => ({ ...start("synthetic", "blank", 123), archive });
+  await checkNotes({server,store,db,keys,read,id,world,scanProfile});
   const main = { id: id(), world: world() };
   const pins = [];
   const audio = new Blob(["synthetic"]);

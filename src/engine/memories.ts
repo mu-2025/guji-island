@@ -1,0 +1,432 @@
+import { colorName, colors, cottage, paintIssue } from "./colors";
+import { colorMention, colorQuestion } from "./dialogue";
+import type { Game } from "./game";
+import { roofRequest } from "./intent";
+import {
+  noteId,
+  type Note,
+  type Notebook,
+  type Preference,
+  type Visit,
+  type Painting,
+} from "./notebook";
+import { houseLabel, localPainting, paintingText, stillHere, visitText } from "./shared";
+import { blank } from "./proposal";
+import { canWriteNotes, readNotes, writeNotes, getTake, uuid } from "./storage";
+import { one, stamp, visible, type Entity, type World } from "./types";
+
+type Card =
+  | { kind: "list" | "colors" | "checking" }
+  | { kind: "houses"; visit?: Visit }
+  | { kind: "save"; note: Note; house?: Entity }
+  | { kind: "forget"; note?: Note };
+type Use = {
+  note: Note;
+  connectionId?: number;
+  word?: string;
+  changed?: boolean;
+  text: string;
+  paint?: {
+    house: Entity;
+    name: string;
+    label: string;
+    before: unknown;
+    version: number;
+    word: string;
+  };
+};
+
+export function fromChat(item: World["archive"][number]) {
+  // Only the player's phrase is eligible. No transcript or reply is copied.
+  return (item.origin === "typed" && !item.recording && colorMention(item.request)) || undefined;
+}
+
+export function sourceOf(note: Note) {
+  const source =
+    note.kind === "color"
+      ? note.source === "chat"
+        ? "你在对话里确认"
+        : "你在设置里选择"
+      : note.kind === "paint"
+        ? "来自小岛回放"
+        : "你在本岛约定";
+  return source + " · " + stamp(note.time);
+}
+
+// A notebook is never put on a World, job, quote, assistant message or undo point.
+export class IslandMemories {
+  private epoch = 0;
+  private book = "";
+  page?: Notebook;
+  panel?: Card;
+  selected?: Use;
+  busy = false;
+  failure = "";
+  message = "";
+  constructor(private g: Game) {}
+
+  get editable() {
+    return (
+      !!this.page &&
+      this.book === this.g.book.id &&
+      !this.failure &&
+      !this.busy &&
+      !this.g.switching &&
+      canWriteNotes()
+    );
+  }
+  get enabled() {
+    return this.editable && !this.page?.paused;
+  }
+  get occupied() {
+    const g = this.g;
+    return !!(g.active || g.queue.length || g.recording || g.repair.running || g.moving || g.failed);
+  }
+  get preference() {
+    return this.page?.items.find((n) => n.kind === "color");
+  }
+
+  async load() {
+    this.clear();
+    const book = (this.book = this.g.book.id),
+      epoch = ++this.epoch;
+    this.page = undefined;
+    this.message = this.failure = "";
+    this.busy = true;
+    try {
+      const data = await readNotes(book);
+      if (epoch === this.epoch && book === this.g.book.id) this.page = data;
+    } catch {
+      if (epoch === this.epoch) this.failure = "暂时读不到这座岛的记忆，原有内容没有改动。";
+    } finally {
+      if (epoch === this.epoch) {
+        this.busy = false;
+        this.g.notify();
+      }
+    }
+  }
+
+  open = (card: Card = { kind: "list" }) => {
+    if (this.busy && this.panel) return;
+    this.message = "";
+    this.panel = card;
+    this.g.notify();
+  };
+  close = () => {
+    this.panel = undefined;
+    this.message = "";
+    this.g.notify();
+  };
+  clear = () => {
+    if (this.selected) {
+      this.selected = undefined;
+      // A draft typed while using a note must not become a normal AI prompt.
+      this.g.draft = "";
+    }
+  };
+  // Only an explicit exit preserves the player's own unsubmitted text.
+  exit = () => {
+    this.selected = undefined;
+    this.g.notify();
+  };
+  revoke = () => {
+    this.clear();
+    this.g.notify();
+  };
+  reset = () => {
+    this.clear();
+    this.panel = undefined;
+    this.message = "";
+  };
+  choose = (word: string, source: Preference["source"]) => {
+    if (this.enabled && Object.hasOwn(colors, word) && colors[word])
+      this.open({
+        kind: "save",
+        note: { kind: "color", word, source, time: Math.floor(this.g.w.minute) },
+      });
+  };
+
+  async save(items: Note[], paused: boolean, deleting = false) {
+    if (!this.editable || !this.page) return;
+    const page = this.page,
+      epoch = this.epoch,
+      book = this.book;
+    if (page.paused && !deleting && items !== page.items) return;
+    this.clear();
+    this.busy = true;
+    this.message = "";
+    this.g.notify();
+    const current = () => epoch === this.epoch && this.g.book.id === book && !this.g.switching;
+    try {
+      const next = await writeNotes(book, page.revision, { items, paused }, current);
+      if (!current()) return;
+      this.page = next;
+      this.message = deleting
+        ? "已从本岛记忆中忘掉。"
+        : paused
+          ? "已暂停，仍可查看和删除。"
+          : page.paused
+            ? "已恢复，选用后才会生效。"
+            : "记住了。只有你选用时才会用到。";
+    } catch {
+      if (epoch === this.epoch)
+        this.failure = deleting
+          ? "删除没有完成。重开后可能还在，请重新读取再试。"
+          : "没有保存成功。已停用本次参考，请重新读取再试。";
+    } finally {
+      if (epoch === this.epoch) {
+        this.busy = false;
+        if (this.panel) this.panel = { kind: "list" };
+        this.g.notify();
+      }
+    }
+  }
+
+  private canPlan(house: Entity, id: string) {
+    const duplicate = this.page?.items.some(
+      (n) => n.kind === "visit" && n.id !== id && !n.done && stillHere(this.g.w, n) === house,
+    );
+    if (!duplicate) return true;
+    this.message = "这座小屋已经有约定了。";
+    this.g.notify();
+    return false;
+  }
+
+  visit = (house: Entity, change?: Visit) => {
+    if (
+      !this.enabled ||
+      !this.page ||
+      one(this.g.w, house.id) !== house ||
+      !cottage(house) ||
+      !visible(house)
+    )
+      return;
+    if (change && !this.page.items.includes(change)) return;
+    const note: Visit = {
+      kind: "visit",
+      id: change?.id ?? uuid(),
+      house: house.id,
+      born: house.born,
+      since: this.g.w.serial,
+      time: this.g.w.minute,
+      done: false,
+    };
+    if (!this.canPlan(house, note.id)) return;
+    this.open({ kind: "save", note, house });
+  };
+  done = (note: Visit) => {
+    if (!this.enabled || !this.page?.items.includes(note)) return;
+    const house = stillHere(this.g.w, note);
+    if (!house || (note.done && !this.canPlan(house, note.id))) return;
+    return this.save(
+      this.page.items.map((n) => (n === note ? { ...note, done: !note.done } : n)),
+      false,
+    );
+  };
+
+  async proof(item: World["archive"][number]) {
+    if (!item.take) return;
+    try {
+      const take = await getTake(item.take);
+      return localPainting(this.book, this.g.w, item, take);
+    } catch {
+      return;
+    }
+  }
+
+  async inspect(item: World["archive"][number]) {
+    if (!this.enabled || !item.take || !this.g.w.archive.includes(item)) return;
+    const wait: Card = { kind: "checking" };
+    this.open(wait);
+    const note = await this.proof(item);
+    if (!this.enabled || this.panel !== wait) return;
+    if (note && stillHere(this.g.w, note)) return this.open({ kind: "save", note });
+    this.panel = { kind: "list" };
+    this.message = "现在无法核对本岛的这次改色，没有新增记忆。";
+    this.g.notify();
+  }
+
+  async matches(note: Painting) {
+    const item = this.g.w.archive.find((a) => a.take === note.take);
+    const event = item && (await this.proof(item));
+    return (
+      !!event &&
+      event.time === note.time &&
+      event.turn === note.turn &&
+      event.house === note.house &&
+      event.born === note.born &&
+      event.word === note.word &&
+      !!stillHere(this.g.w, note)
+    );
+  }
+
+  confirm = async (note: Note) => {
+    if (!this.enabled || !this.page || this.panel?.kind !== "save" || this.panel.note !== note) return;
+    const card = this.panel;
+    const items = this.page.items.filter((n) => noteId(n) !== noteId(note));
+    const count = items.filter((n) => n.kind === note.kind).length;
+    const valid =
+      note.kind === "color" ||
+      (note.kind === "visit"
+        ? !!card.house && stillHere(this.g.w, note) === card.house && count < 3
+        : count < 8 && (await this.matches(note)));
+    if (this.panel !== card || !this.enabled) return;
+    if (!valid) {
+      this.panel = { kind: "list" };
+      this.message = "请先整理记忆或重新核对小屋。没有新增记录。";
+      this.g.notify();
+      return;
+    }
+    return this.save([note, ...items], false);
+  };
+  forget = (note?: Note) => {
+    if (!this.page || this.panel?.kind !== "forget" || this.panel.note !== note) return;
+    return this.save(note ? this.page.items.filter((n) => n !== note) : [], this.page.paused, true);
+  };
+
+  use = async (note: Note, connectionId?: number) => {
+    if (!this.enabled || !this.page?.items.includes(note)) return;
+    if (note.kind === "visit" && !stillHere(this.g.w, note)) return;
+    if (note.kind === "paint") {
+      const card = this.panel;
+      const proven = await this.matches(note);
+      if (this.panel !== card || !this.enabled || !this.page?.items.includes(note)) return;
+      if (!proven) {
+        this.message = "现在无法核对这段经历。";
+        this.g.notify();
+        return;
+      }
+    }
+    if (!this.enabled || !this.page?.items.includes(note) || this.occupied || this.g.draft.trim())
+      return;
+    this.g.leaveReplies();
+    this.selected = {
+      note,
+      connectionId,
+      word: note.kind === "color" ? note.word : undefined,
+      text: this.prompt(note),
+    };
+    this.panel = undefined;
+    this.g.panel();
+    this.g.notify();
+  };
+  prompt(note: Note) {
+    return note.kind === "color"
+      ? "What color do I like?"
+      : note.kind === "visit"
+        ? "What did we plan?"
+        : "What did we do together?";
+  }
+  explain = () => {
+    const u = this.selected;
+    if (!u) return;
+    u.text =
+      u.note.kind === "color" && u.word !== u.note.word
+        ? "以你这次的改口为准，保存的颜色没变。"
+        : sourceOf(u.note);
+    u.paint = undefined;
+    this.g.notify();
+  };
+
+  // Explicit, local, text-only use. Unknown questions must never fall through to
+  // a remote adapter, nor can a saved color authorize a change on its own.
+  respond(text: string, connectionId?: number) {
+    const u = this.selected;
+    if (!u) return;
+    if (!this.enabled || u.connectionId !== connectionId || !this.page?.items.includes(u.note))
+      return this.revoke();
+    this.g.draftText("");
+    u.paint = undefined;
+    const line = text.trim().replace(/\s+/g, " ");
+    if (/^forget (?:that|this|it|this one)[.!]*$/i.test(line))
+      return this.open({ kind: "forget", note: u.note });
+    if (/^(?:why|why that colou?r|how do you know)[?.!]*$/i.test(line)) return this.explain();
+    u.text = "这里仅在本机回答。试试 " + this.prompt(u.note);
+    if (
+      u.note.kind === "visit" &&
+      /^(?:what (?:did we plan|did we agree to do|was our plan|did we promise)|what['’]s our plan)[?.!]*$/i.test(
+        line,
+      )
+    ) {
+      u.text = visitText(this.g.w, u.note);
+    } else if (
+      u.note.kind === "paint" &&
+      /^(?:what (?:did we do(?: together)?|did we change|happened|colou?r did we (?:use|paint the roof)|colou?r is (?:it|the roof) now))[?.!]*$/i.test(
+        line,
+      )
+    ) {
+      u.text = paintingText(this.g.w, u.note);
+    } else if (u.note.kind === "color") {
+      const word = colorMention(line);
+      const question = colorQuestion(line);
+      if (roofRequest(line)) {
+        const house = one(this.g.w, this.g.selected);
+        const issue = u.word && paintIssue(house, colors[u.word]);
+        if (!u.word) u.text = "请先选一种颜色。";
+        else if (!house || !cottage(house)) u.text = "请先点选一座小屋，再发一次指令。";
+        else if (issue) u.text = issue;
+        else {
+          u.paint = {
+            house,
+            name: house.name,
+            label: houseLabel(this.g.w, house),
+            before: house.data.color,
+            version: this.g.selectionVersion,
+            word: u.word,
+          };
+          u.text = "用" + colorName(u.word) + "改 " + u.paint.label + " 屋顶？";
+        }
+      } else if (
+        word !== undefined ||
+        (question && !question[1]) ||
+        /^what colou?r do i (?:like|prefer)[?.!]*$/i.test(line)
+      ) {
+        if (word !== undefined) {
+          u.word = word || undefined;
+          u.changed = !!word && word !== u.note.word;
+        }
+        u.text = u.word ? "You chose " + u.word + "." : "Which color do you mean?";
+      }
+    }
+    this.g.notify();
+  }
+
+  paint = () => {
+    const u = this.selected,
+      p = u?.paint,
+      g = this.g;
+    if (!p || !u) return;
+    u.paint = undefined;
+    const e = one(g.w, g.selected);
+    const value = colors[p.word];
+    if (
+      !this.enabled ||
+      this.occupied ||
+      g.draft.trim() ||
+      !this.page?.items.includes(u.note) ||
+      p.word !== u.word ||
+      g.selectionVersion !== p.version ||
+      e !== p.house ||
+      !cottage(e) ||
+      p.name !== e.name ||
+      p.label !== houseLabel(g.w, e) ||
+      e.data.color !== p.before ||
+      paintIssue(e, value)
+    ) {
+      u.text = "目标或颜色变了。请重新选择，再发一次指令。";
+      g.notify();
+      return;
+    }
+    const work = blank("", "", [{ op: "change", id: e.id, data: { color: value } }]);
+    work.origin = "control";
+    work.paint = true;
+    try {
+      g.commit(work, "调整屋顶颜色", g.library);
+      this.clear();
+      g.toast(p.label + " 的屋顶已改为" + colorName(p.word) + "。");
+    } catch {
+      u.text = "没能改色，请检查小屋后再试。";
+      g.notify();
+    }
+  };
+}

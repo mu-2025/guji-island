@@ -1,0 +1,152 @@
+.island-sheet:has(.island-notes) {
+  width: min(465px, calc(100% - 24px));
+}
+.island-notes,
+.island-notes fieldset,
+.island-notes section {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.island-notes h3,
+.island-notes p {
+  margin: 0;
+  line-height: 1.55;
+}
+.island-notes p {
+  font-size: 14px;
+  color: #34584e;
+}
+.island-notes p[role="alert"] {
+  color: #972f25;
+}
+.island-notes small,
+.note-use small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #466b64;
+}
+.note-place,
+.note-paused,
+.note-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.note-place {
+  font-size: 14px;
+  font-weight: 700;
+  color: #116358;
+}
+.island-notes .note-empty,
+.island-notes .note-item,
+.island-notes .note-paused,
+.island-notes [role="status"] {
+  border-radius: 18px;
+  padding: 14px;
+  background: #e8f5ed;
+}
+.island-notes .note-empty {
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding-block: 24px;
+}
+.island-notes .note-item {
+  background: #fffdf8;
+  border: 1px solid #b3d7c9;
+  gap: 12px;
+}
+.note-summary i,
+.note-swatches i {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px #27433c3a,
+    inset 0 -3px 0 #27433c15;
+}
+.note-summary i {
+  width: 34px;
+  height: 34px;
+}
+.note-summary strong {
+  display: block;
+  margin-bottom: 3px;
+}
+.island-notes .action.danger {
+  background: #fff0e9;
+  color: #992e24;
+  justify-self: start;
+}
+.island-notes .action.danger:hover:not(:disabled) {
+  background: #a6392e;
+  color: white;
+}
+.island-notes .note-actions .action.danger {
+  background: #a6392e;
+  color: white;
+}
+.note-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 8px;
+}
+.note-swatches .action {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.note-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.island-notes .action,
+.note-use .action {
+  font-size: 13px;
+  padding: 9px 12px;
+  min-height: 40px;
+  white-space: normal;
+}
+.note-use {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 22px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.note-use > div:first-child {
+  flex: 1 1 145px;
+  min-width: 0;
+  max-height: 24dvh;
+  overflow: auto;
+}
+.note-use .action {
+  padding: 7px 10px;
+  min-height: 36px;
+}
+@media (max-width: 410px) {
+  .note-use {
+    width: 100%;
+  }
+  .note-use .note-actions {
+    gap: 5px;
+  }
+  .note-use .action {
+    padding-inline: 8px;
+  }
+}

@@ -9,11 +9,13 @@ export type Take = {
   rules: string[];
   progress: [number, number][];
   legacy?: boolean;
+  // Local receipt provenance only. Never exported or reconstructed on import.
+  roofOn?: string;
 };
 // The database clones this payload atomically with the existing undo checkpoint.
 // Neither conversation history nor microphone samples are copied into a take.
 const scene = (w: World): World => ({ ...w, name: "", history: [], archive: [], operations: undefined });
-export function remember(before: World, after: World, work: Work, targets: string[]): Take | undefined {
+export function remember(before: World, after: World, work: Work, targets: string[], book?: string): Take | undefined {
   const line = after.archive.at(-1);
   if (!line || work.origin === "control" || !work.origin || (!work.ops.length && !work.laws.length))
     return;
@@ -25,6 +27,8 @@ export function remember(before: World, after: World, work: Work, targets: strin
   ];
   return {
     key,
+    ...(book && work.paint === true && work.origin === "typed" && !work.laws.length &&
+       work.ops.length === 1 && line.status === "completed" ? { roofOn: book } : {}),
     before: scene(before),
     after: scene(after),
     targets,

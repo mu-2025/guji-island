@@ -103,6 +103,10 @@
 .storage-list div:nth-child(5) dt::before {
   background: #9983c8;
 }
+.storage-bar i:nth-child(6),
+.storage-list div:nth-child(6) dt::before {
+  background: #487cb5;
+}
 .storage-clean {
   background: #edf7f1;
   border-radius: 17px;

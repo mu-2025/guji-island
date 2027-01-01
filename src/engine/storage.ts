@@ -1,4 +1,5 @@
 import { type Book, type Meta, type Recipe, type Snapshot, type Species } from "./types";
+import { checkedNotes, noteKey, type Contents } from "./notebook";
 import { scanProfile, type Scan, type Usage } from "./maintenance";
 import { profileId } from "./settings";
 const handle = "genesis-v1-" + profileId;
@@ -156,6 +157,7 @@ export async function removeWorld(id: string, live: (Book | Snapshot)[] = []) {
     cursor.continue();
   };
   const active = tx.objectStore("active");
+  active.delete(noteKey(id));
   const pointer = active.get("book");
   pointer.onsuccess = () => {
     if (pointer.result === id) active.delete("book");
@@ -166,6 +168,39 @@ export async function removeWorld(id: string, live: (Book | Snapshot)[] = []) {
 export { capture } from "./snapshots";
 let homeCleanup: Promise<Usage> | undefined;
 let ownsLock = false;
+export const canWriteNotes = () => ownsLock;
+export function readNotes(id:string) {
+  return reading(shelf("active").get(noteKey(id))).then(checkedNotes);
+}
+
+// A separate key in the existing database. The ordinary save queue never
+// writes this key, even during undo, import or restoring an old snapshot.
+export async function writeNotes(id:string, revision:number, contents:Contents, current:()=>boolean) {
+  if (!ownsLock) throw Error("没有本机写入锁，请在拥有小岛的窗口管理记忆。");
+  const next=checkedNotes({version:1,revision:revision+1,paused:contents.paused,items:structuredClone(contents.items)});
+  const tx=db.transaction(["worlds","active"],"readwrite");
+  const done=finish(tx);
+  const active=tx.objectStore("active");
+  const exists=tx.objectStore("worlds").getKey(id);
+  const prior=active.get(noteKey(id));
+  let failure:unknown;
+  prior.onsuccess = () => {
+    try {
+      if (!ownsLock || !current()) throw Error("小岛已切换，请重新打开记忆。");
+      if (exists.result!==id) throw Error("这座岛已不存在。");
+      if (checkedNotes(prior.result).revision!==revision) throw Error("记忆已更新。请重新查看再操作。");
+      // Keep only a revision when clearing the last entry. An older editor
+      // cannot recreate forgotten items by replaying a stale write.
+      active.put(next,noteKey(id));
+    } catch (error) {
+      failure=error;
+      tx.abort();
+    }
+  };
+  try { await done; } catch(error){ throw failure ?? error; }
+  return next;
+}
+
 export async function lock(onState: (locked: boolean) => void) {
   if (!navigator.locks) return onState(true);
   // Don't mistake our own in-progress home cleanup for another game tab.
