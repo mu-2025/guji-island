@@ -71,3 +71,5 @@ dist-lite/
 !/src/audio/bolt.mp3
 !/src/audio/thunder.mp3
 !/src/audio/wind.mp3
+
+/hosted-build/

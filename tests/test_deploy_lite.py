@@ -159,34 +159,17 @@ class ReleaseTests(unittest.TestCase):
 
 
 class ProductionWorkflowTests(unittest.TestCase):
-    """Catch accidental changes to the manual release boundary without using credentials."""
+    """Public workflows must not have access to hosted deployment credentials."""
 
-    def test_owner_dispatch_only(self):
+    def test_public_workflows_never_use_production_credentials(self):
         workflows = Path(".github/workflows")
-        workflow = (workflows / "deploy.yml").read_text()
-        preflight, publish = workflow.split("\n  release:\n")
-        guard = publish.split("runs-on:", 1)[0]
-        self.assertEqual(" ".join(guard.split()), (
-            "if: >- github.repository == 'mu-2025/guji-island' && github.ref == 'refs/heads/main' && "
-            "github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && !inputs.dry_run && "
-            "github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner"
-        ))
-        self.assertIn("name: cloudflare-production", publish)
-        self.assertIn("secrets.CLOUDFLARE_API_TOKEN", publish)
-        self.assertIn("inputs.dry_run || github.actor_id != github.repository_owner_id", preflight)
         for path in workflows.glob("*.y*ml"):
-            other = preflight if path.name == "deploy.yml" else path.read_text()
-            self.assertNotIn("cloudflare-production", other, path.name)
-            self.assertNotIn("secrets.CLOUDFLARE_", other, path.name)
-
-    def test_speech_mode_belongs_to_production_not_dispatch(self):
-        workflow = Path(".github/workflows/deploy.yml").read_text()
-        preflight, publish = workflow.split("\n  release:\n")
-        self.assertNotIn("workers_free", workflow)
-        self.assertNotIn("GUJI_SPEECH_PLAN", preflight)
-        self.assertIn("GUJI_SPEECH_PLAN: ${{ vars.GUJI_SPEECH_PLAN }}", publish)
-        script = publish.split("- name: Publish confirmed build", 1)[1].split("run: |", 1)[1]
-        self.assertNotIn("${{", script)
-        self.assertIn('plan=disabled if [[ "$GUJI_SPEECH_PLAN" == "workers-free" ]]; '
-                      'then plan=workers-free; fi', " ".join(script.split()))
-        self.assertIn('--var "SPEECH_PLAN:$plan"', script)
+            workflow = path.read_text()
+            self.assertNotIn("cloudflare-production", workflow, path.name)
+            self.assertNotIn("secrets.CLOUDFLARE_", workflow, path.name)
+        legacy = (workflows / "deploy.yml").read_text()
+        self.assertNotIn("wrangler deploy", legacy)
+        self.assertNotIn("GUJI_SPEECH_PLAN", legacy)
+        ci = (workflows / "ci.yml").read_text()
+        self.assertIn("guji-web-", ci)
+        self.assertIn("pnpm build:hosted", ci)

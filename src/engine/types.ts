@@ -152,6 +152,7 @@ export type Meta = {
   seed: number;
 };
 export type Snapshot = {
+  goal?: import("./island-goals").IslandGoal;
   id: string;
   key: string;
   time: number;
@@ -264,6 +265,7 @@ export type Report = {
   error?: string;
 };
 export type Book = {
+  goal?: import("./island-goals").IslandGoal;
   unfinished?: import("../repair/types").Draft[];
   id: string;
   world: World;

@@ -40,6 +40,7 @@ import {
 } from "../engine/observation";
 import { Button } from "./primitives/functional";
 import { testName } from "./RelationWorkshop";
+import { IslandGoalPanel } from "./IslandGoals";
 import { deadline } from "../engine/relations";
 import type { Test } from "../engine/living/programs";
 import "./overview.css";
@@ -476,6 +477,7 @@ export function Overview({ g }: { g: Game }) {
           </div>
         </div>
         <div className="overview-side" ref={panel}>
+          {!snapshot && <IslandGoalPanel g={g} overview />}
           <div className="overview-issues">
             <b>
               <AlertTriangle size={16} />

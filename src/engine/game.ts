@@ -10,6 +10,18 @@ import type { Stage } from "../art/stage";
 import { blank } from "./proposal";
 import { restoreCopy } from "./backup";
 import { forkSnapshot } from "./snapshots";
+import {
+  afterGoalEdit,
+  afterGoalMinute,
+  defineGoal,
+  goalMet,
+  nextMorning,
+  retryGoal,
+  tracking,
+  validSavedGoal,
+  type GoalDraft,
+  type IslandGoal,
+} from "./island-goals";
 import { splitRecords } from "./records";
 import { native, start } from "./library";
 import { gardenWorld } from "./living/garden-world";
@@ -414,6 +426,9 @@ export class Game {
       this.abortAll();
       this.runner.reset();
       const copies = await store.getSnapshots(book.id);
+      const staleGoal =
+        !!book.goal && !fresh && !validSavedGoal(book.goal, book.id, book.world.minute, copies);
+      if (staleGoal) delete book.goal;
       // Update the original default in memory, including undo points from older saves.
       if (!fresh && !book.from && book.world.mode === "island") {
         if (book.world.name === oldIsland) book.world.name = initialIsland;
@@ -465,11 +480,17 @@ export class Game {
       } catch {}
       this.stage?.reset();
       this.clearNote();
+      if (staleGoal) this.toast("小岛已打开，未启用起点或数据不完整的目标。");
       this.hidden = false;
 
-      if (fresh)
-        this.withPin(store.capture(this.book, "世界诞生"), assets, undefined, undefined, imported);
-      else this.persist({ recipes: this.recipes });
+      if (fresh) {
+        const birth = store.capture(this.book, "世界诞生");
+        if (book.goal) {
+          book.goal.origin = birth.key;
+          birth.goal = structuredClone(book.goal);
+        }
+        this.withPin(birth, assets, undefined, undefined, imported);
+      } else this.persist({ recipes: this.recipes });
       const last = this.w.history.findLast((t) => !t.operation);
       if (fresh && !book.from)
         this.say(
@@ -689,7 +710,9 @@ export class Game {
   ) {
     this.snapshots.unshift(pin);
     const obsolete = this.snapshots
-      .filter((s) => !s.label.startsWith("书签") && s.label !== "世界诞生")
+      .filter(
+        (s) => !s.label.startsWith("书签") && s.label !== "世界诞生" && s.key !== this.book.goal?.origin,
+      )
       .slice(35);
     this.snapshots = this.snapshots.filter((s) => !obsolete.includes(s));
     this.persist({
@@ -707,11 +730,104 @@ export class Game {
     if (label.startsWith("书签")) this.toast("已保存这个时刻，可从「时光」创建分支。");
     this.notify();
   }
+  startingBranch = false;
+  setIslandGoal(draft: GoalDraft, source: World) {
+    if (
+      this.book.goal ||
+      source !== this.w ||
+      this.speed ||
+      this.maintenanceBlocked ||
+      this.busy ||
+      this.dragging ||
+      this.startingBranch
+    )
+      throw Error("请先暂停当前岛，等这次操作结束后重新设置。");
+    const start = store.capture(this.book, "目标起点 · " + stamp(this.w.minute));
+    const goal = defineGoal(this.w, draft, start.key);
+    this.book.goal = goal;
+    start.goal = structuredClone(goal);
+    this.withPin(start);
+    this.notify();
+  }
+  clearIslandGoal(goal: IslandGoal) {
+    if (this.book.goal !== goal || this.startingBranch) return;
+    delete this.book.goal;
+    this.pause();
+  }
+  watchIslandGoal(goal: IslandGoal) {
+    if (
+      this.book.goal !== goal ||
+      !tracking(goal) ||
+      this.maintenanceBlocked ||
+      this.dragging ||
+      this.startingBranch
+    )
+      return;
+    if (this.speed) this.pause();
+    else if (goal.due === nextMorning(this.w.minute)) this.tomorrow();
+    else {
+      const left = goal.due - this.w.minute;
+      this.play(left > 120 ? 20 : left > 30 ? 5 : 1);
+    }
+  }
+  async retryIslandGoal(goal: IslandGoal) {
+    if (
+      this.startingBranch ||
+      this.book.goal !== goal ||
+      this.maintenanceBlocked ||
+      this.busy ||
+      this.dragging ||
+      this.speed
+    )
+      throw Error("请先暂停这一轮，再从起点另开分支。");
+    const pin = this.snapshots.find((s) => s.key === goal.origin);
+    if (!pin) throw Error("找不到原来的起点。");
+    const current = this.book;
+    const revision = this.revision,
+      minute = current.world.minute;
+    const next = retryGoal(goal, pin, current.id);
+    this.startingBranch = true;
+    this.notify();
+    try {
+      await this.persist();
+      if (
+        this.unsaved ||
+        this.storing ||
+        this.revision !== revision ||
+        current.world.minute !== minute ||
+        this.book !== current ||
+        current.goal !== goal ||
+        this.maintenanceBlocked ||
+        this.speed
+      )
+        throw Error("原世界未保存或已经变化，请确认后重试。");
+      const rootName = pin.world.name.replace(/ · 重试 \d+$/, "").slice(0, 19);
+      let n = 1;
+      const names = new Set(this.metas.map((m) => m.title));
+      while (names.has(rootName + " · 重试 " + n)) n++;
+      const branch = forkSnapshot(pin, rootName + " · 重试 " + n);
+      branch.paused = true;
+      branch.goal = next;
+      await this.openBook(branch, true);
+      if (this.book === branch) this.panel("laws");
+    } finally {
+      this.startingBranch = false;
+      this.notify();
+    }
+  }
   restore(p: Snapshot) {
     this.abortAll();
     this.runner.reset();
     this.revision++;
     this.book.world = structuredClone(p.world);
+    if (this.book.goal) {
+      if (
+        p.goal?.origin === this.book.goal.origin &&
+        validSavedGoal(p.goal, this.book.id, this.w.minute, this.snapshots)
+      )
+        this.book.goal = structuredClone(p.goal);
+      else this.book.goal.stopped = "restore";
+    }
     splitRecords(this.w);
     this.stage?.reset();
     this.selected = undefined;
@@ -757,7 +873,7 @@ export class Game {
   };
   tomorrow = () => {
     this.pin("快进之前");
-    this.stepTo = (Math.floor(this.w.minute / 1440) + 1) * 1440 + 480;
+    this.stepTo = nextMorning(this.w.minute);
     this.speed = 20;
     this.notify();
   };
@@ -832,7 +948,16 @@ export class Game {
           }
           this.say(outcome.en, outcome.title, outcome.no);
         }
+        const reached = afterGoalMinute(this.book.goal, w);
         if (w.minute % 1440 === 0) this.pin("新的一天 · 第 " + dayNo(w.minute) + " 天");
+        if (reached && this.book.goal && this.stepTo !== w.minute) {
+          this.pause();
+          if (this.tab !== "laws" && this.tab !== "overview")
+            this.toast(
+              (goalMet(this.book.goal) ? "目标达成" : "目标时刻已到") + " · 在「法则」查看结果。",
+            );
+          break;
+        }
         if (this.stepTo && w.minute >= this.stepTo) {
           this.pause();
           const events = w.history.filter((x) => x.time > w.minute - 1440 && x.source !== "player");
@@ -1024,6 +1149,12 @@ export class Game {
     const pin = changes ? store.capture(this.book, "之前 · " + requestText.slice(0, 70)) : undefined;
     this.revision++;
     this.book.world = snapshot;
+    const observing = tracking(this.book.goal);
+    afterGoalEdit(this.book.goal, snapshot, prior.minute, work.ops);
+    if (observing && this.book.goal?.stopped === "clock") {
+      this.speed = this.stepTo = 0;
+      this.toast("已调钟，本次目标不作判定。可以从起点重试。");
+    }
     this.library = lib;
     for (const l of snapshot.laws.filter((l) => work.laws.some((a) => a.id === l.id))) {
       const r = recipe(snapshot, l, lib);
