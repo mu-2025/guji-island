@@ -1,5 +1,8 @@
 import { invalidatePower, powerWrite } from "./living/meter-events";
 import { applyAbility } from "./living/abilities";
+import { applyFitting } from "./living/fittings";
+import { applyHoist } from "./living/hoist";
+import { fieldKey } from "./living/cultivation";
 import { bindOrder, interrupt, receipt } from "./outcomes";
 import { paintIssue } from "./colors";
 import { cancelHunt, startHunt } from "./living/hunt";
@@ -99,6 +102,18 @@ function changeWorld(w: World, d: Data) {
 }
 type Placement = { miniature: boolean; suggested: boolean; corrections: string[] };
 export function applyOp(w: World, lib: Library, op: Change, placement?: Placement) {
+  if (op.op === "hoist") {
+    const entity = one(w, op.id);
+    if (!entity) throw Error("请选择要升降的物件。");
+    applyHoist(w, entity, op.hoist);
+    return [entity.id];
+  }
+  if (op.op === "fit") {
+    const e = one(w, op.id);
+    if (!e) throw Error("找不到这个造物。");
+    applyFitting(w, e, op.fit);
+    return [e.id];
+  }
   if (op.op === "ability") {
     const e = one(w, op.id);
     if (!e) throw Error("找不到这个造物。");
@@ -236,6 +251,8 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
   const e = one(w, op.id);
   if (!e) throw Error("这个实体已经不在当前世界里了。");
   checkChange(e, op, d);
+  if (e.port?.plot && ((op.role && op.role !== "plant") || Object.keys(d).some((k) => fieldKey(e, k))))
+    throw Error("要直接改动果实、种子、生长或生态角色，请先移除种植能力。");
   if (op.op === "remove") interrupt(w, e.id, "removed");
   else if (
     op.op === "place" ||
@@ -392,6 +409,8 @@ export function previewPlace(w: World, lib: Library, op: Change) {
   return view;
 }
 export function edit(w: World, lib: Library, work: Work, request: string) {
+  if ((work.origin !== "control" || work.proposal) && work.ops.some((o) => o.op === "hoist"))
+    throw Error("请在造物详情确认升降台的连接和用量。");
   if (
     (work.origin !== "control" || work.proposal) &&
     work.ops.some(
@@ -403,6 +422,8 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     )
   )
     throw Error("请在法则预览中确认期限、例外或修改。");
+  if ((work.origin !== "control" || work.proposal) && work.ops.some((o) => o.op === "fit"))
+    throw Error("请在造物详情预览和确认装配。");
   if ((work.origin !== "control" || work.proposal) && work.ops.some((o) => o.op === "ability"))
     throw Error("请在造物详情里确认能力与库存。");
   if (work.origin !== "control" && work.ops.some((o) => o.op === "mobility" || o.op === "place"))
@@ -484,7 +505,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         for (const layer of law.layers || []) {
           if (layer.id) {
             const e = one(w, layer.id);
-            if (e) Object.assign(e.fx, layer.values);
+            if (e) for (const [k, v] of Object.entries(layer.values)) if (!fieldKey(e, k)) e.fx[k] = v;
           } else Object.assign(w.envFx, layer.values);
         }
   }
@@ -499,8 +520,13 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       work.ops[0].op === "change" &&
       work.ops[0].data?.power !== undefined &&
       w.circuit?.sources.some((s) => s.id === work.ops[0].id);
+    const single = work.ops.length === 1 && !work.laws.length ? work.ops[0] : undefined;
+    const load = single?.op === "hoist" ? one(w, single.id) : undefined;
+    const lift = load?.hoist;
+    const liftWind =
+      single?.op === "env" && single.data?.wind != null && w.entities.some((e) => e.hoist);
     const note = trace(w, {
-      ...(directPower ? { parents: [], basis: "observed" as const } : {}),
+      ...(directPower || lift || liftWind ? { parents: [], basis: "observed" as const } : {}),
       status: report?.status,
       title: clean(cn, 120) || "世界发生了变化",
       en: clean(en, 350),
@@ -512,6 +538,20 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       rule: work.laws[0]?.id,
     });
     turn = note.no;
+    if (load && lift) {
+      lift.command = note.no;
+      const c = lift.control;
+      note.why = "传动比 " + c.gear + " · " + load.data.mass + " kg · 摩擦系数 " + load.data.friction;
+      note.facts = [
+        "动力端 " + c.source.id + " · " + c.source.binding,
+        "传动比 " + c.gear + " · 行程 " + c.limit + " m",
+        c.engaged ? { raise: "上升", lower: "下降", hold: "制动" }[c.direction] : "断轴",
+      ];
+    }
+    if (liftWind) {
+      note.facts = ["风力 " + w.env.wind];
+      if (work.origin === "control") note.why = "设定风力 " + w.env.wind;
+    }
     for (const op of work.ops)
       if (op.op === "hunt") {
         const hunt = one(w, op.id)?.hunt;
@@ -531,7 +571,10 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
       if (w.operations.length > 90) w.operations.shift();
     }
     if (work.ops.some((o) => o.op === "env")) w.envCause = note.no;
-    if (w.circuit && work.ops.some((o) => o.op === "env" && o.data?.wind != null))
+    if (
+      work.ops.some((o) => o.op === "env" && o.data?.wind != null) &&
+      (w.circuit || w.entities.some((e) => e.hoist))
+    )
       (w.evidence ??= {})["sky.wind"] = note.no;
     if (w.circuit)
       for (const op of work.ops) {

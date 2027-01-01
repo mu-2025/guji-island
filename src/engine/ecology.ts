@@ -1,5 +1,6 @@
 import { offers } from "./living/semantics";
 import { inheritAbility } from "./living/abilities";
+import { afterMeal, cultivate } from "./living/cultivation";
 import { detachPower } from "./living/electricity";
 import { recordDecay } from "./living/meter-events";
 import { live, type Habitat } from "./living/brain";
@@ -121,6 +122,7 @@ function roam(w: World, e: Entity, lib: Library) {
   wait(e, "idle", w.minute + 28);
 }
 function pollinate(w: World, e: Entity, flower: Entity, lib: Library) {
+  if (flower.port?.plot) return;
   const wild = String(e.data.lastFlower || "");
   if (wild === flower.id || num(flower, "nectar") < 0.12) return;
   const has = num(e, "pollen") > 0 && wild;
@@ -217,6 +219,7 @@ function visit(w: World, e: Entity, q: Entity, lib: Library) {
     e.data.hunger = Math.max(0, before - 49);
     e.data.joy = cap(num(e, "joy", 55) + 9, 0, 100);
     e.data.lastMeal = q.name;
+    afterMeal(w, e, q);
     event(
       w,
       e,
@@ -325,6 +328,7 @@ function resident(w: World, e: Entity, lib: Library, assisted: boolean) {
           list,
           (q) =>
             q.role === "plant" &&
+            !q.port?.plot &&
             q.id !== e.data.lastFlower &&
             num(q, "nectar") > 0.13 &&
             num(q, "growth", 1) > 0.45,
@@ -461,16 +465,19 @@ function atmosphere(w: World) {
     wind: Math.round((next === "storm" ? 1.4 : 0.16 + rand(w) * 0.84) * 100) / 100,
     temperature: next === "snow" ? -3 : Math.round(14 + rand(w) * 14),
   };
+  const hasLift = w.entities.some((e) => e.hoist);
+  if (hasLift && w.evidence?.["sky.wind"] && w.evidence["sky.wind"] === w.envCause)
+    delete w.evidence["sky.wind"];
   if (before !== sky(w).weather) {
     w.envCause = trace(w, {
       title: "天气转为" + skies[next],
-      ...(w.circuit ? { basis: "observed" as const } : {}),
+      ...(w.circuit || hasLift ? { basis: "observed" as const } : {}),
       why: "风与天气法则推进，上一段天气结束了。",
       en: "The weather changed from " + before + " to " + next + ".",
       source: "nature",
       actors: [],
     }).no;
-    if (w.circuit && w.envFx.wind == null) (w.evidence ??= {})["sky.wind"] = w.envCause;
+    if ((w.circuit || hasLift) && w.envFx.wind == null) (w.evidence ??= {})["sky.wind"] = w.envCause;
   }
 }
 export function ecology(
@@ -482,6 +489,7 @@ export function ecology(
   observations?: import("./outcomes").Observations,
 ) {
   atmosphere(w);
+  cultivate(w);
   for (const q of w.entities) {
     if (num(q, "servings") > 0 && num(q, "decay") > 0 && !attr(q, "chilled")) {
       const before = num(q, "fresh", 100);
@@ -523,7 +531,7 @@ export function ecology(
       )
         wait(e, "idle", w.minute);
     } else {
-      if (e.role === "plant" && w.traits.garden) plant(w, e);
+      if (e.role === "plant" && w.traits.garden && !e.port?.plot) plant(w, e);
       if (
         ((e.role === "walker" || e.role === "companion") && w.traits.life) ||
         (e.role === "wing" && w.traits.travel)

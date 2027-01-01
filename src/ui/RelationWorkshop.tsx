@@ -25,7 +25,7 @@ const signals: Record<Signal, string> = {
   rain: "下雨时",
   calm: "停风时",
 };
-function testName(t: Test) {
+export function testName(t: Test) {
   if (t.read === "sky.minute" && t.op === "gte" && t.value === 0) return "始终";
   if (t.op === "eq") {
     if (t.read === "sky.night" && t.value === true) return "天黑后";

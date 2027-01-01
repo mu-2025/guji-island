@@ -35,18 +35,18 @@
 
 | 协议 | 它回答什么问题？ | 雨天的小岛 | 成熟度 |
 | --- | --- | --- | --- |
-| [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，在门前放一盏灯 | P3 可组合 |
-| [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 给花装上白天供能，让夜灯和冷藏箱[共享有限库存](docs/world-service.md#造物能力与库存) | P3 可组合 |
-| [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 可用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，先看理解和预演，再确认 | P3 可组合 |
+| [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，把同一款[可编辑翼片](docs/world-service.md#可编辑翼片)装到屋前转轴和两只动物身上 | P3 可组合 |
+| [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 让照明和冷藏[共享有限库存](docs/world-service.md#造物能力与库存)，用井水和月光[跨日种植](docs/world-service.md#跨日种植)，或用[风轮带动升降台](docs/world-service.md#风轮与升降台) | P3 可组合 |
+| [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛，重选设备并预演 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
-| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问颜色不改岛](docs/world-service.md#连续对话)，改色后核对物件和实际颜色。到达看行动，交付核对库存。计量短局区分断线与实际零供给，可[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
+| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问颜色不改岛](docs/world-service.md#连续对话)，改色后核对物件和实际颜色。到达和交付核对实际位置与库存。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，或在计量短局[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
 
 **门灯亮了，不代表小熊已经到家。** 即使附近没有小屋，灯也会按规则亮起。小熊只有真的走到小屋旁，引擎才会报告到达。
 
 **协议成熟度**衡量接口能支持哪些用法。P1 已定义 → P2 可执行 → P3 可组合 → P4 可扩展 → P5 稳定兼容。**智能水平**看居民如何选择，例如遇到堵路能否改走另一条路。
 
-[雨天示例与协议详解](docs/world-service.md#下雨时点灯) · [系统如何配合](docs/engine-development.md#系统与协议) · [成熟度分级](docs/world-service.md#如何判断协议成熟度)
+[雨天示例与协议详解](docs/world-service.md#下雨时点灯) · [升降台、果树和居民怎样分最后两份电](docs/world-service.md#最后两份电) · [系统如何配合](docs/engine-development.md#系统与协议) · [成熟度分级](docs/world-service.md#如何判断协议成熟度)
 
 [世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 

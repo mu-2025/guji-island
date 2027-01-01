@@ -1,4 +1,5 @@
 import { portEvent } from "./experience";
+import { afterMeal } from "./cultivation";
 import { intentName } from "./mission-labels";
 import type {
   ActionReceipt,
@@ -29,7 +30,7 @@ import {
   type World,
 } from "../types";
 import { appetite, foodLabels, offers } from "./semantics";
-import { index, reach, sees, terrain, type Habitat, type MapView } from "./perception";
+import { index, reach, sees, sightLimit, terrain, type Habitat, type MapView } from "./perception";
 
 // Original isolated scenes use flat fields. An installed profile always takes
 // precedence and never discovers an unregistered object's data as a provider.
@@ -308,7 +309,7 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
     }
   }
   const routes = reach(map, at);
-  const sight = cap(num(actor, "sight", 4.5), 0.1, 18);
+  const sight = sightLimit(actor);
   const rejected: Unavailable[] = [];
   let exceeded = false;
   const entries = w.entities
@@ -325,6 +326,10 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
       };
       if (!visible(target) || index(map.h, target) < 0 || !sees(map, actor, target, sight, target.id)) {
         reject("unseen");
+        continue;
+      }
+      if (target.port?.plot && a.give.some((g) => g.owner === "provider" && g.key === "fruit")) {
+        reject("ineligible");
         continue;
       }
       if (
@@ -561,6 +566,12 @@ export function usePort(
         c.unit,
     ),
   }).no;
+  if (
+    actor.port?.profile.mission?.nutrition &&
+    receipt.changes.some((c) => c.owner === target.id && c.key === "fruit" && c.after < c.before) &&
+    receipt.changes.some((c) => c.owner === actor.id && c.key === "hunger" && c.after < c.before)
+  )
+    afterMeal(w, actor, target);
   return finish("completed");
 }
 

@@ -23,7 +23,11 @@ import {
   Leaf,
   Sprout,
   Cherry,
+  Trees,
+  Feather,
+  Cog,
   MapPinned,
+  Scan,
   MessageCircle,
   Monitor,
   Plus,
@@ -57,6 +61,10 @@ export function Time({ g }: { g: Game }) {
           <p>{active.world.history.at(-1)?.title || "最初的世界"}</p>
         </div>
         <p>从此刻分出一个世界。居民的状态、法则、记忆和天气都会一起保留。原来的世界可以随时再回去。</p>
+        <Button wide variant="pale" onClick={() => g.openOverview(active)}>
+          <Scan size={17} />
+          俯视这个时刻
+        </Button>
         <input
           className="field"
           placeholder={"分支名称"}
@@ -142,7 +150,14 @@ async function saveCopy(g: Game) {
             (w) =>
               w.programs?.length ||
               w.entities.some(
-                (e) => e.port || e.hunt || e.mind || e.data.autonomy || e.data.body === "dynamic",
+                (e) =>
+                  e.port ||
+                  e.mounts ||
+                  e.hoist ||
+                  e.hunt ||
+                  e.mind ||
+                  e.data.autonomy ||
+                  e.data.body === "dynamic",
               ),
           )
             ? 2
@@ -336,6 +351,10 @@ function WorldList({ g }: { g: Game }) {
           </div>
         )}
       </div>
+      <Button wide variant="pale" onClick={() => g.openOverview()}>
+        <Scan size={17} />
+        俯视这座岛
+      </Button>
       <Backup g={g} />
       {others.length > 0 && (
         <>
@@ -507,7 +526,7 @@ function NewWorld({ g }: { g: Game }) {
       <button
         className="start-world"
         disabled={g.switching}
-        onClick={() => void g.createGarden(newTitle, true)}
+        onClick={() => void g.createGarden(newTitle, "market")}
       >
         <i className="emblem petals">
           <Cherry />
@@ -515,6 +534,48 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>最后一份果实</b>
           <small>走 1 分钟，再给小果摊补 1 份，看看谁会换地方</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "orchard")}
+      >
+        <i className="emblem grove">
+          <Trees />
+        </i>
+        <div>
+          <b>明天还有果子吗</b>
+          <small>给咕叽和团团留够吃的，也让两株小苗长起来</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "wings")}
+      >
+        <i className="emblem law">
+          <Feather />
+        </i>
+        <div>
+          <b>会动的翼片</b>
+          <small>同一片翼，装在两只动物和一座小屋上。断电后怎么让它再转起来？</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "lift")}
+      >
+        <i className="emblem grove">
+          <Cog />
+        </i>
+        <div>
+          <b>风车吊矿</b>
+          <small>3 千克的矿石太重了。怎样把它抬高 2 米，还能省下电池？</small>
         </div>
         <Plus />
       </button>

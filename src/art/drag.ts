@@ -87,13 +87,14 @@ export class Drag {
     this.ray.params.Points.threshold = hitRadius;
     for (const a of this.actors.values())
       if (a.group.visible)
-        a.figure.root.traverseVisible((o) => {
-          if (
-            (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points) &&
-            o.material.opacity > 0.22
-          )
-            targets.push(o);
-        });
+        for (const root of [a.figure.root, a.mounts?.root, a.lift?.root])
+          root?.traverseVisible((o) => {
+            if (
+              (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points) &&
+              o.material.opacity > 0.22
+            )
+              targets.push(o);
+          });
     const hit = this.at(x, y).intersectObjects(targets, false)[0];
     let obj: T.Object3D | null = hit?.object;
     while (obj && !obj.userData.actor) obj = obj.parent;

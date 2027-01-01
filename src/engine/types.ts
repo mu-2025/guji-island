@@ -29,6 +29,8 @@ export interface Point {
   z: number;
 }
 export interface Entity extends Point {
+  hoist?: import("../contracts/mechanics").Hoist;
+  mounts?: import("../contracts/fittings").Mounts;
   port?: import("../contracts/ports").PortState;
   hunt?: import("./living/hunt").Hunt;
   mind?: import("./living/brain").Mind;
@@ -76,6 +78,7 @@ export type Law = {
 export type Source = "player" | "nature" | "law" | "guji" | "system";
 export type Operation = "move" | "height" | "lock" | "size" | "paint" | "visibility" | "other";
 export interface Trace {
+  cropEvent?: true;
   portEvent?: import("../contracts/ports").PortEvent;
   basis?: "observed" | "unknown";
   status?: import("./outcomes").Status;
@@ -111,6 +114,7 @@ export interface World {
   entities: Entity[];
   laws: Law[];
   history: Trace[];
+  mornings?: import("./living/cultivation").Morning[];
   operations?: Trace[];
   orders?: import("./outcomes").Order[];
   archive: {
@@ -157,6 +161,8 @@ export type Snapshot = {
 };
 export type Change = {
   op:
+    | "hoist"
+    | "fit"
     | "ability"
     | "task"
     | "relate"
@@ -181,6 +187,8 @@ export type Change = {
   target?: string;
   placement?: "fixed";
   ability?: import("../contracts/ports").AbilityEdit;
+  fit?: import("../contracts/fittings").FitEdit;
+  hoist?: import("../contracts/mechanics").HoistEdit;
   control?: import("./living/programs").Control;
   kind?: string;
   name?: string;

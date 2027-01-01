@@ -15,6 +15,10 @@ import { splitRecords } from "./records";
 import { native, start } from "./library";
 import { gardenWorld } from "./living/garden-world";
 import { sharedMarket } from "./living/shared-market";
+import { orchardWorld } from "./living/orchard-world";
+import { relayWorld } from "./living/relay-world";
+import { wingWorld } from "./living/wing-world";
+import { liftWorld } from "./living/lift-world";
 import { CreationQueue, type Task } from "./queue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
@@ -41,6 +45,7 @@ import {
 export type { Task } from "./queue";
 
 export type Tab =
+  | "overview"
   | "map"
   | "objects"
   | "laws"
@@ -83,6 +88,8 @@ export class Game {
     if (this.replyTo && this.replyTo.selected !== id) this.cancelReply();
   }
   tab?: Tab;
+  overviewAt?: Snapshot;
+  fromOverview = false;
   event?: number;
   operationsOnly = false;
   keepVoice = false;
@@ -231,6 +238,8 @@ export class Game {
     no: 0,
   };
   recipes: Recipe[] = [];
+  // A local clipboard only. Never store it with a world or a service request.
+  playset?: import("../contracts/playset").Playset;
   private lastSpeak = 0;
   private revision = 0;
   private next = 0;
@@ -428,6 +437,7 @@ export class Game {
       this.stepTo = 0;
       this.playing = 1;
       this.speed = book.paused ? 0 : 1;
+      this.overviewAt = undefined;
       this.selected = undefined;
       this.tab = undefined;
       this.moving = false;
@@ -496,16 +506,37 @@ export class Game {
       this.toast("已另存分支，原来的世界还在。");
     }
   }
-  async createGarden(name: string, market = false) {
+  async createGarden(
+    name: string,
+    scene: "garden" | "market" | "orchard" | "wings" | "lift" = "garden",
+  ) {
     if (this.maintenanceBlocked) {
       this.toast("请先结束创作、回放或修复。");
       return;
     }
     await this.persist();
     const title = name.trim().slice(0, 30);
-    const world = market ? sharedMarket(title || "最后一份果实") : gardenWorld(title || "第一颗果实");
+    const [factory, suggested, focus] = (
+      {
+        garden: [gardenWorld, "第一颗果实", "pilot"],
+        market: [sharedMarket, "最后一份果实", "b"],
+        orchard: [orchardWorld, "明天还有果子吗", "peach"],
+        wings: [wingWorld, "会动的翼片", "mill"],
+        lift: [liftWorld, "风车吊矿", "ore"],
+      } as const
+    )[scene];
+    const world = factory(title || suggested);
     await this.openBook({ id: store.uuid(), world, paused: true }, true);
-    this.select(market ? "b" : "pilot", true);
+    this.select(focus, scene !== "wings" && scene !== "lift");
+  }
+  async createRelay(receiver: boolean) {
+    if (this.maintenanceBlocked) {
+      this.toast("请先结束创作、回放或修复。");
+      return;
+    }
+    await this.persist();
+    await this.openBook({ id: store.uuid(), world: relayWorld(receiver), paused: true }, true);
+    this.panel("laws");
   }
   rename(name: string) {
     if (!name.trim()) return;
@@ -738,6 +769,7 @@ export class Game {
       this.atHome ||
       this.arriving ||
       this.tab === "map" ||
+      (this.tab === "overview" && this.overviewAt) ||
       !this.speed ||
       this.switching ||
       this.busy ||
@@ -767,7 +799,7 @@ export class Game {
       document.hidden ||
       this.atHome ||
       this.arriving ||
-      this.tab !== "detail"
+      (this.tab !== "detail" && (this.tab !== "overview" || !!this.overviewAt))
     )
       return;
     await this.step(1, true);
@@ -776,6 +808,7 @@ export class Game {
   };
   private async step(n: number, manual = false) {
     const epoch = this.revision,
+      entry = this.tab,
       w = this.w;
     this.busy = true;
     try {
@@ -785,7 +818,7 @@ export class Game {
         if (
           epoch !== this.revision ||
           this.switching ||
-          (manual ? this.speed !== 0 || this.tab !== "detail" : !this.speed) ||
+          (manual ? this.speed !== 0 || this.tab !== entry : !this.speed) ||
           document.hidden ||
           this.dragging ||
           this.repair.running
@@ -793,7 +826,10 @@ export class Game {
           break;
         const outcome = advance(w, this.library, reports, this.repair.lawFailure);
         if (outcome && !this.stepTo) {
-          if (this.selected && !one(w, this.selected)) this.select();
+          if (this.selected && !one(w, this.selected)) {
+            if (this.tab === "overview") this.selected = undefined;
+            else this.select();
+          }
           this.say(outcome.en, outcome.title, outcome.no);
         }
         if (w.minute % 1440 === 0) this.pin("新的一天 · 第 " + dayNo(w.minute) + " 天");
@@ -852,18 +888,48 @@ export class Game {
       this.busy = false;
     }
   }
+  openOverview(at?: Snapshot) {
+    if (
+      this.switching ||
+      this.recording ||
+      this.reel ||
+      this.active ||
+      this.queue.length ||
+      this.dragging ||
+      this.repair.running
+    ) {
+      this.toast("请先完成当前操作再俯视小岛。");
+      return;
+    }
+    // An in-flight rule report belongs to the view that requested it.
+    this.revision++;
+    this.pause();
+    this.overviewAt = at;
+    this.panel("overview");
+  }
+  leaveOverview(id?: string) {
+    const at = this.overviewAt;
+    this.revision++;
+    this.overviewAt = undefined;
+    this.pause();
+    if (at) this.panel("timeline");
+    else if (id && one(this.w, id)) this.select(id, true);
+    else this.panel();
+  }
   panel = (t?: Tab, operationsOnly = false) => {
     if (this.recording && t) {
       this.toast("请先结束录音。");
       return;
     }
     if (t === "events") this.operationsOnly = operationsOnly;
+    this.fromOverview = false;
     this.tab = t;
     this.moving = false;
     this.notify();
   };
   select = (id?: string, focus = false) => {
     if (this.recording) return;
+    this.fromOverview = this.tab === "overview" && !!id;
     this.selected = id;
     this.tab = id ? "detail" : undefined;
     this.moving = false;

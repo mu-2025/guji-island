@@ -1,0 +1,126 @@
+.lift-editor b svg {
+  display: inline-block;
+  vertical-align: -3px;
+}
+.lift-editor > .split > b {
+  font-size: 15px;
+  min-width: 160px;
+}
+.lift-editor > .split > span {
+  font-weight: 620;
+  color: var(--teal);
+}
+.lift-editor p {
+  font-size: 13px;
+  margin: 7px 0 9px;
+}
+.lift-editor progress {
+  width: 100%;
+  height: 11px;
+  display: block;
+  margin: 8px 0;
+  accent-color: var(--teal);
+}
+.lift-editor .options {
+  margin: 7px 0;
+}
+.lift-editor .split .action {
+  font-size: 13px;
+  padding: 7px 11px;
+  min-height: 36px;
+}
+.lift-editor > .split + .split {
+  margin-top: 5px;
+}
+.lift-controls {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lift-controls .action {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 8px;
+}
+.lift-bill,
+.lift-confirm {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px;
+  margin: 10px 0 6px;
+  font-size: 14px;
+}
+.lift-meters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.lift-impact {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 12px 0;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lift-impact caption {
+  font-weight: 690;
+  text-align: left;
+  margin-bottom: 6px;
+}
+.lift-impact th,
+.lift-impact td {
+  padding: 6px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.lift-impact thead th {
+  font-size: 12px;
+  color: var(--dim);
+}
+.lift-impact tr > :last-child {
+  background: #e6f6ec;
+  color: #12584f;
+  font-weight: 680;
+}
+.lift-meters span {
+  background: #e4f4ea;
+  border-radius: 10px;
+  padding: 6px 9px;
+  font-size: 12px;
+  color: #126457;
+}
+.lift-meters b {
+  display: block;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.lift-meters span:last-child {
+  background: #fff1df;
+  color: #8d4813;
+}
+.lift-editor details {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.lift-editor details > details {
+  margin: 0;
+}
+.lift-editor .link {
+  padding: 4px 0;
+}
+html[data-layout="portrait"]
+  .inspecting:not(.clean):has(section.lift-editor, details.lift-editor[open]) {
+  background: #43bad1;
+}
+html[data-layout="portrait"]
+  .inspecting:not(.clean):has(section.lift-editor, details.lift-editor[open])
+  > .scene {
+  height: calc(100% - var(--shelf-height) + 44px);
+}
+.lift-peers .action {
+  margin-top: 6px;
+  font-size: 13px;
+}

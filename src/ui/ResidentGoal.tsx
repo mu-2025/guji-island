@@ -335,7 +335,7 @@ export function ResidentGoal({ g, e }: { g: Game; e: Entity }) {
           <Footprints size={16} />
           {title}
         </b>
-        <span>{m.nutrition ? "饥饿 " + Math.round(balance) : "已有 " + balance + " 份"}</span>
+        <span>{m.nutrition ? "饥饿 " + Math.ceil(balance) : "已有 " + balance + " 份"}</span>
       </div>
       {target ? (
         <>

@@ -5,6 +5,16 @@ import { validateCircuit } from "./electricity";
 import { exact, validKey } from "./ports";
 import { validateMission } from "./missions";
 import { forgetExperiences, validateRecollections } from "./experience";
+import {
+  checkField,
+  fieldProfile,
+  maxPlots,
+  plots,
+  policyName,
+  shadedBy,
+  validateCrop,
+  validatePlot,
+} from "./cultivation";
 
 const bounded = (n: number, max: number, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
 const same = (a: string[], b: string[]) => a.length === b.length && b.every((k) => a.includes(k));
@@ -95,6 +105,7 @@ function validateState(w: World, state: PortState) {
       "portJob",
       "trip",
       "recollections",
+      "plot",
     ]) ||
     !key(state.binding) ||
     !/^b[1-9]\d*$/.test(state.binding) ||
@@ -115,12 +126,14 @@ function validateState(w: World, state: PortState) {
 }
 
 export function validateAbilities(w: World) {
+  if (plots(w).length > maxPlots) throw Error("种植地超过容量。");
   if (w.entities.filter((e) => e.port?.profile?.mission).length > 8)
     throw Error("最多同时配置 8 名居民的目标。");
   const seen = new Set<string>();
   for (const e of w.entities) {
     if (e.port === undefined) continue;
     validateState(w, e.port);
+    validatePlot(w, e);
     validateRecollections(w, e);
     if (seen.has(e.port.binding)) throw Error("能力绑定重复。");
     seen.add(e.port.binding);
@@ -182,6 +195,16 @@ function install(w: World, e: Entity, profile: Ability) {
 
 export function applyAbility(w: World, e: Entity, op?: AbilityEdit) {
   if (!op) throw Error("请选择要安装的能力。");
+  if (op.kind === "cultivate") {
+    if (!same(Object.keys(op), ["kind", "recipe"])) throw Error("种植配方无效。");
+    checkField(w, e);
+    validateCrop(w, op.recipe);
+    install(w, e, fieldProfile());
+    e.data.seeds ??= 0;
+    e.data.fruit ??= 0;
+    e.port!.plot = { recipe: structuredClone(op.recipe), ticks: 0, log: [] };
+    return;
+  }
   if (op.kind === "install" && same(Object.keys(op), ["kind", "profile"])) {
     install(w, e, op.profile);
     return;
@@ -189,6 +212,23 @@ export function applyAbility(w: World, e: Entity, op?: AbilityEdit) {
   const state = e.port;
   if (!state || op.kind === "install" || state.binding !== op.binding)
     throw Error("连接已变化，请重新选择。");
+  if (op.kind === "tend" && state.plot && same(Object.keys(op), ["kind", "binding", "recipe"])) {
+    validateCrop(w, op.recipe);
+    state.plot.recipe = structuredClone(op.recipe);
+    state.plot.ticks = 0;
+    delete state.plot.blocked;
+    return;
+  }
+  if (
+    op.kind === "harvest" &&
+    state.plot &&
+    same(Object.keys(op), ["kind", "binding", "policy"]) &&
+    typeof op.policy === "string" &&
+    Object.hasOwn(policyName, op.policy)
+  ) {
+    state.plot.recipe.policy = op.policy;
+    return;
+  }
   if (op.kind === "forget" && same(Object.keys(op), ["kind", "binding"]) && state.profile.mission) {
     forgetExperiences(w, { id: e.id, binding: state.binding }, true);
     return;
@@ -257,6 +297,13 @@ export function renewAbilities(w: World) {
       continue;
     const s = p.stock.find((s) => s.key === r.key)!;
     if (s.amount >= s.capacity) continue;
+    if (
+      p.wire === "source" &&
+      p.when === "day" &&
+      ((w.minute - e.born) / r.every) % 2 === 1 &&
+      shadedBy(w, e)
+    )
+      continue;
     s.amount++;
     trace(w, {
       title: e.name + " · 补充 1 " + s.unit,

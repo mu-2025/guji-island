@@ -1,3 +1,9 @@
+// The first draw releases the lite entry gate. An initially covered
+// canvas must still finish loading and report its first usable frame.
+export function canSuspendScene(covered: boolean, needsFirstScene: boolean, ready: boolean) {
+  return covered && (!needsFirstScene || ready);
+}
+
 // Count completed scene renders, not animation callbacks skipped by Stage's frame limiter.
 export class FrameRate {
   private start?: number;

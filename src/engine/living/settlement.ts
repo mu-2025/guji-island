@@ -14,6 +14,7 @@ import {
 import type { Plan } from "./brain";
 import { index, point, type Habitat } from "./perception";
 import { appetite, semanticView } from "./semantics";
+import { afterMeal } from "./cultivation";
 
 // This is the only phase of autonomous resident behavior that writes to the world.
 export function settleResident(
@@ -90,6 +91,7 @@ export function settleResident(
     q.data[key] = +q.data[key] - 1;
     d.hunger = cap(+d.hunger - g.gain, 0, 100);
     d.lastMeal = q.name;
+    if (key === "fruit") afterMeal(w, e, q);
     if (key === "servings" && !q.data.servings) q.data.visible = false;
   } else if (g.need === "drink") d.thirst = 0;
   else if (g.need === "greet") d.loneliness = 0;

@@ -1,5 +1,8 @@
 import { validPortEvent } from "./living/experience";
 import { validateAbilities } from "./living/abilities";
+import { validateMornings } from "./living/cultivation";
+import { validateFittings } from "./living/fittings";
+import { validateHoists } from "./living/hoist";
 import { validateOrders } from "./outcomes";
 import { validateHunts } from "./living/hunt";
 import { validatePrograms } from "./living/programs";
@@ -107,6 +110,7 @@ function validateWorld(world: World, lib: Library) {
             ["move", "height", "lock", "size", "paint", "visibility", "other"].includes(a.operation)) &&
           Array.isArray(a.actors) &&
           a.actors.every(key) &&
+          (a.cropEvent === undefined || a.cropEvent === true) &&
           (a.portEvent === undefined ||
             (validPortEvent(a) && a.time <= world.minute && a.no <= world.serial)) &&
           (!a.facts || (Array.isArray(a.facts) && a.facts.every((v) => typeof v === "string"))) &&
@@ -144,6 +148,9 @@ function validateWorld(world: World, lib: Library) {
   validatePrograms(world);
   if (world.circuit !== undefined) validateCircuit(world.circuit);
   validateAbilities(world);
+  validateMornings(world);
+  validateFittings(world);
+  validateHoists(world);
   validateOrders(world);
   check(typeof world.traits === "object" && !!world.traits);
 }

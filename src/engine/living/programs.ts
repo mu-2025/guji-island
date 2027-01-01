@@ -1,4 +1,5 @@
 import { offers } from "./semantics";
+import { fieldKey } from "./cultivation";
 import { port } from "./electricity";
 import { powerWrite } from "./meter-events";
 import { contact } from "./physics";
@@ -256,7 +257,9 @@ function sample(w: World, c: Control) {
   };
 }
 function bound(w: World, c: Control) {
+  const { id, k } = field(c.to);
   return (
+    !fieldKey(one(w, id), k) &&
     (!c.to.endsWith(".follow") || !!one(w, String(c.value))) &&
     has(w, c.to) &&
     conditionsOf(c).every((t) => has(w, t.read))
@@ -459,6 +462,7 @@ function write(w: World, c: Control, value: Scalar, overlay: boolean) {
   else {
     const e = one(w, id);
     if (!e) return false;
+    if (fieldKey(e, k)) return false;
     const dest = overlay ? e.fx : e.data;
     if (!Object.hasOwn(dest, k) && Object.keys(dest).length >= 56) return false;
     dest[k] = value;
@@ -594,7 +598,12 @@ export function validatePrograms(w: World) {
       w.contacts.length > 128 ||
       w.contacts.some(
         (c) =>
-          !c || !key(c.a) || !key(c.b) || !int(c.start) || ![c.nx, c.nz, c.speed].every(Number.isFinite),
+          !c ||
+          !key(c.a) ||
+          !key(c.b) ||
+          !int(c.start) ||
+          ![c.nx, c.nz, c.speed].every(Number.isFinite) ||
+          (c.ny !== undefined && c.ny !== 1 && c.ny !== -1),
       ))
   )
     return invalid();

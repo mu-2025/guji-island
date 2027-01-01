@@ -1,5 +1,8 @@
 import { invalidatePower } from "./living/meter-events";
 import { renewAbilities } from "./living/abilities";
+import { fieldKey, morning } from "./living/cultivation";
+import { tickFittings } from "./living/fittings";
+import { driveLifts } from "./living/transmission";
 import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
@@ -104,6 +107,8 @@ function safeEffects(items: Effect[], w: World, lib: Library): Effect[] {
     }
     p.data = p.op === "env" ? climate(data(item.data)) : data(item.data);
     if (p.op === "show" || p.op === "set") {
+      if (subject && Object.keys(p.data).some((k) => fieldKey(subject, k)))
+        throw Error("种植地的果实、种子和生长由种植配方结算。");
       delete p.data.movable;
       if (subject && !movable(subject)) {
         for (const k of positionFields) delete p.data[k];
@@ -237,6 +242,7 @@ export function applyReports(
               throw Error("状态过多");
             if (p.op !== "show" && w.circuit) invalidatePower(w, e.id, d);
             Object.assign(p.op === "show" ? e.fx : e.data, d);
+            if (e.hoist && (d.y !== undefined || d.altitude !== undefined)) assist.add(e.id);
             if (p.op === "show") layers.push({ id: e.id, values: d });
             if (d.still || d.sleeping) assist.add(e.id);
           }
@@ -339,12 +345,15 @@ export function advance(
   const observations: Observations | undefined = w.orders?.length ? new Map() : undefined;
   const assisted = applyReports(w, lib, reports, false, failed, observations);
   settle(w, pending);
+  const vertical = w.contacts?.filter((t) => t.ny);
   physics(w, lib, assisted, habitat);
   renewAbilities(w);
   if (w.circuit) {
     const bill = settlePower(w, w.circuit);
     bills?.push(bill);
   }
+  tickFittings(w);
+  driveLifts(w, lib, assisted, vertical);
   const hunters: Entity[] = [];
   for (const h of w.entities) {
     if (!h.hunt) continue;
@@ -388,5 +397,6 @@ export function advance(
   if (!outcome && w.serial !== before)
     outcome = w.history.findLast((t) => t.no > before && t.status === "failed");
   w.minute++;
+  morning(w);
   return outcome;
 }

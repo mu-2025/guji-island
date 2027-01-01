@@ -1,0 +1,438 @@
+.overview {
+  --paper: #fffef7;
+  width: min(1250px, calc(100% - var(--left) - var(--right) - 36px));
+  height: min(866px, calc(100dvh - var(--top) - var(--bottom) - 36px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  color: var(--ink);
+  background: var(--paper);
+  overflow: hidden;
+  box-shadow: 0 12px 58px #103c5354;
+}
+.overview::backdrop {
+  background: #052e3b87;
+  backdrop-filter: blur(6px);
+}
+.overview[open] {
+  display: flex;
+  flex-direction: column;
+}
+.overview header,
+.overview-clock,
+.observation-speed,
+.overview-status,
+.overview-issues b,
+.overview-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.overview header {
+  position: static;
+  pointer-events: auto;
+  padding: 14px 19px;
+  gap: 18px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.overview h2 {
+  margin-right: auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overview-clock {
+  font-size: 15px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.overview button {
+  font-size: 14px;
+}
+.overview .action,
+.object-observation .action {
+  min-height: 40px;
+}
+.overview-layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(328px, 31%, 392px);
+  flex: 1;
+  min-height: 0;
+}
+.overview-map {
+  position: relative;
+  background: radial-gradient(ellipse at 54% 45%, #c7f8e6, #91e0dd 61%, #75cbd5);
+  overflow: hidden;
+}
+.overview-map::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 9px 1.35px at 15px 10px, #f6ffff96 70%, transparent 77%) 0 0 / 96px 74px,
+    radial-gradient(ellipse 6px 1.2px at 45px 40px, #f6ffff70 68%, transparent 79%) 0 0 / 96px 74px;
+}
+.overview-night {
+  background: radial-gradient(ellipse at 54% 45%, #589ba4, #416d8a 62%, #344b70);
+}
+.overview-blank {
+  background: #f5f1df;
+}
+.island-plan {
+  position: absolute;
+  width: 100%;
+  height: calc(100% - 54px);
+  inset: 26px 0 28px;
+  display: block;
+  overflow: visible;
+}
+.island-plan text {
+  font-family: inherit;
+}
+.island-mark {
+  cursor: pointer;
+  outline: none;
+  color: #165f50;
+  --pin: #fffcf4;
+}
+.island-mark .mark-body {
+  fill: var(--pin);
+}
+.island-mark:hover .mark-body,
+.island-mark:focus-visible .mark-body {
+  stroke: var(--teal);
+  stroke-width: 5;
+}
+.mark-plant {
+  --pin: #e1f5af;
+  color: #2b663b;
+}
+.mark-companion,
+.mark-walker,
+.mark-wing {
+  --pin: #fff1df;
+  color: #a74419;
+}
+.mark-shelter {
+  --pin: #ffcf9a;
+  color: #783917;
+}
+.mark-device {
+  --pin: #d7eef8;
+  color: #28516d;
+}
+.mark-powered {
+  --pin: #fff3a6;
+  color: #824910;
+}
+.overview-night .chart-land {
+  fill: #73ac83;
+  stroke: #5e9c7e;
+}
+.overview-weather,
+.overview-grid,
+.overview-key {
+  position: absolute;
+  z-index: 1;
+  box-shadow: 0 3px 16px #27566215;
+  background: #fffef5ee;
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 9px 13px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.overview-weather {
+  top: 16px;
+  left: 16px;
+}
+.overview .overview-grid {
+  right: 16px;
+  top: 16px;
+  background: #fffef5;
+}
+.overview .overview-grid[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+}
+.overview-key {
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+  font-weight: 540;
+  pointer-events: none;
+}
+.overview-side {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 20px;
+  min-height: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.overview-issues {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+.overview-issues b {
+  margin-bottom: 7px;
+}
+.overview-issues > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 108px;
+  overflow: auto;
+}
+.overview-issues button {
+  max-width: 100%;
+  background: #ffefd1;
+  color: #8b4513;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.overview-issues button[aria-pressed="true"] {
+  background: #a33c23;
+  color: white;
+}
+.overview-pick {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 640;
+}
+.overview-pick select {
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  margin: 6px 0 12px;
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid #a3ccc4;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px;
+}
+.overview-status {
+  flex-wrap: wrap;
+  font-size: 20px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.overview-status span {
+  font-size: 14px;
+  color: var(--teal);
+  font-weight: 660;
+}
+.observation-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.observation-facts span {
+  padding: 6px 9px;
+  font-size: 13px;
+  font-weight: 620;
+  border-radius: 9px;
+  background: #e0f1e8;
+  color: #155449;
+}
+.observation-facts span[data-alert="true"] {
+  background: #ffead2;
+  color: #924619;
+}
+.observation-position {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0;
+}
+.overview-side .wide {
+  margin-top: 8px;
+}
+.overview-side h3 {
+  font-size: 15px;
+  margin: 19px 0 10px;
+}
+.overview-side p,
+.observation-trail p,
+.shelf .observation-trail p {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.6;
+  margin: 6px 0;
+}
+.observation-trail {
+  margin-top: 9px;
+}
+.observation-event {
+  padding: 11px;
+  background: #f2f6ee;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-top: 7px;
+}
+.observation-event b {
+  display: block;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.object-observation summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 670;
+}
+.overview-rule summary,
+.overview-near button {
+  color: var(--teal);
+  font-weight: 660;
+  cursor: pointer;
+  font-size: 13px;
+}
+.overview-near {
+  font-size: 13px;
+}
+.overview-near button {
+  padding: 6px;
+}
+.object-observation .observation-event {
+  background: #fff;
+}
+html[data-layout="portrait"] .overview {
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+}
+html[data-layout="portrait"] .overview header {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 8px;
+  padding: 8px 12px;
+}
+html[data-layout="portrait"] .overview h2 {
+  font-size: 15px;
+  justify-self: end;
+  margin: 0;
+  max-width: 100%;
+}
+html[data-layout="portrait"] .overview .action {
+  padding-inline: 10px;
+  font-size: 13px;
+  min-height: 36px;
+}
+html[data-layout="portrait"] .observation-speed {
+  justify-content: flex-end;
+  gap: 5px;
+}
+html[data-layout="portrait"] .overview-clock {
+  font-size: 13px;
+  gap: 4px;
+}
+html[data-layout="portrait"] .overview-layout {
+  grid-template-columns: 1fr;
+  grid-template-rows: min(42dvh, 480px) minmax(0, 1fr);
+}
+html[data-layout="portrait"] .overview-side {
+  padding: 14px 16px;
+}
+html[data-layout="portrait"] .inspecting:not(.clean):has(.object-observation[open]) > .scene {
+  height: calc(100% - var(--shelf-height) + 44px);
+}
+html[data-layout="portrait"] .inspecting:not(.clean):has(.object-observation[open]) {
+  background: #43bad1;
+}
+html[data-layout="portrait"] .overview-weather {
+  top: 7px;
+  left: 7px;
+  font-size: 11px;
+  padding: 6px 9px;
+}
+html[data-layout="portrait"] .overview .overview-grid {
+  top: 7px;
+  right: 7px;
+  padding: 6px 9px;
+  font-size: 12px;
+  min-height: 30px;
+}
+html[data-layout="portrait"] .overview-key {
+  bottom: 5px;
+  font-size: 11px;
+  padding: 5px 8px;
+}
+html[data-layout="portrait"] .island-plan {
+  height: calc(100% - 35px);
+  inset: 20px 0 15px;
+}
+html[data-layout="portrait"] .overview-issues {
+  padding-bottom: 9px;
+  margin-bottom: 10px;
+}
+html[data-layout="portrait"] .overview-issues > div {
+  flex-wrap: nowrap;
+  max-height: 58px;
+}
+@media (max-width: 370px) {
+  .overview header svg {
+    display: none;
+  }
+  .overview .observation-speed button.action {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .overview .overview-clock {
+    font-size: 12px;
+  }
+}
+@media (max-width: 920px), (max-height: 560px) {
+  html[data-layout="landscape"] .overview {
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    padding: var(--top) var(--right) var(--bottom) var(--left);
+  }
+  html[data-layout="landscape"] .overview header {
+    padding: 6px 11px;
+    gap: 10px;
+  }
+  html[data-layout="landscape"] .overview h2 {
+    font-size: 16px;
+  }
+  html[data-layout="landscape"] .overview-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(246px, 40%, 326px);
+  }
+  html[data-layout="landscape"] .overview-side {
+    padding: 12px;
+  }
+  html[data-layout="landscape"] .overview-grid,
+  html[data-layout="landscape"] .overview-weather {
+    top: 6px;
+    font-size: 12px;
+    min-height: 32px;
+    padding: 6px 8px;
+  }
+  html[data-layout="landscape"] .overview-key {
+    bottom: 5px;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+}
