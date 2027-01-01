@@ -148,7 +148,7 @@ export function AIModelPicker({
       let latest = catalog;
       if (provider) {
         try {
-          latest = await readCatalog(provider.name, request.signal);
+          latest = await readCatalog(provider.name, request.signal, true);
           if (!request.signal.aborted) setCatalog(latest);
         } catch {
           if (!account) throw Error("目录暂不可用，可手填模型 ID。");
