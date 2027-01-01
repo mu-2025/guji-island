@@ -47,6 +47,27 @@ function Settings({ g, e }: Props) {
         {preview.notes.map((x, i) => (
           <p key={i}>{x}</p>
         ))}
+        {preview.impacts.length > 0 && (
+          <table className="lift-impact">
+            <caption>共用电池的其他变化</caption>
+            <thead>
+              <tr>
+                <th scope="col">对象</th>
+                <th scope="col">原设置</th>
+                <th scope="col">新设置</th>
+              </tr>
+            </thead>
+            <tbody>
+              {preview.impacts.map((change) => (
+                <tr key={change.id}>
+                  <th scope="row">{change.name}</th>
+                  <td>{change.before}</td>
+                  <td>{change.after}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         {error && <p role="alert">{error}</p>}
         <div className="split">
           <Button
@@ -258,7 +279,14 @@ export function LiftEditor({ g, e }: Props) {
           ? "高于设定行程，下降后再启动。"
           : levelOf(e) >= c.limit - 1e-8
             ? "到顶了。试试把动力分给另一座升降台。"
-            : "把 " + e.data.mass + " kg 的物件抬高到 " + c.limit + " m，试试不消耗电池。"}{" "}
+            : "把 " +
+              e.data.mass +
+              " kg 的物件抬到 " +
+              c.limit +
+              " m。" +
+              (motors(g.w).some((m) => m.kind === "wheel")
+                ? "试试让升降台不用电池。"
+                : "先预演，看看用多少电。")}{" "}
       </p>
       <div className="lift-controls">
         {!g.speed && (

@@ -56,6 +56,35 @@
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
+.lift-impact {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 12px 0;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lift-impact caption {
+  font-weight: 690;
+  text-align: left;
+  margin-bottom: 6px;
+}
+.lift-impact th,
+.lift-impact td {
+  padding: 6px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.lift-impact thead th {
+  font-size: 12px;
+  color: var(--dim);
+}
+.lift-impact tr > :last-child {
+  background: #e6f6ec;
+  color: #12584f;
+  font-weight: 680;
+}
 .lift-meters span {
   background: #e4f4ea;
   border-radius: 10px;

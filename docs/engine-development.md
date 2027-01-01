@@ -16,11 +16,12 @@ pnpm build:habitat
 
 ## 从哪些任务开始
 
-先查[系统地图](systems.md)，确认主要修改位置和数据来源。再看[并行任务草案](parallel-work.md)，选择能独立验证的范围。原 Issue 保留完整玩法的验收条件，草案里的字母仅用于讨论。
+先查[系统地图](systems.md)，确认主要修改位置和数据来源。按[总任务 #57](https://github.com/mu-2025/guji-island/issues/57)中的开放 Issue 确认范围。[首轮拆分草案](parallel-work.md)留作接口设计参考，开始前先跑已有场景。
 
 - 执行结果见 [#116](https://github.com/mu-2025/guji-island/pull/116)，有限供给可用[无风之夜](living-world.md#无风之夜)复验。
 - [#59](https://github.com/mu-2025/guji-island/issues/59) 可在短局查看[已记录的原因](world-service.md#从同一快照重试)，用不同优先级对比两个快照副本。
-- [#61](https://github.com/mu-2025/guji-island/issues/61) 保留自由试玩。先验证玩家能否解释一次意外、主动改出新规则，再扩大模拟范围。后续依赖见[各 Issue 的拆分建议](parallel-work.md#对已有-issue-的拆分建议)。
+- [#61](https://github.com/mu-2025/guji-island/issues/61) 的自由试玩继续观察玩家是否会主动创造新规则。可使用[开场和匿名空表](playtest-guide.md)。自动回归只验证机制。
+- 正式游戏从「我的世界 → 新建」进入果摊、果园、翼片或升降台。要对照多个系统共用一份库存，先跑[最后两份电](world-service.md#最后两份电)，再按下表定位。
 
 ## 系统与协议
 
@@ -36,8 +37,12 @@ pnpm build:habitat
 | 下雨点灯、碰撞触发机关 | 条件与调度 · [任务和关系](../src/engine/living/programs.ts)、[接触计算](../src/engine/living/physics.ts) | **法则**读取天气或接触事实。物理模块判断有没有碰撞，调度器判断是否触发 |
 | 风车转动，路灯亮起 | 动力与关系 · [物理计算](../src/engine/living/physics.ts)、[供电示例](../examples/habitat/scenes.ts) | **能力、法则**。具有 `windRotor` 属性的风车按风力计算功率，关系再读取功率。显式接线的端口通过[计量电路](world-service.md#短局的电力分配)竞争电量 |
 | 雨天作物生长、果实可吃 | 植物生态 · [生长与成熟](../src/engine/ecology.ts) | 内置生态按时间、天气与温度推进。**能力**查询成熟后的实际存量。玩家另加条件效果时再用**法则** |
+| 同一份原料给谁用 | 库存 · [能力与补给](../src/engine/living/abilities.ts)、[升降台](../src/engine/living/transmission.ts)、[配方](../src/engine/living/cultivation.ts)、[居民](../src/engine/living/ports.ts) | **能力、行动、反馈**。按顺序复核供给者、绑定、单位与余额。预演只在副本执行。查看实际完成的种植周期和居民回执 |
+| 跨岛重绑或换装 | 实例 · [玩法包](../src/engine/playsets.ts)、[部件](../src/engine/living/fittings.ts)、[传动绑定](../src/engine/living/hoist.ts) | **造物、能力**。换造型保留身份，拆下重装后重新选择。换岛按可用能力绑定目标，库存与经历留在原岛 |
 | 小熊发现食物或住处 | 居民观察 · [线索与记忆](../src/engine/living/perception.ts) | **能力、感知**。目标在岛上存在，不保证居民知道它。先看视野、遮挡、气味和历史线索 |
 | 居民选目标、寻路与避险 | 居民决策 · [选择与路径](../src/engine/living/brain.ts) | **感知、行动**。策略从当前合法候选中选择，引擎保留紧急避险与路径控制 |
+| 取桶途中改道或竞争后换目标 | 居民目标 · [任务](../src/engine/living/missions.ts)、[候选](../src/engine/living/decisions.ts)、[经历](../src/engine/living/experience.ts) | **感知、行动、反馈**。预演和选择不扣库存。近期经历来自真实结算，有数量和有效期限制 |
+| 在俯视图追查三维中的停机 | 只读观察 · [地形与足迹](../src/engine/observation.ts)、[俯视图](../src/ui/Overview.tsx) | **感知、反馈**。按同一世界分钟和事件编号查证。切换视图不结算，历史快照只读 |
 | 两只小熊争同一份食物 | 执行与结算 · [行动结算](../src/engine/living/settlement.ts) | **行动、能力、反馈**。先共同观察，再逐个复核占位、距离和库存。实际扣减后才返回 `consumed` |
 | 指令捕食、追逐中断 | 指定目标任务 · [捕食](../src/engine/living/hunt.ts)、[世界推进](../src/engine/rules.ts) | **行动、反馈**。追到与吃掉是两个事实。捕食有独立任务和足迹，不套用自主居民的单步回执 |
 | 雨滴、积雪、环境音与提示 | 表现层 · [场景](../src/art/stage.ts)、[声音](../src/audio/mix.ts)、[天气面板](../src/ui/Weather.tsx) | 画面与声音读取环境。雨声不是居民的感知输入，画面变化也不能代替行动反馈 |
@@ -51,7 +56,7 @@ pnpm build:habitat
 2. **物件路径。** 关系检查 `sky.weather`。值等于 `rain` 时临时点亮 `porch.lit`。转晴后释放覆盖。如果只希望改变雨天点灯条件，改关系即可，不改天气演化或灯的造型。
 3. **居民路径。** 自主居民的基础决策读取天气，在 `rain` 和 `storm` 下产生避雨需求。感知模块提供附近或记忆中的庇护所线索。居民在合法目标中选择，结算模块核对行动是否受阻、是否到达。天气是世界状态，当前 `Observation` 不直接包含天气字段。
 
-[世界推进](../src/engine/rules.ts)先调度关系，再算物理，随后推进生态和居民。自然天气切换发生在生态阶段，因此关系可能在下一步才读到新天气。排查时对照世界分钟和执行顺序，不以画面帧数判断。
+[世界推进](../src/engine/rules.ts)先调度关系，再算物理、补货、接线供电及传动，随后推进生态和居民。自然天气切换发生在生态阶段，因此关系可能在下一步才读到新天气。排查时对照世界分钟和执行顺序，不以画面帧数判断。
 
 **离线复验**　运行 `pnpm check:contracts`。测试使用一只不急于进食的小熊、三格外的小屋和默认关闭的灯。晴天不避雨，降雨后灯亮，小熊先移动后到达。放晴时灯恢复原状。换成暴风雨，居民仍有避雨需求，但只匹配 `rain` 的灯不亮。没有小屋的对照场景中，灯仍会亮，居民不能报告到达该屋。
 
