@@ -1,7 +1,9 @@
 import unittest
 from pathlib import Path
 
-from scripts.check_pr import check
+from unittest.mock import patch
+
+from scripts.check_pr import check, main
 
 
 class DescriptionTests(unittest.TestCase):
@@ -59,3 +61,53 @@ class DescriptionTests(unittest.TestCase):
         self.assertFalse(check("", ["pnpm-lock.yaml"], "dependabot[bot]"))
         self.assertTrue(check("", ["src/engine/game.ts"], "dependabot[bot]"))
         self.assertTrue(check("", ["package.json"], "contributor"))
+
+    @patch("scripts.check_pr.subprocess.run")
+    @patch("scripts.check_pr.verify")
+    @patch("scripts.check_pr.subprocess.check_output", return_value=b"src/ui/photo.css\0")
+    @patch("scripts.check_pr.output")
+    def test_create_gate(self, output, diff, verify, run):
+        args = ["--body-file", "pr.md", "--create", "Title"]
+        output.return_value = "abc"
+        with patch.object(Path, "read_text", return_value=self.scene):
+            with self.assertRaises(SystemExit):
+                main(args)
+            run.assert_not_called()
+            verify.assert_not_called()
+            output.side_effect = ["abc", "feature", "abc refs/heads/feature"]
+            main(args + ["--draft"])
+            self.assertIn("--draft", run.call_args.args[0])
+            self.assertEqual(run.call_args.kwargs["input"], self.scene)
+        run.reset_mock()
+        output.side_effect = None
+        with patch.object(Path, "read_text", return_value=self.docs):
+            with self.assertRaises(SystemExit):
+                main(args + ["--draft"])
+        run.assert_not_called()
+
+    @patch("scripts.check_pr.verify")
+    @patch("scripts.check_pr.subprocess.check_output", return_value=b"src/ui/photo.css\0")
+    @patch("scripts.check_pr.output")
+    def test_review_requires_matching_head_and_media(self, output, diff, verify):
+        import json
+        pr = dict(state="OPEN", baseRefName="main", headRefOid="abc", body=self.scene)
+        for head in ["def", "abc"]:
+            output.side_effect = [head, json.dumps(pr)]
+            with self.assertRaises(SystemExit):
+                main(["--review", "123"])
+        pr["body"] += "\nhttps://example.org/scene.mp4"
+        output.side_effect = ["abc", json.dumps(pr)]
+        main(["--review", "123"])
+
+
+class ClaimTests(unittest.TestCase):
+    def test_claim_handoff_and_release(self):
+        from scripts.sync_claim import changes
+        issue = dict(state="OPEN", assignees=["owner"], labels=[dict(name="可认领")])
+        self.assertEqual(changes(issue), ["--remove-label", "可认领", "--add-label", "已认领"])
+        issue["labels"] = [dict(name="待验收")]
+        self.assertFalse(changes(issue))
+        issue.update(assignees=[], labels=[dict(name="已认领")])
+        self.assertEqual(changes(issue), ["--remove-label", "已认领"])
+        issue["state"] = "CLOSED"
+        self.assertFalse(changes(issue))
