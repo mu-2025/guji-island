@@ -107,8 +107,12 @@ export function Laws({ g }: { g: Game }) {
         renderTools={(tools) => (
           <details className="law-advanced">
             <summary>高级设置</summary>
+            {tools}
+            {section("目标与玩法")}
+            {!g.book.goal && <IslandGoalPanel g={g} />}
+            <PlaysetButton g={g} />
             {lite ? (
-              <Button wide onClick={() => g.panel("species")}>
+              <Button wide variant="pale" onClick={() => g.panel("species")}>
                 打开造物库 <ArrowRight size={17} />
               </Button>
             ) : (
@@ -118,9 +122,6 @@ export function Laws({ g }: { g: Game }) {
                 <ArrowRight size={17} />
               </Button>
             )}
-            {!g.book.goal && <IslandGoalPanel g={g} />}
-            {tools}
-            <PlaysetButton g={g} />
             {g.w.laws.length > 0 && section("脚本法则")}
             {g.w.laws
               .slice()

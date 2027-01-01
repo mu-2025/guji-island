@@ -126,7 +126,9 @@ function App() {
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     if (g.tab) {
-      const launcher = document.querySelector<HTMLButtonElement>(`.playfield [data-panel="${g.tab}"]`);
+      // The map preview opens from My Worlds and closes directly to the island.
+      const origin = g.tab === "map" ? "worlds" : g.tab;
+      const launcher = document.querySelector<HTMLButtonElement>(`.playfield [data-panel="${origin}"]`);
       if (keyboardPanel.current === g.tab && launcher &&
           !document.activeElement?.matches("input, textarea, select, [contenteditable=true]")) {
         document.querySelector<HTMLButtonElement>(".pane-head .fold")?.focus({ preventScroll: true });

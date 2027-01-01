@@ -508,3 +508,19 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
   width: 32px;
   padding: 0;
 }
+
+.study-more {
+  margin-block: 12px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.island-capacity summary, .map-preview summary, .engine-copy summary, .observation-position summary {
+  cursor: pointer;
+  color: var(--jade);
+  padding-block: 8px;
+  line-height: 1.5;
+}
+.map-preview summary, .engine-copy summary {
+  font-size: 14px;
+  font-weight: 650;
+}

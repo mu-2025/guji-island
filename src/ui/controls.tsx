@@ -45,7 +45,7 @@ export const labels: Record<Tab, string> = {
   laws: "世界法典",
   events: "世界足迹",
   timeline: "时光分支",
-  detail: "查看实体",
+  detail: "查看详情",
   species: "造物库",
   log: "和咕叽的对话",
   worlds: "我的世界",
