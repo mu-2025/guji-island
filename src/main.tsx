@@ -290,11 +290,8 @@ function App() {
             ? "这个世界在另一个标签页运行。请回到那里，或关闭它后刷新此页。"
             : g.error || "正在唤醒世界…"}
         </p>
-        {g.status !== "loading" && (
-          <Button onClick={() => location.reload()}>
-            重新打开
-          </Button>
-        )}
+        {g.cloud && g.status !== "loading" && <a href="/cloud/">返回云存档</a>}
+        {g.status !== "loading" && <Button onClick={() => location.reload()}>重新打开</Button>}
       </div>
     );
   return (
