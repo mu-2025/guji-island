@@ -2,9 +2,9 @@
 
 [首次构建与运行](../README.md) · [贡献指南](../CONTRIBUTING.md) · [接入 Agent 或 API](providers.md) · [主线构建与发布](releases.md)
 
-查阅[六类开放协议详解与代码示例](world-service.md#六类协议详解)，或从[引擎分层与首批任务](engine-development.md)查看开源迭代顺序、模块职责和本地验证入口。
+查阅[六类开放协议详解与代码示例](world-service.md#六类协议详解)，或从[引擎开发指南](engine-development.md)查看模块职责和本地验证入口。
 
-[系统职责与依赖](systems.md) · [并行任务草案与 Issue 对照](parallel-work.md)
+[系统职责与依赖](systems.md)
 
 ## 核对正在运行的版本
 
@@ -33,9 +33,9 @@
 
 [生物与法则实验场](living-world.md)介绍当前实现、能力范围和回测方法。执行 `pnpm build:habitat` 后可离线打开 `builds/habitat/index.html`。运行 `node scripts/build.mjs && node scripts/check-living.mjs --report` 导出本机合成回测明细。
 
-## 设计提案
+## 风车示例
 
-[造物、指令与世界法则](creation-and-causality.md)讨论造型、临时任务和长期因果关系的边界。可在浏览器单独打开[风车实验](../examples/windmill.html)，逐步验证指令到期、停用法则和手动控制的结果。
+可在浏览器单独打开[风车实验](../examples/windmill.html)，逐步验证指令到期、停用法则和手动控制的结果。
 
 ## 开发循环
 
