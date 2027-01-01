@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { execFileSync } from "node:child_process";
 
@@ -81,7 +82,11 @@ export default defineConfig(({ mode }) => ({
     mode === "lite" && {
       name: "island-lite",
       transformIndexHtml(html) {
+        // Static hosts may serve just the entry page and its compiled assets.
+        const file = new URL("./src/bridge/ai-models.json", import.meta.url);
+        const catalog = JSON.stringify(JSON.parse(readFileSync(file, "utf8"))).replaceAll("<", "\\u003c");
         return html
+          .replace("</head>", () => `<script id="ai-models" type="application/json">${catalog}</script>\n  </head>`)
           // Only the official release job fills this slot, after verifying the ZIP.
           .replace("</body>", "<!-- guji:site-analytics -->\n  </body>")
           .replace("咕叽岛·造物计划 |", "咕叽岛·造物计划 · 轻量版 |")

@@ -157,7 +157,7 @@ python3 guji_island.py
 
 轻量版的 AI 配置由 [browserAI](../src/bridge/browserAI.ts) 管理。接口、模型和密钥一起用 Web Crypto 加密后作为一个条目写入，明文密钥不进入游戏状态或世界备份。验证时使用隔离端口、合成档案和模拟密钥。测试保存、刷新、切换服务商和档案、清除 AI 及导入导出，确认没有自动调用模型。
 
-[模型目录](../public/ai-models.json)随静态站点提供。使用 [Models.dev](https://models.dev/api.json) 的公开元数据文件运行 `node scripts/update-model-catalog.mjs 数据文件路径`，核对各平台的文本模型 ID、兼容性和发布日期后提交目录。目录不包含密钥或账号数据。刷新按钮重新验证同源目录，有密钥时再合并服务商返回的列表。
+[模型目录](../src/bridge/ai-models.json)以 JSON 数据块随轻量版首页提供。使用 [Models.dev](https://models.dev/api.json) 的公开元数据文件运行 `node scripts/update-model-catalog.mjs 数据文件路径`，核对各平台的文本模型 ID、兼容性和发布日期后提交目录。目录不包含密钥或账号数据。刷新按钮重新验证同源目录，有密钥时再合并服务商返回的列表。
 
 ## 存储和内存回归检查
 

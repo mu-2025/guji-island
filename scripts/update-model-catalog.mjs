@@ -31,6 +31,6 @@ for (const [name, provider, family] of [
   catalog[name] = Object.fromEntries(entries);
 }
 await writeFile(
-  new URL("../public/ai-models.json", import.meta.url),
+  new URL("../src/bridge/ai-models.json", import.meta.url),
   JSON.stringify(catalog, null, 2) + "\n",
 );

@@ -29,7 +29,7 @@ async (page) => {
     const unexpected = [];
     await test.route("**/*", async (route) => {
       const req = route.request();
-      if (req.url() === base + "ai-models.json") {
+      if (req.url() === base && req.resourceType() === "fetch") {
         directories++;
         if (
           req.headers().authorization ||
@@ -39,7 +39,8 @@ async (page) => {
         )
           throw Error("Private data in directory request");
         return route.fulfill({
-          json: { OpenAI: { "catalogue-model": "2025-10-01", alpha: "2025-01-01" } },
+          contentType: "text/html",
+          body: '<script id="ai-models" type="application/json">{"OpenAI":{"catalogue-model":"2025-10-01","alpha":"2025-01-01"}}</script>',
         });
       }
       if (req.url().startsWith(base) && req.method() === "GET") return route.continue();
@@ -71,6 +72,9 @@ async (page) => {
     if (names.join(",") !== "OpenAI,Claude,Gemini,DeepSeek,Kimi,智谱")
       throw Error("Unexpected providers: " + names);
     await button("OpenAI").click();
+    await button("展开模型列表").click();
+    if ((await options.count()) < 3 || directories || calls) throw Error("Missing embedded directory");
+    await model.press("Escape");
     await lookup.click();
     await test.getByRole("listbox").waitFor();
     if (calls || !directories || (await options.allTextContents()).join(",") !== "catalogue-model,alpha")
