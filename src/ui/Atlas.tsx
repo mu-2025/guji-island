@@ -3,6 +3,7 @@ import { ModelHealth } from "./ModelHealth";
 import { AbilityEditor } from "./AbilityEditor";
 import { Orchard } from "./Orchard";
 import { ResidentGoal } from "./ResidentGoal";
+import { Observation } from "./Overview";
 import { semanticView } from "../engine/living/semantics";
 import { refit, refitOffer } from "../engine/living/refit";
 import { travelMode } from "../engine/living/groups";
@@ -21,6 +22,7 @@ import {
   Feather,
   Flower2,
   Focus,
+  Scan,
   House,
   LandPlot,
   Leaf,
@@ -271,9 +273,10 @@ function display(key: string, v: Scalar) {
   if (key === "locomotion" && v === "fly") return "飞行";
   if (typeof v === "boolean") return v ? "是" : "否";
   if (typeof v === "string") return v;
+  if (key === "hunger") return String(Math.ceil(v));
   return ["growth", "nectar"].includes(key)
     ? Math.round(v * 100) + "%"
-    : (["energy", "hunger", "joy", "vigor"].includes(key)
+    : (["energy", "joy", "vigor"].includes(key)
         ? Math.round(v)
         : Math.round(v * 1000) / 1000
       ).toString();
@@ -348,6 +351,9 @@ export function Detail({ g }: { g: Game }) {
           </small>
         </div>
         <Btn icon={Focus} label={"定位 " + e.name} cls="ghost" fire={() => g.stage?.focus(e.id)} />
+        {visible(e) && (
+          <Btn icon={Scan} label={"俯视 " + e.name} cls="ghost" fire={() => g.openOverview()} />
+        )}
       </div>
       <div className="pills">
         <span>{mood(e)}</span>
@@ -365,6 +371,7 @@ export function Detail({ g }: { g: Game }) {
         <ArrowRight size={16} />
       </Button>
       {s.source && <ModelHealth g={g} id={e.id} />}
+      {g.fromOverview && visible(e) && <Observation g={g} e={e} />}
       {e.port?.profile.mission && <ResidentGoal g={g} e={e} />}
       {e.port?.plot && <Orchard key={e.port.binding} g={g} e={e} />}
       {offer && (
@@ -435,6 +442,7 @@ export function Detail({ g }: { g: Game }) {
         </div>
       )}
       <AbilityEditor key={e.id} e={e} g={g} />
+      {!g.fromOverview && visible(e) && <Observation g={g} e={e} />}
       <div className="options">
         <button
           disabled={!free}

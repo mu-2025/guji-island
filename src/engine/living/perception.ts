@@ -164,11 +164,12 @@ export function reach(v: MapView, start: number) {
   };
 }
 
+export const sightLimit = (e: Entity) => cap(num(e, "sight", 4.5), 0.1, 18);
 export function observe(w: World, e: Entity, v: MapView) {
   const { h, nodes } = v,
     start = index(h, e),
     old = e.mind;
-  const sight = cap(num(e, "sight", 4.5), 0.1, 18),
+  const sight = sightLimit(e),
     smell = cap(num(e, "smell", 1), 0, 4);
   const known: Clue[] = [];
   const visited = old?.visited.slice() ?? [];
