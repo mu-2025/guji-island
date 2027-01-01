@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ChevronDown,
@@ -28,6 +28,7 @@ import { Button } from "./primitives/functional";
 import { Highlight } from "./primitives/Highlight";
 import { Suggestion } from "./Learning";
 import { Listen } from "./Reader";
+import { hasOriginal } from "../engine/storage";
 import { SavedVoice } from "./VoiceTracks";
 import animation from "./guji-home.webp";
 import still from "./guji-still.webp";
@@ -107,6 +108,17 @@ function Turn({
     !g.notes.page?.items.some(n=>n.kind==="paint" && n.take===item.take);
   const [expanded, expand] = useState(false);
   const [original, showOriginal] = useState(false);
+  const [stored, setStored] = useState<string>();
+  useEffect(() => {
+    const key = item.recording;
+    if (!key) return;
+    let closed = false;
+    void hasOriginal(key).catch(() => false).then((present) => {
+      if (!closed) setStored(present ? key : undefined);
+    });
+    return () => { closed = true; };
+  }, [item.recording, g.voiceRevision]);
+  const availableVoice = stored && stored === item.recording;
   const turn = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (!expanded && !original) return;
@@ -151,7 +163,7 @@ function Turn({
             回放
           </button>
         )}
-        {!lite && item.recording && (
+        {availableVoice && (
           <button aria-expanded={original} onClick={() => showOriginal(!original)}>
             <Volume2 size={14} />
             原声
@@ -185,7 +197,7 @@ function Turn({
           </button>
         )}
       </div>
-      {!lite && original && item.recording && <SavedVoice g={g} id={item.recording} />}
+      {original && availableVoice && <SavedVoice g={g} id={stored} />}
       {expanded && <Suggestion g={g} item={item} />}
       <div className="guji-message">
         <img src={still} alt="咕叽" />

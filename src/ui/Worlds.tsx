@@ -657,7 +657,7 @@ export function Worlds({ g }: { g: Game }) {
                   <small>只保存在本机这座岛，可更正、暂停或忘掉</small>
                 </span>
               </SettingsButton>
-              <DictationSetting disabled={g.recording} />
+              <DictationSetting disabled={g.recording} keep={g.keepDictation} />
               {lite && <AISettings g={g} panel />}
               <div className="setting-row setting-toggle">
                 <b>显示中文翻译</b>
@@ -667,7 +667,7 @@ export function Worlds({ g }: { g: Game }) {
                   onCheckedChange={g.toggleChinese}
                 />
               </div>
-              {!lite && <VoicePrivacy g={g} />}
+              <VoicePrivacy g={g} />
             </div>
           </section>
           <section className="setting-group" aria-labelledby="settings-display">
