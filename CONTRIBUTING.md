@@ -8,6 +8,24 @@
 
 引擎开发者可先看[模块分工与可独立领取的任务](docs/engine-development.md)。协议回归运行 `pnpm check:contracts`，无需外部服务。
 
+## 报告和认领 Issue
+
+发现问题可以直接让 Agent 提报。先搜已有 Issue 和 PR，重复问题补充到原帖。新问题按模板写明版本、最小复现、预期和实际结果，只使用可公开的合成样例。提报人无需负责修复。
+
+按要交付的内容选模块。通常选一个，两边都要改才双标。综合跟踪、纯文档等无需硬套模块。点击模块查看可认领任务。
+
+| 模块 | 适合谁 | 典型任务 |
+| --- | --- | --- |
+| [产品](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A产品+label%3A可认领+no%3Aassignee) | 喜欢打磨产品体验、表单和交互流程的人 | 对话和语音、设置、供电面板、编辑器的修改确认 |
+| [游戏](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A游戏+label%3A可认领+no%3Aassignee) | 喜欢打磨游戏表现、动效和可视化的人 | 场景与角色反馈、岛上事件时间线、重试结果对比 |
+
+[可认领](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A可认领+no%3Aassignee) · [我负责的](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+assignee%3A%40me) · [待验收](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A待验收)
+
+1. **选任务**。P0 优先，P1 近期，P2 可延后。优先级不改变认领范围。只直接接手标有「可认领」的任务。「仅调研」只开放调研，「等待依赖」暂缓开发。其他任务先在原帖确认范围。
+2. **认领**。确认没有负责人和在做的 PR，再将自己加入 Assignees。Agent 代办时填委托人的 GitHub 账号。工作流会同步「已认领」并移除「可认领」。例如本人可运行 `gh issue edit 123 --add-assignee @me`。刷新核对账号和标签，若同时有人接手，先在原帖协调。无权限时在原帖申请分配。
+3. **交接**。换人时先加入接手人再移除自己。放回任务时留下进度和未完成项，移除最后一位负责人后，工作流会撤下「已认领」。确认继续开放的任务由交接人补回「可认领」。
+4. **验收**。PR 关联对应 Issue。需要合入后复验时，把「已认领」换成「待验收」，保留负责人并写明验证方法，通过后关闭。
+
 ## 按影响分级
 
 先读[产品原则](PRODUCT.md)，涉及界面、交互或 3D 时再看[设计规范](DESIGN.md)。一个 PR 解决一个问题，按最高影响选一级。**分级只决定要验证什么，不增加审批人。**
@@ -40,7 +58,7 @@
 
 有可见变化时改用 `预览：静态` 或 `预览：动态`，紧接着粘贴 GitHub 附件、Markdown 图片或可访问的实测媒体链接。按[预览要求](DESIGN.md#pr-里展示什么)给出对比、尺寸或完整动作。涉及界面、渲染、布局和造物模型路径至少按 L1 核对，纯逻辑重构可注明无视觉变化的原因。改动游戏样式或图片素材时，即使目标是保持原样也要附图。L2/L3 加一行 `范围：…`，L3 再加 `回退：…`。字段可用中英文冒号，内容写在同一行，详细结果可以另起段落。
 
-`island-pr` 在 PR 打开、更新提交、编辑正文或转为待评审时检查格式、关键路径分级和预览引用。仅改正文无需重新推代码。检查不会下载附件或评价画面，提交者需确认内容真实、可见且对应最新实现。存档、沙箱和发布等[关键路径](scripts/check_pr.py)按 L3 检查。仅更新依赖清单或工作流的 Dependabot PR 自动识别，仍需通过构建和测试。可用 `python3 scripts/check_pr.py --body-file checks/pr.md --base origin/main` 在本地检查已提交的分支与正文草稿。
+`island-pr` 在 PR 打开、重新打开、更新提交或编辑时检查格式、关键路径分级和预览引用。仅改正文无需重新推代码。检查不会下载附件或评价画面，提交者需确认内容真实、可见且对应最新实现。存档、沙箱和发布等[关键路径](scripts/check_pr.py)按 L3 检查。仅更新依赖清单或工作流的 Dependabot PR 自动识别，仍需通过构建和测试。草稿转为待评审不会再次触发检查。
 
 ## 自动上传预览
 
@@ -85,6 +103,18 @@ pnpm build:lite
 ```
 
 以上检查使用模拟接口和合成数据，无需登录模型服务。修改界面请用独立测试档案核对横屏、竖屏及小屏，说明实际验证范围。涉及存档时，验证刷新、导出和导入副本。不要用真实玩家数据复现。
+
+提交代码后、创建 PR 前，将正文放入本地忽略的 `checks/pr.md`，运行 `python3 scripts/check_pr.py --body-file checks/pr.md --base origin/main`。需要先创建草稿上传预览时，补齐后再校验。Fork 开发者使用最新的 `upstream/main` 作为基准。
+
+合并前在已验证的开发分支上用实际编号复查当前提交和远端正文。若提交不同或合入新主线，更新分支并重新运行本地测试和构建。仅编辑说明时复查正文和预览即可。
+
+```sh
+mkdir -p checks
+gh pr view 123 --json headRefOid,body \
+  --jq "if .headRefOid == \"$(git rev-parse HEAD)\" then .body else error(\"PR 与本地 HEAD 不一致\") end" \
+  > checks/pr-review.md &&
+  python3 scripts/check_pr.py --body-file checks/pr-review.md --base origin/main
+```
 
 ## 提交和合并
 

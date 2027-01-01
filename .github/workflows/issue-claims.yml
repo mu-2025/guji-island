@@ -1,0 +1,39 @@
+name: Issue 认领
+on:
+  issues:
+    types: [opened, assigned, unassigned, reopened]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: issue-claims-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 按最新负责人同步认领标签
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          # 重新读取，避免快速转交时按旧事件释放任务。
+          issue=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE")
+          [[ $(jq -r .state <<< "$issue") == open ]] || exit 0
+          labels=$(jq -r '.labels[].name' <<< "$issue")
+          has() { grep -Fxq "$1" <<< "$labels"; }
+          changes=()
+          if jq -e '.assignees | length > 0' <<< "$issue" >/dev/null; then
+            has 可认领 && changes+=(--remove-label 可认领)
+            if ! has 已认领 && ! has 待验收; then
+              changes+=(--add-label 已认领)
+            fi
+          elif has 已认领; then
+            changes+=(--remove-label 已认领)
+          fi
+          if (( ${#changes[@]} )); then
+            gh issue edit "$ISSUE" --repo "$GITHUB_REPOSITORY" "${changes[@]}"
+          fi
