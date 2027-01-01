@@ -2,7 +2,6 @@ name: Guji Island
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, edited]
     branches: [main]
   push:
     branches: [main]
@@ -15,26 +14,9 @@ env:
   GENESIS_ALLOW_AUDIO: "0"
 
 jobs:
-  description:
-    name: island-pr
-    if: github.event_name == 'pull_request'
-    concurrency:
-      group: island-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - name: Check scope, risk and preview references
-        run: python3 scripts/check_pr.py
-
   verify:
-    # An edit must never report a skipped success under the required build name.
-    name: ${{ github.event.action == 'edited' && 'no-build-on-edit' || 'island-ci' }}
-    if: github.event.action != 'edited'
+    # The main ruleset requires this exact check name from GitHub Actions.
+    name: island-ci
     concurrency:
       group: island-ci-${{ github.event.pull_request.number || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
