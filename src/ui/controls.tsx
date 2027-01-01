@@ -1,5 +1,6 @@
 import { onLightning } from "../audio/mix";
 import { SoundButton } from "./Sound";
+import { ShortcutsButton } from "./ShortcutHelp";
 import { lite } from "../edition";
 import {
   type LucideIcon,
@@ -340,6 +341,7 @@ export function Top({ g }: { g: Game }) {
       </div>
       <div className="actions shell">
         <SoundButton />
+        <ShortcutsButton />
         <Btn
           icon={HelpCircle}
           label="游玩指南"
