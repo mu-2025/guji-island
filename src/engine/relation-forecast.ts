@@ -1,29 +1,29 @@
 import type { Charge, PowerBill } from "../contracts/electricity";
 import type { Output } from "../contracts/relations";
+import { storedFreshness } from "./island-goals";
 import {
-  afterGoalEdit,
-  afterGoalMinute,
-  expectation,
-  goalRows,
-  readValue,
-  shortfall,
-  storedFreshness,
-  tracking,
-  type IslandGoal,
-} from "./island-goals";
+  compareGoals,
+  futureClock,
+  stepTrial,
+  watchPreview,
+  windowMinutes,
+  type CurrentGoal,
+  type Difference,
+  type GoalDifference,
+  type Trial as BaseTrial,
+} from "./edit-forecast";
+export {
+  futureClock,
+  previewGoal,
+  windowMinutes,
+  type GoalDifference,
+  type Difference,
+} from "./edit-forecast";
 import { port } from "./living/electricity";
 import { outside } from "./living/programs";
 import { verifyRelation, type Ready } from "./relations";
-import { advance, editSnapshot } from "./rules";
-import { attr, clock, dayNo, num, one, visible, type Library, type World } from "./types";
+import { attr, num, one, visible, type Library, type World } from "./types";
 
-export type Difference = { label: string; before: string; after: string };
-export type GoalDifference = Difference & {
-  requirement: string;
-  beforeMet: boolean;
-  afterMet: boolean;
-  gap?: string;
-};
 export type Projection = {
   from: number;
   until: number;
@@ -33,7 +33,6 @@ export type Projection = {
   goals?: GoalDifference[];
 };
 export type Outlook = Projection & { atGoal?: Projection };
-export const windowMinutes = 30;
 const statuses: Record<Charge["reason"], string> = {
   running: "工作中",
   disconnected: "未接线",
@@ -46,9 +45,7 @@ const statuses: Record<Charge["reason"], string> = {
   yielded: "未分到电",
 };
 type Line = { id: string; field: Output; name: string };
-type Trial = {
-  world: World;
-  goal?: IslandGoal;
+type Trial = BaseTrial & {
   working: Map<string, number>;
   arrived: Map<string, number>;
   bill?: PowerBill;
@@ -59,27 +56,14 @@ function label(w: World, id: string) {
   if (!e) return id;
   return w.entities.some((q) => q.id !== id && q.name === e.name) ? e.name + " · " + id : e.name;
 }
-// A local projection only needs the current observation. Never carry a
-// snapshot key, an earlier attempt or recorded evidence into a worker.
-export function previewGoal(goal?: IslandGoal): IslandGoal | undefined {
-  if (!goal || !tracking(goal)) return;
-  const { start, due, criteria, lost, homeSince } = goal;
-  return { version: 1, origin: "preview", start, due, criteria, lost, homeSince };
-}
-function trial(w: World, goal?: IslandGoal): Trial {
-  return {
-    world: structuredClone(w),
-    goal: structuredClone(goal),
-    working: new Map(),
-    arrived: new Map(),
-  };
+function trial(initial: BaseTrial): Trial {
+  return { ...initial, working: new Map(), arrived: new Map() };
 }
 
 function run(t: Trial, lib: Library, lines: Line[], walkers: string[]) {
   const bills: PowerBill[] = [];
   const w = t.world;
-  advance(w, lib, [], undefined, undefined, undefined, bills);
-  afterGoalMinute(t.goal, w);
+  stepTrial(t, lib, { bills });
   t.bill = bills[0];
   for (const line of lines) {
     const key = line.id + "." + line.field;
@@ -94,10 +78,6 @@ function run(t: Trial, lib: Library, lines: Line[], walkers: string[]) {
       t.arrived.set(id, w.minute);
   }
 }
-export function futureClock(now: number, at: number) {
-  return (dayNo(at) === dayNo(now) ? "" : "次日 ") + clock(at);
-}
-
 function describe(w: World, plan: Ready, t: Trial) {
   const p = t.world.programs?.find((q) => q.id === plan.id);
   const bill = t.bill;
@@ -160,21 +140,6 @@ function freshness(t: Trial, id: string) {
   const e = one(t.world, id);
   const value = e && storedFreshness(e);
   if (typeof value === "number") return value;
-}
-
-function compareGoals(a: Trial, b: Trial): GoalDifference[] | undefined {
-  if (!a.goal?.result || !b.goal?.result || b.world.minute !== b.goal.due) return;
-  const original = goalRows(a.world, a.goal);
-  const start = b.goal.start;
-  return goalRows(b.world, b.goal).map(({ item, value, met }, i) => ({
-    label: item.label,
-    requirement: expectation(item),
-    before: readValue(item, original[i].value, start),
-    after: readValue(item, value, start),
-    beforeMet: original[i].met,
-    afterMet: met,
-    gap: shortfall(item, value),
-  }));
 }
 
 function report(
@@ -274,26 +239,11 @@ function report(
   return { from: w.minute, until: w.minute + span, rows, ...info, goals: compareGoals(a, b) };
 }
 
-// Only data needed to simulate the next minutes. A clock or a rule ID alone
-// does not identify a binding, battery balance or paused world snapshot.
-function observed(w: World) {
-  const { archive, operations, ...state } = w;
-  return JSON.stringify(state);
-}
-export function previewConsequences(
-  w: World,
-  lib: Library,
-  ready: Ready,
-  currentGoal?: () => IslandGoal | undefined,
-) {
+export function previewConsequences(w: World, lib: Library, ready: Ready, currentGoal?: CurrentGoal) {
   const plan = verifyRelation(w, ready);
-  const initial = observed(w);
-  const goal = previewGoal(currentGoal?.());
-  const initialGoal = JSON.stringify(goal);
+  const watch = watchPreview(w, currentGoal);
   const verify = (current: World) => {
-    if (w !== current || observed(current) !== initial) throw Error("世界或设备已改变，请重新预览。");
-    if (initialGoal !== JSON.stringify(previewGoal(currentGoal?.())))
-      throw Error("本岛目标已改变，请重新预览。");
+    watch.verify(current);
     return verifyRelation(current, plan);
   };
   if (w.laws.some((l) => l.on))
@@ -312,15 +262,10 @@ export function previewConsequences(
       const e = one(w, id);
       return e && outside(w, e);
     });
-  const due = goal?.due;
-  const within =
-    due !== undefined && due > w.minute && due <= w.minute + windowMinutes ? goal : undefined;
-  const a = trial(w, within),
-    b = trial(w, within);
-  const cn = "法则 · " + plan.name;
-  const ops = [structuredClone(plan.operation)];
-  editSnapshot(b.world, lib, { ops, origin: "control", cn, en: "", species: [], laws: [] }, cn);
-  afterGoalEdit(b.goal, b.world, w.minute, ops);
+  const { due } = watch;
+  const pair = watch.pair(lib, "法则 · " + plan.name, plan.operation);
+  const a = trial(pair.a),
+    b = trial(pair.b);
   const tick = () => {
     run(a, lib, lines, walkers);
     run(b, lib, lines, walkers);

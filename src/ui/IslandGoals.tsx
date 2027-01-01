@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, Circle, Flag, GitBranch, Pause, Play, Plus, X } from "lucide-react";
 import type { Game } from "../engine/game";
 import { causes } from "../engine/causes";
-import { clock, dayNo, stamp } from "../engine/types";
+import { clock, dayNo, one, stamp } from "../engine/types";
 import {
   choice,
   expectation,
@@ -178,6 +178,10 @@ function Scorecard({ g, goal }: Props & { goal: IslandGoal }) {
   const active = tracking(goal),
     finished = !!goal.result && !goal.stopped;
   const rows = goalRows(g.w, goal);
+  const lifts = rows.flatMap(({ item, value }) => {
+    const e = item.kind === "height" && typeof value === "number" && one(g.w, item.id);
+    return e ? [e] : [];
+  });
   const passed = rows.filter((row) => row.met).length;
   const left = goal.due - g.w.minute;
   const review = goal.stopped
@@ -318,6 +322,20 @@ function Scorecard({ g, goal }: Props & { goal: IslandGoal }) {
         </div>
       ) : (
         <>
+          {active &&
+            !g.speed &&
+            lifts.map((e) => (
+              <Button
+                key={e.id}
+                wide
+                variant="pale"
+                disabled={g.switching || g.startingBranch}
+                onClick={() => g.select(e.id)}
+              >
+                调整{e.name}
+                {g.w.entities.some((q) => q !== e && q.name === e.name) ? " · " + e.id : ""}的传动
+              </Button>
+            ))}
           {active && (
             <Button
               wide

@@ -14,7 +14,7 @@ import {
   type Ready,
 } from "../engine/relations";
 import { relationPhrase, withPriority } from "../engine/phrases";
-import type { Comparison } from "./project-relation";
+import type { Comparison } from "./project-edit";
 import { RelationOutlook, type Period } from "./RelationOutlook";
 import "./relation-workshop.css";
 
