@@ -97,9 +97,10 @@ async (page) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-only");
-  await dialog.locator("[name=remember]").uncheck();
-  await dialog.locator("input[type=checkbox][required]").check();
-  await button("启用 AI").click();
+  if (await dialog.getByRole("checkbox").count()) throw Error("Unexpected key settings checkbox");
+  await button("保存并启用").click();
+  await button("暂停 AI").waitFor();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   await send("Give it a scarf.");
   await button("回复").click();
   await send("Purple, please.");

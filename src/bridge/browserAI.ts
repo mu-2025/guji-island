@@ -1,5 +1,6 @@
 import { worldEndpoint, worldOutput, worldRequest, type Creation, type Study } from "../contracts/world";
 import { useSyncExternalStore } from "react";
+import { newest, type Catalog } from "./modelCatalog";
 import { lite } from "../edition";
 import study from "../../service/study.json";
 import limits from "../../service/limits.json";
@@ -23,7 +24,7 @@ function subscribe(fn: () => void) {
 export function useConnection() {
   return useSyncExternalStore(subscribe, () => connection);
 }
-function validateEndpoint(address: string): string {
+export function validateEndpoint(address: string): string {
   let url: URL;
   try {
     url = new URL(address.trim());
@@ -46,8 +47,7 @@ function validateEndpoint(address: string): string {
     // /models address from whichever form was filled in.
     if (url.pathname.endsWith("/models"))
       url.pathname = url.pathname.replace(/\/models$/, "/chat/completions");
-    else if (url.pathname.endsWith("/v1")) url.pathname += "/chat/completions";
-    else throw Error("请填写以 /v1、/chat/completions 或 /models 结尾的地址。");
+    else url.pathname += "/chat/completions";
   }
   return url.href;
 }
@@ -204,17 +204,22 @@ export async function configure(
   key: string,
   remember: boolean,
   reuse = "",
+  editing = "",
 ) {
   if (reuse) {
     const saved = profiles.find((p) => p.uid === reuse && p.endpoint === address && p.remembered);
     if (!saved) throw Error("原配置已变化，请重新选择密钥。");
     key = saved.key;
   }
+  if (editing && !profiles.some((p) => p.uid === editing && p.remembered))
+    throw Error("配置已变化，请重新打开。");
   const config = validate(address, model, key);
   if (keyOnly && !config.key) throw Error("请填写 API 密钥。");
   const entry = { ...config, uid: crypto.randomUUID(), remembered: remember };
   const others = profiles.filter(
-    (p) => p.endpoint !== entry.endpoint || p.model !== entry.model || p.remembered !== remember,
+    (p) =>
+      p.uid !== editing &&
+      (p.endpoint !== entry.endpoint || p.model !== entry.model || p.remembered !== remember),
   );
   await update([...others, entry], entry);
 }
@@ -226,6 +231,7 @@ export async function listModels(
   key: string,
   reuse = "",
   signal?: AbortSignal,
+  catalog: Catalog = new Map(),
 ): Promise<string[]> {
   const endpoint = validateEndpoint(address);
   if (reuse) {
@@ -237,93 +243,114 @@ export async function listModels(
   if (keyOnly && !secret) throw Error("请填写 API 密钥。");
   const anthropic = endpoint === claude.endpoint;
   const url = endpoint.replace(/\/(chat\/completions|messages)$/, "/models");
-  let response: Response;
-  try {
-    const timeout = AbortSignal.timeout(15000);
-    response = await fetch(url, {
-      method: "GET",
-      mode: "cors",
-      credentials: "omit",
-      redirect: "error",
-      cache: "no-store",
-      referrerPolicy: "no-referrer",
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers: {
-        Accept: "application/json",
-        ...(anthropic
-          ? {
-              "x-api-key": secret,
-              "anthropic-version": "2023-06-01",
-              "anthropic-dangerous-direct-browser-access": "true",
-            }
-          : secret
-            ? { Authorization: "Bearer " + secret }
-            : {}),
-      },
-    });
-  } catch {
-    throw Error("网络或跨域受限，请重试或手动填写模型 ID。");
-  }
-  if (!response.ok) void response.body?.cancel().catch(() => {});
-  if ([401, 403].includes(response.status)) throw Error("授权失败，请核对密钥，或手动填写模型 ID。");
-  if (response.status === 404 || response.status === 405)
-    throw Error("这个接口不支持获取模型列表，请手动填写模型 ID。");
-  if (response.status === 429) throw Error("请求受限，请稍后再试，或手动填写模型 ID。");
-  if (!response.ok || !response.body)
-    throw Error("获取模型列表失败（HTTP " + response.status + "），请手动填写模型 ID。");
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let body = "",
+  const timeout = AbortSignal.timeout(15000);
+  const models: Catalog = new Map();
+  const cursors = new Set<string>();
+  let page = url,
     bytes = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > 2000000) break;
-      body += decoder.decode(value, { stream: true });
+  while (page && cursors.size < 10) {
+    let response: Response;
+    try {
+      response = await fetch(page, {
+        method: "GET",
+        mode: "cors",
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        headers: {
+          Accept: "application/json",
+          ...(anthropic
+            ? {
+                "x-api-key": secret,
+                "anthropic-version": "2023-06-01",
+                "anthropic-dangerous-direct-browser-access": "true",
+              }
+            : secret
+              ? { Authorization: "Bearer " + secret }
+              : {}),
+        },
+      });
+    } catch {
+      throw Error("网络或跨域受限，请重试或手动填写模型 ID。");
     }
-  } catch {
-    throw Error("读取模型列表失败，请重试或手动填写模型 ID。");
-  } finally {
-    void reader.cancel().catch(() => {});
-  }
-  if (bytes > 2000000) throw Error("模型列表过大，请手动填写模型 ID。");
-  let result;
-  try {
-    result = JSON.parse(body + decoder.decode());
-  } catch {
-    throw Error("模型列表格式无法识别，请手动填写模型 ID。");
-  }
-  const entries = Array.isArray(result?.data) ? result.data : result?.models;
-  const models = new Map<string, number>();
-  const nonChat = /(?:^|[-_])(?:embeddings?|tts|transcribe|realtime|audio|image|moderation|rerank|live)(?:$|[-_])/i;
-  const media = /^(?:whisper|dall-e|sora|imagen|veo)-/i;
-  const google = endpoint === gemini.endpoint;
-  for (const entry of Array.isArray(entries) ? entries : []) {
-    const raw = typeof entry === "string" ? entry : (entry?.id ?? (google ? entry?.name : undefined));
-    if (typeof raw !== "string" || entry?.lifecycle === "retired") continue;
+    if (!response.ok) void response.body?.cancel().catch(() => {});
+    if ([401, 403].includes(response.status)) throw Error("授权失败，请核对密钥，或手动填写模型 ID。");
+    if (response.status === 404 || response.status === 405)
+      throw Error("这个接口不支持获取模型列表，请手动填写模型 ID。");
+    if (response.status === 429) throw Error("请求受限，请稍后再试，或手动填写模型 ID。");
+    if (!response.ok || !response.body)
+      throw Error("获取模型列表失败（HTTP " + response.status + "），请手动填写模型 ID。");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let body = "";
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > 2000000) break;
+        body += decoder.decode(value, { stream: true });
+      }
+    } catch {
+      throw Error("读取模型列表失败，请重试或手动填写模型 ID。");
+    } finally {
+      void reader.cancel().catch(() => {});
+    }
+    if (bytes > 2000000) throw Error("模型列表过大，请手动填写模型 ID。");
+    let result;
+    try {
+      result = JSON.parse(body + decoder.decode());
+    } catch {
+      throw Error("模型列表格式无法识别，请手动填写模型 ID。");
+    }
+    const entries = Array.isArray(result?.data) ? result.data : result?.models;
+
+    const nonChat =
+      /(?:^|[-_])(?:embeddings?|tts|transcribe|realtime|audio|image|moderation|rerank|live)(?:$|[-_])/i;
+    const media = /^(?:whisper|dall-e|sora|imagen|veo)-/i;
+    const google = endpoint === gemini.endpoint;
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      const raw = typeof entry === "string" ? entry : (entry?.id ?? (google ? entry?.name : undefined));
+      if (typeof raw !== "string" || entry?.lifecycle === "retired") continue;
+      if (
+        google &&
+        Array.isArray(entry.supportedGenerationMethods) &&
+        !entry.supportedGenerationMethods.includes("generateContent")
+      )
+        continue;
+      const id = google ? raw.trim().replace(/^models\//, "") : raw.trim();
+      if (!id || id.length > 160 || /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(id)) continue;
+      if (id === secret || (secret.length >= 8 && id.includes(secret))) continue;
+      if (nonChat.test(id) || media.test(id)) continue;
+      const stamp = entry.created ?? entry.created_at ?? entry.release_date;
+      const time =
+        typeof stamp === "number" || (typeof stamp === "string" && /^\d+$/.test(stamp))
+          ? Number(stamp) * (Number(stamp) < 1e12 ? 1000 : 1)
+          : typeof stamp === "string"
+            ? Date.parse(stamp)
+            : 0;
+      models.set(id, Math.max(models.get(id) ?? 0, Number.isFinite(time) ? time : 0));
+      if (models.size === 1000) break;
+    }
+    // Follow bounded cursors on the original URL only, never a provider-supplied next link.
+    const cursor = result?.has_more ? result.last_id : google ? result?.nextPageToken : undefined;
     if (
-      google &&
-      Array.isArray(entry.supportedGenerationMethods) &&
-      !entry.supportedGenerationMethods.includes("generateContent")
+      models.size >= 1000 ||
+      typeof cursor !== "string" ||
+      !cursor ||
+      cursor.length > 512 ||
+      cursors.has(cursor) ||
+      (secret && cursor.includes(secret))
     )
-      continue;
-    const id = google ? raw.trim().replace(/^models\//, "") : raw.trim();
-    if (!id || id.length > 160 || /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(id)) continue;
-    if (id === secret || (secret.length >= 8 && id.includes(secret))) continue;
-    if (nonChat.test(id) || media.test(id)) continue;
-    const time =
-      typeof entry.created === "number"
-        ? entry.created * 1000
-        : typeof entry.created_at === "string"
-          ? Date.parse(entry.created_at)
-          : 0;
-    models.set(id, Math.max(models.get(id) ?? 0, Number.isFinite(time) ? time : 0));
-    if (models.size === 1000) break;
+      break;
+    cursors.add(cursor);
+    page = url + (result.has_more ? "?after_id=" : "?pageToken=") + encodeURIComponent(cursor);
   }
   if (!models.size) throw Error("没有返回可用模型，请手动填写模型 ID。");
-  return [...models.keys()].sort((a, b) => models.get(b)! - models.get(a)! || a.localeCompare(b));
+  for (const [id, date] of catalog) if (!models.get(id)) models.set(id, date);
+  return newest(models);
 }
 
 export async function pairCodex(code: string) {
@@ -527,7 +554,11 @@ async function requestModel(
             : choice.message.content;
       if (
         (anthropic && result.stop_reason !== "end_turn") ||
-        (!local && !site && !anthropic && choice.finish_reason != null && choice.finish_reason !== "stop") ||
+        (!local &&
+          !site &&
+          !anthropic &&
+          choice.finish_reason != null &&
+          choice.finish_reason !== "stop") ||
         typeof output !== "string" ||
         !output.trim() ||
         output.length > (learning ? 16000 : limits.response) ||

@@ -7,10 +7,11 @@ async (page) => {
   const button = (name) => test.getByRole("button", { name, exact: true });
   const key = test.locator('[name="key"]');
   const model = test.locator('[name="model"]');
-  const lookup = button("获取模型列表");
+  const lookup = button("刷新模型列表");
   const dialog = test.getByRole("dialog");
   const options = test.getByRole("option");
   const profile = base + "?profile=ui-" + Date.now();
+  let directories = 0;
   const catalogue = "https://api.openai.com/v1/models";
   const fresh = async () => {
     if (
@@ -28,6 +29,19 @@ async (page) => {
     const unexpected = [];
     await test.route("**/*", async (route) => {
       const req = route.request();
+      if (req.url() === base + "ai-models.json") {
+        directories++;
+        if (
+          req.headers().authorization ||
+          req.headers().cookie ||
+          req.headers()["x-api-key"] ||
+          req.postData()
+        )
+          throw Error("Private data in directory request");
+        return route.fulfill({
+          json: { OpenAI: { "catalogue-model": "2025-10-01", alpha: "2025-01-01" } },
+        });
+      }
       if (req.url().startsWith(base) && req.method() === "GET") return route.continue();
       if (req.url() !== catalogue || req.method() !== "GET" || req.postData()) {
         unexpected.push(req.url());
@@ -43,7 +57,7 @@ async (page) => {
         json: {
           data: [
             { id: "alpha", created: 10 },
-            { id: "zeta", created: 20 },
+            { id: "zeta", created: 1800000000 },
             { id: "alpha" },
             { id: "tts-1" },
             { id: "text-embedding-3" },
@@ -53,13 +67,16 @@ async (page) => {
     });
     await test.goto(profile);
     await button("AI 配置").click();
-    const names = await test.locator(".ai-providers button").allTextContents();
+    const names = await test.locator(".ai-providers .ai-select").allTextContents();
     if (names.join(",") !== "OpenAI,Claude,Gemini,DeepSeek,Kimi,智谱")
       throw Error("Unexpected providers: " + names);
     await button("OpenAI").click();
     await lookup.click();
-    if (calls || !(await key.evaluate((e) => e === document.activeElement)))
-      throw Error("Missing key must not query a provider");
+    await test.getByRole("listbox").waitFor();
+    if (calls || !directories || (await options.allTextContents()).join(",") !== "catalogue-model,alpha")
+      throw Error("Missing key must only query the public directory");
+    if (await dialog.getByRole("checkbox").count()) throw Error("Unexpected checkbox");
+    await model.press("Escape");
     for (const change of ["key", "provider", "close"]) {
       await key.fill("synthetic");
       const requested = test.waitForRequest(catalogue);
@@ -76,10 +93,10 @@ async (page) => {
           await button("关闭").click();
           await button("AI 配置").click();
         } else {
-          await button("更换服务商").click();
+          await button("返回").click();
           await button("Gemini").click();
           if (await key.inputValue()) throw Error("Key retained on provider change");
-          await button("更换服务商").click();
+          await button("返回").click();
         }
         await button("OpenAI").click();
       }
@@ -91,13 +108,15 @@ async (page) => {
     await key.fill("synthetic");
     await lookup.click();
     await test.getByRole("listbox").waitFor();
-    if ((await options.allTextContents()).join(",") !== "zeta,alpha" || (await model.inputValue()))
-      throw Error("Expected a fresh, sorted catalogue with no silent model change");
-    const remember = test.locator("[name=remember]");
-    await remember.click();
-    if ((await remember.isChecked()) || (await test.getByRole("listbox").count()))
-      throw Error("Closing the list swallowed the checkbox click");
-    await remember.check();
+    if (
+      (await options.allTextContents()).join(",") !== "zeta,catalogue-model,alpha" ||
+      (await model.inputValue())
+    )
+      throw Error("Expected merged, sorted results without changing to a paid model");
+    const before = await dialog.boundingBox();
+    await model.press("Escape");
+    if (JSON.stringify(before) !== JSON.stringify(await dialog.boundingBox()))
+      throw Error("Dropdown resized the dialog");
     await model.fill("ZET");
     if ((await options.count()) !== 1) throw Error("Missing filter");
     await model.press("ArrowDown");
@@ -123,37 +142,63 @@ async (page) => {
     await lookup.click();
     await test.getByRole("option", { name: "alpha" }).click();
     if ((await model.inputValue()) !== "alpha") throw Error("Mouse selection failed");
-    await button("启用 AI").click();
-    if (!(await dialog.isVisible())) throw Error("Enabled without consent");
-    await test.locator("input[type=checkbox][required]").check();
-    await button("启用 AI").click();
-    await dialog.waitFor({ state: "detached" });
+    if (await button("暂停 AI").count()) throw Error("Model enabled before saving");
+    await button("保存并启用").click();
+    await button("暂停 AI").waitFor();
     await test.reload();
     await button("AI 配置").click();
     await button("暂停 AI").waitFor();
-    await button("OpenAI").click();
-    await test.locator("[name=reuse]").selectOption({ index: 1 });
-    if (await key.count()) throw Error("Unexpected secret field while reusing a key");
+    if ((await button("OpenAI").getAttribute("aria-pressed")) !== "true") throw Error("Lost selection");
+    await button("配置 OpenAI").click();
+    if (await key.inputValue()) throw Error("Saved key exposed");
     await lookup.click();
     await test.getByRole("listbox").waitFor();
-    await test.locator("[name=reuse]").selectOption({ index: 0 });
+    await key.fill("replacement");
     await fresh();
-    if (await key.inputValue()) throw Error("Reused key was exposed");
     wait = true;
-    await key.fill("synthetic");
     const pending = test.waitForRequest(catalogue);
     await lookup.click();
     await pending;
-    await remember.focus();
+    await key.focus();
     release();
-    await button("刷新列表").waitFor();
+    await test.locator(".ai-fetch[aria-busy=false]").waitFor();
     if (
-      !(await remember.evaluate((el) => el === document.activeElement)) ||
+      !(await key.evaluate((el) => el === document.activeElement)) ||
       (await test.getByRole("listbox").count())
     )
       throw Error("Late results moved the focus");
     if (calls !== 8 || unexpected.length) throw Error(JSON.stringify({ calls, unexpected }));
-    return { calls, providers: names, cancellation: true, restored: true };
+    await button("返回").click();
+    await button("自定义服务商").click();
+    const address = test.locator("[name=endpoint]");
+    await address.fill("https://relay.invalid/v1");
+    await key.fill("relay-only");
+    await address.fill("https://new.invalid/v1");
+    if (await key.inputValue()) throw Error("Key retained on address change");
+    await key.fill("relay-only");
+    await model.fill("relay-model");
+    await button("保存并启用").click();
+    await button("new.invalid").waitFor();
+    for (const name of ["OpenAI", "new.invalid"]) {
+      await button(name).click();
+      await test.locator('.ai-select[aria-pressed=true][aria-label="' + name + '"]').waitFor();
+      if ((await dialog.locator(".ai-tick").count()) !== 1) throw Error("Expected one active provider");
+    }
+    await button("配置 new.invalid").click();
+    if ((await key.inputValue()) || (await model.inputValue()) !== "relay-model")
+      throw Error("Relay edit");
+    await model.fill("relay-updated");
+    await button("保存并启用").click();
+    await button("配置 new.invalid").click();
+    if ((await model.inputValue()) !== "relay-updated" || (await dialog.locator("select").count()))
+      throw Error("Duplicate profiles on edit");
+    test.once("dialog", (d) => d.accept());
+    await button("删除配置").click();
+    await button("OpenAI").waitFor();
+    if ((await dialog.locator(".ai-tick").count()) || (await button("new.invalid").count()))
+      throw Error("Removing active relay must leave AI off");
+    if (calls !== 8 || unexpected.length) throw Error("Saving contacted provider");
+    return { calls, directories, providers: names, cancellation: true, restored: true, switching: true };
   } finally {
     await test.close();
   }
