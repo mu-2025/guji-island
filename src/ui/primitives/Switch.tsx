@@ -17,7 +17,7 @@ export function Switch({ label, checked, onCheckedChange, ...props }: SwitchProp
       aria-checked={checked}
       onClick={() => onCheckedChange(!checked)}
     >
-      <i />
+      <span aria-hidden="true"><i /></span>
     </button>
   );
 }

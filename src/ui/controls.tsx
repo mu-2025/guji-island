@@ -32,7 +32,9 @@ import {
   Sun,
   Undo2,
 } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { Btn } from "./primitives/Btn";
+export { Btn };
 import { Stage } from "../art/stage";
 import { type Game, type Tab } from "../engine/game";
 import { lift, MAX_LIFT } from "../engine/position";
@@ -53,42 +55,6 @@ export const labels: Record<Tab, string> = {
   english: "英语助手",
   trace: "事件的来龙去脉",
 };
-export function Btn({
-  icon: Icon,
-  label,
-  fire,
-  cls = "",
-  off = false,
-  children,
-  pressed,
-  tip,
-  size = 20,
-}: {
-  icon: LucideIcon;
-  label: string;
-  fire: () => void;
-  cls?: string;
-  off?: boolean;
-  children?: ReactNode;
-  pressed?: boolean;
-  tip?: string;
-  size?: number;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      data-tip={tip || label}
-      className={"tool " + cls}
-      disabled={off}
-      onClick={fire}
-      aria-pressed={pressed}
-    >
-      <Icon size={size} />
-      {children}
-    </button>
-  );
-}
 export function Weather({ g, size = 26 }: { g: Game; size?: number }) {
   const air = sky(g.w),
     dark = isNight(g.w.minute);
@@ -293,6 +259,7 @@ export function Top({ g }: { g: Game }) {
     <header>
       <button
         className="brand shell"
+        data-panel="worlds"
         onClick={() => g.panel(g.tab === "worlds" ? undefined : "worlds")}
         aria-expanded={g.tab === "worlds"}
         aria-label="我的世界"
@@ -311,6 +278,7 @@ export function Top({ g }: { g: Game }) {
           aria-label="时间与天气"
           onClick={() => g.panel(g.tab === "sky" ? undefined : "sky")}
           className="conditions"
+          data-panel="sky"
         >
           <Weather g={g} />
           <span>
@@ -345,6 +313,7 @@ export function Top({ g }: { g: Game }) {
         <Btn
           icon={HelpCircle}
           label="游玩指南"
+          panel="help"
           fire={() => g.panel(g.tab === "help" ? undefined : "help")}
           pressed={g.tab === "help"}
           size={22}
@@ -381,6 +350,7 @@ export function Tools({
             icon={Icon}
             label={label}
             tip={labels[key]}
+            panel={key}
             size={23}
             pressed={on}
             cls={key}

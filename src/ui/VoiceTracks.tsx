@@ -79,9 +79,14 @@ export function VoicePrivacy({ g }: { g: Game }) {
         <div className="setting-row voice-pref">
           <div className="setting-main">
             <b>保留对话原声</b>
-            <p>仅用于原有录音方式。开启语音接入时，创作服务也会收到录音。</p>
+            <p id="keep-voice-detail">仅用于原有录音方式。开启语音接入时，创作服务也会收到录音。</p>
           </div>
-          <SettingsSwitch label="保留对话原声" checked={g.keepVoice} onCheckedChange={g.retainVoice} />
+          <SettingsSwitch
+            label="保留对话原声"
+            aria-describedby="keep-voice-detail"
+            checked={g.keepVoice}
+            onCheckedChange={g.retainVoice}
+          />
         </div>
       )}
       <div className="setting-row voice-pref">
