@@ -1,4 +1,5 @@
 import { duck, volume, subscribeSound } from "../audio/mix";
+import { speakable } from "../audio/spoken";
 import {
   islandVoice,
   warmPrompts,
@@ -211,7 +212,7 @@ async function localVoice(
   const res = await fetch("/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Genesis": "world-v1" },
-    body: JSON.stringify({ voice: tone, text: line, slow }),
+    body: JSON.stringify({ voice: tone, text: speakable(line), slow }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(22000)]),
   });
   if (!res.ok) throw Error("speech service unavailable");
@@ -332,9 +333,14 @@ async function browserRead(
       if (job.signal.aborted) return;
       voices = englishVoices(synth);
     }
-    if (!voices.length && synth.getVoices().some((v) => /^en(?:[-_]|$)/i.test(v.lang))) {
+    const installed = synth.getVoices();
+    if (!voices.length && installed.length) {
       silence();
-      return problem("只检测到特效音色，请在系统设置中添加英语朗读音色。");
+      return problem(
+        installed.some((v) => /^en(?:[-_]|$)/i.test(v.lang))
+          ? "只检测到特效音色，请在系统设置中添加英语朗读音色。"
+          : "没有检测到英语朗读音色，请在系统设置中添加英语音色。",
+      );
     }
     const local = voices.find((v) => v.localService);
     if (!local && !remoteVoiceAllowed) {
@@ -346,7 +352,8 @@ async function browserRead(
         return silence();
       remoteVoiceAllowed = true;
     }
-    const utterance = new SpeechSynthesisUtterance(remaining);
+    const spoken = speakable(remaining);
+    const utterance = new SpeechSynthesisUtterance(spoken);
     const voice = local || voices[0];
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || "en-US";
@@ -365,7 +372,7 @@ async function browserRead(
         if (started) synth.pause();
         return;
       }
-      timeout = window.setTimeout(() => finish(true), Math.max(15000, text.length * 200));
+      timeout = window.setTimeout(() => finish(true), Math.max(15000, spoken.length * 200));
       if (started) synth.resume();
       else {
         started = true;
