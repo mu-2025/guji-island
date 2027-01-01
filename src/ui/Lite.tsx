@@ -1,17 +1,23 @@
 import { Button } from "./primitives/functional";
 import { picture } from "../collection";
-import { SoundOptions } from "./Sound";
+import { GuideEntry, GuideGroup, GuideItem } from "./Guide";
 import {
   ArrowRight,
+  BookOpen,
+  Clapperboard,
   CloudRain,
+  CloudSun,
+  Globe,
+  Languages,
   Maximize2,
   Minimize2,
   PaintBucket,
   Shapes,
+  Sparkles,
+  WandSparkles,
 } from "lucide-react";
 import type { Game } from "../engine/game";
-import { gotoInput, section } from "./Atlas";
-import { Shortcuts } from "./ShortcutHelp";
+import { gotoInput } from "./Atlas";
 
 const commands = [
   ["Add a sky whale.", "召唤星空鲸"],
@@ -72,53 +78,65 @@ export function Commands({ g, basic }: { g: Game; basic: boolean }) {
 
 export function LiteHelp({ g }: { g: Game }) {
   return (
-    <>
-      <h2>咕叽岛 · 轻量版</h2>
-      <p>
-        在底部输入 <em>Add a sky whale.</em>，抬头能看到一只星空鲸游过小岛上空。
+    <div className="help-groups">
+      <p className="help-lead">
+        在底部输入 <em>Add a sky whale.</em>，抬头就能看到一只星空鲸游过小岛。
       </p>
-      <p>点输入框上方的例句可以填入，再点发送。</p>
-      {section("让岛上热闹起来")}
-      <p>
-        打开「万物 → 从造物库添加」，在「组合」中选「小象晚安」。点时钟切到夜晚，看看小象会去哪里。你可以在「法则」暂停或移除这条规则。
-      </p>
-      <p>
-        点一下植物、动物、房子或浮洲，看到「已选中」就能说 <em>Make it bigger.</em>。
-        点名字看详情，再点一次物体触发轻触；点空白处或 × 取消选择。
-      </p>
-      <p>
-        拖动旋转视角，滚轮或双指缩放。点「编辑」后才能拖动物体或名字，拖 ↕ 调高度，点「完成」退出。
-        「时光」可以从过去的时刻分出新世界。鼠标悬停或长按图标可以查看用途，点沉浸模式按钮隐藏界面，再点原处或按 Esc 返回。
-      </p>
-      {section("用英语学表达")}
-      <p>
-        点例句填入输入框，点耳机展开听读练习。点输入框上方的箭头展开对话，点「自然表达」查看建议，点书签收藏词组。
-      </p>
-      <Button wide onClick={() => g.panel("english")}>
-        打开英语助手 <ArrowRight size={16} />
-      </Button>
-      <p>启用「AI 配置」里的模型后，还能翻译中文、换一组灵感和整理表达，可能产生费用。</p>
-      {section("声音与语音")}
-      <p>
-        点喇叭听英语，首次动态朗读时可选择云端或浏览器朗读。点麦克风选择听写方式并允许使用麦克风，就绪后按住说英语，松开发送，拖到垃圾桶松开取消。输入文字后，麦克风会变成发送按钮。听写可能联网。
-      </p>
-      <SoundOptions />
-      {section("回放与短片")}
-      <p>
-        展开对话，点原句下方的「回放」重看这次创作并导出带字幕的短片。回放不会重新调用模型，也不会改动当前世界。点右下角相机可以拍照或录制短片，文件只在本机生成。
-      </p>
-      {section("AI 创作（可选）")}
-      <p>
-        不配置 AI 也能玩内置例句、造物库和法则。点星光或「AI 配置」接入模型后，可以用自己的句子自由创作，可能产生费用；指令、场景和相关内容会发给所选服务。新造型出错时可能自动修复一次，可能额外计费，可随时取消。
-      </p>
-      {section("世界与备份")}
-      <p>
-        点左上角切换世界，选择「新建」创建世界，或在「世界备份」里导入和导出。存档只在这个网址的当前浏览器中，隐私模式退出、清除网站数据或浏览器回收空间都可能导致丢失，请定期导出。
-      </p>
-      <Button wide onClick={() => g.panel("worlds")}>
-        我的世界 <ArrowRight size={16} />
-      </Button>
-      <Shortcuts />
-    </>
+      <GuideGroup id="lite-help-start" icon={Sparkles} title="开始玩">
+        <GuideItem title="一句话改变小岛">点输入框上方的例句可填入，再点发送。</GuideItem>
+        <GuideItem title="选中再修改">
+          点一下植物、动物、房子或浮洲，再说 <em>Make it bigger.</em>；点空白处或 × 取消选择。
+        </GuideItem>
+        <GuideItem title="转动视角">拖动旋转，滚轮或双指缩放；悬停图标可看用途。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="lite-help-world" icon={Shapes} title="造物与法则">
+        <GuideEntry
+          icon={Shapes}
+          title="造物库"
+          note="内置单件与互动组合，离线可用"
+          onClick={() => g.panel("species")}
+        />
+        <GuideItem title="组合与法则">
+          添加「小象晚安」后点时钟切到夜晚；可在「法则」暂停或移除规则。
+        </GuideItem>
+        <GuideItem title="编辑画布">点「编辑」拖动物体或名字，拖 ↕ 调高度，点「完成」退出。</GuideItem>
+        <GuideItem title="时光">从过去的时刻分出新世界。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="lite-help-english" icon={Languages} title="英语与声音">
+        <GuideEntry
+          icon={BookOpen}
+          title="英语助手"
+          note="听读练习、翻译与表达整理"
+          onClick={() => g.panel("english")}
+        />
+        <GuideItem title="朗读与听写">
+          点喇叭听英语；按住麦克风说英语，松开发送，拖到垃圾桶取消；听写可能联网。
+        </GuideItem>
+        <GuideItem title="声音设置">点右上角喇叭图标调节分轨音量与朗读方式。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="lite-help-film" icon={Clapperboard} title="回放与短片">
+        <GuideItem title="回放与短片">
+          对话里点「回放」重看创作并导出带字幕短片；不会重新调用模型，也不改动当前世界。
+        </GuideItem>
+        <GuideItem title="拍照与录制">点右下角相机拍照或录短片，文件只在本机生成。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="lite-help-ai" icon={WandSparkles} title="AI 创作（可选）">
+        <GuideItem title="自由创作">
+          不配置 AI 也能玩内置短句、造物库和法则。接入模型后可用自己的句子创作，可能产生费用，指令与场景会发给所选服务。
+        </GuideItem>
+        <GuideItem title="出错与修复">新造型出错时可能自动修复一次，可能额外计费，可随时取消。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="lite-help-worlds" icon={Globe} title="世界与备份">
+        <GuideEntry
+          icon={CloudSun}
+          title="我的世界"
+          note="切换、新建世界与导入导出备份"
+          onClick={() => g.panel("worlds")}
+        />
+        <GuideItem title="存档位置">
+          只保存在这个网址的当前浏览器，清除网站数据或换设备前请先导出备份。
+        </GuideItem>
+      </GuideGroup>
+    </div>
   );
 }

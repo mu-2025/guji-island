@@ -879,6 +879,44 @@ pre {
 .setting-row .switch {
   margin-top: 1px;
 }
+.help-groups {
+  display: grid;
+  gap: 17px;
+  padding-top: 2px;
+}
+.help-groups > .help-lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.guide-entry {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-weight: 680;
+}
+.guide-entry:hover:not(:disabled) {
+  background: #f6faf5;
+  color: var(--ink);
+}
+.guide-entry .setting-main {
+  gap: 2px;
+  text-align: left;
+}
+.guide-entry small {
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--dim);
+}
+.guide-entry .chevron {
+  flex: none;
+}
 .worlds-settings .setting-segment {
   margin: 0;
   width: auto;

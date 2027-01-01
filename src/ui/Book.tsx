@@ -5,7 +5,22 @@ import { projectRelation } from "./project-edit";
 import { Programs } from "./Programs";
 import { PlaysetButton } from "./Playset";
 import { lite } from "../edition";
-import { ArrowRight, Feather, Pencil, Trash2, Wrench } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Clapperboard,
+  CloudSun,
+  Feather,
+  Globe,
+  Languages,
+  Lightbulb,
+  Pencil,
+  Shapes,
+  Sparkles,
+  Sun,
+  Trash2,
+  Wrench,
+} from "lucide-react";
 import { explain } from "../repair/explain";
 import { useState } from "react";
 import { blank } from "../bridge/protocol";
@@ -14,7 +29,7 @@ import { hints, seasons } from "../engine/library";
 import type { Recipe } from "../engine/types";
 import { clock, one } from "../engine/types";
 import { gotoInput, section } from "./Atlas";
-import { Shortcuts } from "./ShortcutHelp";
+import { GuideEntry, GuideGroup, GuideItem } from "./Guide";
 
 function Rebind({ g, entry: r }: { g: Game; entry: Recipe }) {
   const [map, choose] = useState<Record<string, string>>({});
@@ -212,87 +227,94 @@ export function Laws({ g }: { g: Game }) {
 }
 export function Help({ g }: { g: Game }) {
   return (
-    <>
-      <h2>咕叽岛·造物计划</h2>
-      <p>用英语，创造你的世界。</p>
-      <p>
-        输入 <em>Add a sky whale.</em>，抬头看看夜空中多了什么；再输入 <em>Make it night.</em>{" "}
-        让小岛入夜。
+    <div className="help-groups">
+      <p className="help-lead">
+        输入 <em>Add a sky whale.</em>，抬头看看夜空中多了什么；再输入{" "}
+        <em>Make it night.</em> 让小岛入夜。
       </p>
-      <p>
-        点输入框打字，按回车或点箭头发送，Shift + 回车换行。首次按住空白输入区或麦克风时先允许访问麦克风，就绪后按住说英语，松开发送，拖到垃圾桶松开取消。输入文字后，麦克风会变成发送按钮。
-      </p>
-      <p>咕叽提出问题时，点「回复」接着说。方案涉及移除时，先核对名称，再确认是否继续。</p>
-      {section("让岛上热闹起来")}
-      <p>
-        打开「万物 →
-        从造物库添加」，在「内置」里挑选单件，或在「组合」里让几个造物一起行动。两种方式都能离线使用。组合附带的法则可以在「法则」中暂停或移除。
-      </p>
-      <p>
-        点一下植物、动物、房子或浮洲，确认输入框上方的名字，再说 <em>Make it bigger.</em> 或{" "}
-        <em>Make it blue.</em>。点另一个物体切换目标，点空白处或 × 取消选择。
-        点名字查看详情，再点一次物体可以触发轻触互动。
-      </p>
-      <p>
-        拖动空白处旋转，滚轮或双指缩放。点「万物」找居民和造物，点「法则」调整行为，点「足迹」追问原因，点「时光」从过去分出新世界。点时钟可以推演到明早。
-      </p>
-      <p>
-        也可以用英语为某个动作约定一句口令。成功登记在法则里的口令，可以直接说或点文字触发。暂停状态下，时间类效果会等到播放后再执行。
-      </p>
-      {section("编辑与记录")}
-      <p>
-        默认拖动只旋转视角。点「编辑」后，拖动物体或名字平移，拖 ↕ 或按住 Shift 拖动物体调高度。按 Esc
-        取消本次拖动，点「完成」结束编辑。也可以在详情里选「点选放置」移动一次。
-      </p>
-      <p>
-        点开物体详情可锁定位置，暂停它的行走、跟随和法则位移。点击「足迹」里的「操作」查看手动改动。对话只保留你的英语交流。
-      </p>
-      <p>
-        点右下角相机可以拍照或录制短片，也可以按 P 拍照、V 录制短片。隐藏界面后拍会更干净；图片和短片只在本机生成，不会上传。
-      </p>
-      <p>
-        展开对话，点原句下方的「回放」，拖进度条找高光，点「定格这一刻」让镜头环绕；选好横竖屏、声音和字幕，点「录制视频」，完成后点「保存」。回放在副本里进行，不会暂停主世界或再次请求
-        AI。开启「保留对话原声」或「保留听写原声」后，可以在回放中选择原声或补录。
-      </p>
-      {section("进阶玩法")}
-      <p>
-        描述一个没见过的生物，给它取名，再说说它在什么条件下会做什么。点选它后可以说 <em>it</em>{" "}
-        继续修改。
-      </p>
-      <div className="paper">
-        <b>不限制你的故事</b>
-        <p>
-          想让一件事反复发生，可以用 <em>Whenever…</em>
-          。想规定持续时间，可以试试 <em>only while…</em>
-          。咕叽也听得懂不完美的英语。
-        </p>
-      </div>
-      {section("英语助手")}
-      <p>打开英语助手，点耳机练习听读，或把中文翻译成英语。点「跟着说」会显示提词，等你自己开口。</p>
-      <p>
-        点输入框上方的箭头展开对话，核对原话或语音转写。点「自然表达」查看建议和关键搭配，点书签收藏词组。朗读在本机合成，开始录音时会自动停下。
-      </p>
-      {section("本机与 AI")}
-      <p>
-        日常短句优先在本机执行。自由创作需要先配置 AI 服务，可能产生费用。点星光让下一句跳过本机匹配。
-      </p>
-      <p>
-        自由创作会把指令、场景、近期对话和相关代码交给配置的 AI
-        服务。仅开启语音接入后才会把原声交给它，单次录音最多 120 秒。可在「声音管理」或设置里开启原声留存。导出世界不含录音，录制回放则使用所选声音。请不要输入隐私信息。
-      </p>
-      <p>
-        AI
-        新造型会先在副本里试跑。检查失败或刚上岛的动画出错时，咕叽会请同一模型自动修复一次，可能额外计费，你可以随时取消。仍未完成时，点提示旁的「修复」，或在「对话」找最近三条未完成的创作；效果不对时，也可从法则或造物详情手动修复。
-      </p>
-      {section("世界与备份")}
-      <p>
-        点左上角切换世界，或在我的世界 → 世界备份里导入和导出。存档只在这个网址的当前浏览器中，清除网站数据或换设备前请先导出备份。
-      </p>
-      <Button wide onClick={() => g.panel("worlds")}>
-        切换或新建世界
-        <ArrowRight size={16} />
-      </Button>
-      <Shortcuts />
-    </>
+      <GuideGroup id="help-start" icon={Sparkles} title="开始玩">
+        <GuideItem title="输入与语音">
+          回车或点箭头发送，Shift + 回车换行；首次按住空白输入区或麦克风时允许使用麦克风，就绪后按住说英语，松开发送。
+        </GuideItem>
+        <GuideItem title="回复与确认">
+          咕叽提出问题时点「回复」接着说；方案涉及移除时，先核对名称再确认。
+        </GuideItem>
+        <GuideItem title="选中再修改">
+          点一下植物、动物、房子或浮洲，确认输入框上方的名字，再说 <em>Make it bigger.</em> 或{" "}
+          <em>Make it blue.</em>；点名字看详情，再点一次触发轻触互动。
+        </GuideItem>
+        <GuideItem title="转动视角">拖动空白处旋转，滚轮或双指缩放。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="help-world" icon={Shapes} title="造物与法则">
+        <GuideEntry
+          icon={Shapes}
+          title="造物库"
+          note="内置单件与互动组合，离线可用"
+          onClick={() => g.panel("species")}
+        />
+        <GuideItem title="法则与口令">
+          点「法则」调整行为；也可用英语为动作约定一句口令，登记后直接说或点文字触发。
+        </GuideItem>
+        <GuideItem title="编辑与锁定">
+          点「编辑」拖动物体或名字平移，按住 Shift 或拖 ↕ 调高度，Esc 取消，点「完成」结束；详情里可锁定位置。
+        </GuideItem>
+      </GuideGroup>
+      <GuideGroup id="help-time" icon={Sun} title="世界与时间">
+        <GuideItem title="时间与天气">点时钟推演到明早；暂停时时间类效果会等播放后再执行。</GuideItem>
+        <GuideItem title="足迹与时光">点「足迹」追问原因，点「时光」从过去分出新世界。</GuideItem>
+      </GuideGroup>
+      <GuideGroup id="help-film" icon={Clapperboard} title="回放与短片">
+        <GuideItem title="回放与短片">
+          对话里点原句下方的「回放」，拖进度条找高光、定格镜头，再录制短片并保存；回放在副本里进行，不会重新请求
+          AI 或暂停主世界。
+        </GuideItem>
+        <GuideItem title="原声与导出">
+          开启「保留对话原声」或「保留听写原声」后，可在回放中试听、补录或选择声音；导出世界不含录音。
+        </GuideItem>
+        <GuideItem title="拍照与录制">
+          点右下角相机，或按 P 拍照、V 录短片；隐藏界面后更干净，文件只在本机生成。
+        </GuideItem>
+      </GuideGroup>
+      <GuideGroup id="help-advanced" icon={Lightbulb} title="进阶玩法">
+        <GuideItem title="自造生物">
+          描述没见过的生物，给它取名和条件行为；点选它后说 <em>it</em> 继续修改。
+        </GuideItem>
+        <GuideItem title="反复与持续">
+          <em>Whenever…</em> 让一件事反复发生，<em>only while…</em> 限定持续时间；不完美的英语也能听懂。
+        </GuideItem>
+        <GuideItem title="出错与修复">
+          新造型先在副本里试跑，出错时会请同一模型修复一次（可能额外计费，可取消）；仍未完成可点提示旁的「修复」。
+        </GuideItem>
+      </GuideGroup>
+      <GuideGroup id="help-english" icon={Languages} title="英语助手与 AI">
+        <GuideEntry
+          icon={BookOpen}
+          title="英语助手"
+          note="听读练习、翻译与表达整理"
+          onClick={() => g.panel("english")}
+        />
+        <GuideItem title="对话与表达">
+          点输入框上方的箭头展开对话核对原话；点「自然表达」看建议，点书签收藏词组。
+        </GuideItem>
+        <GuideItem title="本机与 AI">
+          日常短句在本机执行；自由创作需配置 AI 服务，可能产生费用。点星光让下一句跳过本机匹配。
+        </GuideItem>
+        <GuideItem title="隐私与授权">
+          自由创作会把指令、场景、近期对话和相关代码发给所选服务；仅开启语音接入后才发送原声，单次录音最多
+          120 秒。请不要输入隐私信息。
+        </GuideItem>
+      </GuideGroup>
+      <GuideGroup id="help-worlds" icon={Globe} title="世界与备份">
+        <GuideEntry
+          icon={CloudSun}
+          title="我的世界"
+          note="切换、新建世界与导入导出备份"
+          onClick={() => g.panel("worlds")}
+        />
+        <GuideItem title="备份">
+          存档只在这个网址的当前浏览器里，清除网站数据或换设备前请先导出备份。
+        </GuideItem>
+      </GuideGroup>
+    </div>
   );
 }
