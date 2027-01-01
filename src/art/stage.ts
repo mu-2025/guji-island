@@ -1,6 +1,6 @@
 import * as T from "three";
 import { IslandBatches } from "./batches";
-import { FrameRate } from "./frame-rate";
+import { canSuspendScene, FrameRate } from "./frame-rate";
 import { AdaptiveQuality, pixelRatioFor, Quality, QUALITY_PRESETS, type QualityLevel } from "./quality";
 import { overview } from "./framing";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -710,7 +710,7 @@ export class Stage {
   private tick = (now: number) => {
     if (document.hidden) return;
     this.frame = requestAnimationFrame(this.tick);
-    if (this.ui.covered?.()) {
+    if (canSuspendScene(!!this.ui.covered?.(), !!this.ui.onFirstScene, this.arrival === "done")) {
       this.resuming = true;
       this.prev = now;
       return;

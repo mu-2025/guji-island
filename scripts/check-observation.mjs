@@ -22,6 +22,11 @@ try {
   const { sharedMarket } = await get("living/shared-market");
   const { terrain, index, island } = await get("living/perception");
   const { remember } = await s.ssrLoadModule("/src/cinema/memory.ts");
+  const { canSuspendScene } = await s.ssrLoadModule("/src/art/frame-rate.ts");
+  assert.equal(canSuspendScene(true, true, false), false);
+  assert.equal(canSuspendScene(true, true, true), true);
+  assert.equal(canSuspendScene(true, false, false), true);
+  assert.equal(canSuspendScene(false, true, true), false);
   globalThis.fetch = () => assert.fail("No network for observation");
   const plain = (w) => JSON.parse(JSON.stringify({ ...w, name: "" }));
   const restore = async (world) =>
