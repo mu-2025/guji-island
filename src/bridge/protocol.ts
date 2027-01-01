@@ -247,17 +247,26 @@ export async function studioStatus(signal?: AbortSignal) {
   return info;
 }
 
+// The text-only editor never uses the creation snapshot or streaming preview.
+export async function studioRule(input:string, signal:AbortSignal) {
+ if(lite)throw Error("轻量版不使用本机创作服务。");
+ const info=await studioStatus(signal);
+ if(!instance || !info.provider || info.provider==="off")throw Error("未连接创作服务。");
+ return streamCreation("",{},signal,()=>{},undefined,input);
+}
 async function streamCreation(
   text: string,
   world: object,
   signal: AbortSignal,
   progress: (n: number, h: string, preview: string) => void,
   audio?: string,
+  rule?: string,
 ) {
   // No request body on the preflight. The Python handler also checks the
   // header if a restart happens between this check and the POST.
-  if (observing) await studioStatus(signal);
-  const r = await fetch("/imagine", {
+  if (observing && !rule) await studioStatus(signal);
+  signal.throwIfAborted();
+  const r = await fetch(rule?"/law":"/imagine", {
     method: "POST",
     headers: {
       "X-Genesis": "world-v1",
@@ -265,7 +274,8 @@ async function streamCreation(
       ...(instance ? { "X-Guji-Instance": instance } : {}),
     },
     signal,
-    body: JSON.stringify({ text, world, audio }),
+    body: JSON.stringify(rule?{rule}:{ text, world, audio }),
+    ...(rule && {cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"} as const),
   });
   if (r.status === 409) throw new StudioChanged();
   if (!r.ok || !r.body)
@@ -285,6 +295,7 @@ async function streamCreation(
       const item = await reader.read();
       if (item.done) break;
       buffer += item.value;
+      if(rule && buffer.length>64000)throw Error("法则建议过长。");
       const lines = buffer.split("\n");
       buffer = lines.pop() || "";
       for (const s of lines) {
@@ -292,6 +303,7 @@ async function streamCreation(
         const event = JSON.parse(s);
         if (event.error) throw Error(event.error);
         if (event.delta) full += event.delta;
+        if (rule && full.length>16000)throw Error("法则建议过长。");
         if (event.done) {
           done = true;
           full = event.final || full;

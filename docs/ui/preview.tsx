@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Bookmark, BookOpen, ChevronRight, Footprints, History, RotateCcw, Sprout, Trash2 } from "lucide-react";
+import { Bookmark, BookOpen, Check, ChevronRight, Footprints, History, Move, RotateCcw, Sprout, Trash2 } from "lucide-react";
 import { Button, Switch } from "../../src/ui/primitives/functional";
 import { SettingsButton, SettingsSwitch } from "../../src/ui/primitives/configuration";
+import { defaultSkin, SkinProvider, type Skin } from "../../src/ui/primitives/Skin";
+import { IslandFace } from "../../src/ui/primitives/IslandFace";
 import { Btn } from "../../src/ui/primitives/Btn";
 import { ConfirmDelete } from "../../src/ui/primitives/ConfirmDelete";
 import "../../src/ui/theme.css";
@@ -29,6 +31,7 @@ function Usage({ source, code }: { source: string; code: string }) {
 
 function Preview() {
   const [count, setCount] = useState(0);
+  const [skin, setSkin] = useState<Skin>(defaultSkin);
   const [weather, setWeather] = useState(true);
   const [monitor, setMonitor] = useState(false);
   const [translation, setTranslation] = useState(true);
@@ -37,7 +40,7 @@ function Preview() {
   const [long, setLong] = useState(false);
   const [clears, setClears] = useState(0);
   const [asking, setAsking] = useState(false);
-  const [message, setMessage] = useState("用 Tab 移动焦点，空格或回车操作。");
+  const [message, setMessage] = useState("先保存一枚书签，试试撤销和清空。");
   const [focus, setFocus] = useState("未选择");
   const save = useRef<HTMLButtonElement>(null);
   const clear = useRef<HTMLButtonElement>(null);
@@ -53,6 +56,7 @@ function Preview() {
 
   function reset() {
     setCount(0);
+    setSkin(defaultSkin);
     setWeather(true);
     setMonitor(false);
     setTranslation(true);
@@ -65,19 +69,28 @@ function Preview() {
   }
 
   return (
-    <>
+    <SkinProvider value={skin}>
       <div className="preview-header" role="banner">
         <div>
-          <small><Sprout size={18} /> 咕叽岛　/　开发预览</small>
+          <small>咕叽岛 · 开发预览</small>
           <h1>交互组件库</h1>
         </div>
         <Button variant="pale" onClick={reset}><RotateCcw size={16} /> 重置样例</Button>
       </div>
-      <p className="intro">直接试用游戏中的控件。所有操作仅影响本页，刷新即重置。</p>
+      <div className="controls">
+        <div className="skin-picker" role="group" aria-label="组件皮肤">
+          <button type="button" aria-pressed={skin === "companion"} onClick={() => setSkin("companion")}>
+            <IslandFace awake /> 小岛伙伴
+          </button>
+          <button type="button" aria-pressed={skin === "classic"} onClick={() => setSkin("classic")}>
+            <Sprout size={18} /> 经典原版
+          </button>
+        </div>
+        <p className="intro">样例只在本页生效，刷新即可还原。</p>
+      </div>
       <div className="samples">
         <section aria-label="设置开关">
           <h2><span>01</span>设置开关</h2>
-          <p>偏好与规则分别控制，禁用项不可操作。</p>
           <div className="setting-card">
             <div className="setting-row">
               <div className="setting-main">
@@ -103,8 +116,8 @@ function Preview() {
               <Switch label="对象已移除" checked={false} disabled onCheckedChange={() => {}} />
             </div>
           </div>
-          <Usage source="Worlds 的性能监测用 SettingsSwitch，Book 的世界规则用 Switch。整行含其他操作时仅开关可切换。"
-            code={'import { SettingsSwitch } from "./primitives/configuration";\n<SettingsSwitch label="性能监测" checked={on} onCheckedChange={setOn} />'} />
+          <Usage source="设置和法则共用同一套皮肤。右侧为开启，左侧为关闭。切换皮肤会保留当前状态。"
+            code={'import { SettingsSwitch } from "./primitives/configuration";\n<SettingsSwitch skin="classic" label="性能监测" checked={on} onCheckedChange={setOn} />'} />
         </section>
 
         <section aria-label="游戏工具栏">
@@ -113,42 +126,53 @@ function Preview() {
           <div className="sample-island">
             <nav className="rail shell" aria-label="世界工具">
               {tools.map(([label, cls, icon]) => (
-                <Btn key={label} icon={icon} label={label} cls={cls} pressed={tool === label}
+                <Btn key={label} icon={icon} label={label} tool={cls} pressed={tool === label}
                   fire={() => setTool(tool === label ? "" : label)}>{label}</Btn>
               ))}
+              <Btn icon={tool === "编辑" ? Check : Move} label={tool === "编辑" ? "完成编辑" : "编辑画布"}
+                tool="edit-canvas" pressed={tool === "编辑"} fire={() => setTool(tool === "编辑" ? "" : "编辑")}>
+                {tool === "编辑" ? "完成" : "编辑"}
+              </Btn>
             </nav>
           </div>
           <Usage source="controls 中的世界工具使用 Btn。切换项提供 pressed，命令不可用时传入 off。预览只切换选中状态。"
-            code={'import { Btn } from "./primitives/Btn";\n<Btn icon={BookOpen} label="法则" pressed={active} fire={toggle}>法则</Btn>'} />
+            code={'import { Btn } from "./primitives/Btn";\n<Btn tool="laws" icon={BookOpen} label="法则" pressed={active} fire={toggle}>法则</Btn>'} />
         </section>
 
         <section className="cleanup" aria-label="删除确认">
           <div>
             <h2><span>03</span>删除确认</h2>
-            <p>先保存此刻，再试取消、清空或失败重试。</p>
+            <div className="feedback" aria-live="polite">
+              <b>示例书签 {count} 枚</b><span>成功清空 {clears} 次</span>
+              <output>{message}</output>
+            </div>
             <div className="examples">
               <Button ref={save} onClick={() => { setCount(count + 1); setMessage("已添加示例书签。"); }}>
                 <Bookmark size={16} /> 保存此刻
               </Button>
-              <Button variant={count ? "pale" : "primary"} disabled={!count} onClick={() => setCount(count - 1)}>撤销</Button>
+              <Button variant={count ? "pale" : "primary"} disabled={!count} onClick={() => {
+                setCount(count - 1);
+                setMessage("已撤销上一枚书签。");
+                if (count === 1) save.current?.focus();
+              }}>撤销</Button>
               <SettingsButton ref={clear} aria-haspopup="dialog" variant={count ? "pale" : "primary"} disabled={!count}
                 onClick={() => setAsking(true)}>
                 <Trash2 size={16} /> 清空示例书签
               </SettingsButton>
             </div>
           </div>
-          <div>
+          <div className="conditions">
+            <b>模拟条件</b>
             <div className="examples">
               <Button variant="pale" aria-pressed={long} onClick={() => setLong(!long)}>长文案</Button>
               <Button variant="pale" aria-pressed={failed} onClick={() => setFailed(!failed)}>首次失败</Button>
             </div>
-            <p aria-live="polite">示例书签 {count} 枚　<span>成功清空 {clears} 次</span></p>
           </div>
           <Usage source="VoicePrivacy 清除全部录音前打开 ConfirmDelete。调用方负责异步提交、范围和关闭后焦点。单项可撤销操作无需套用此对话框。"
             code={'import { ConfirmDelete } from "./primitives/ConfirmDelete";\n<ConfirmDelete title="清空书签？" cancelLabel="取消" confirmLabel="确认清空" failure="请重试" onConfirm={remove} onClose={finish}>仅清空示例。</ConfirmDelete>'} />
         </section>
       </div>
-      <footer><output aria-live="polite">{message}</output><span>焦点 · {focus}</span></footer>
+      <footer><span>Tab 移动焦点，空格或回车操作。</span><span>焦点 · {focus}</span></footer>
       {asking && (
         <ConfirmDelete
           title={"清空 " + count + " 枚示例书签？"}
@@ -169,7 +193,11 @@ function Preview() {
               setClears(clears + 1);
             }
             setMessage(done ? "已清空示例书签。" : "已取消清空。");
-            requestAnimationFrame(() => (done ? save : clear).current?.focus());
+            requestAnimationFrame(() => {
+              const action = (done ? save : clear).current;
+              action?.focus({ preventScroll: true });
+              action?.scrollIntoView({ block: "center", inline: "nearest" });
+            });
           }}
         >
           <p>只清空本页的书签，不影响游戏存档。</p>
@@ -178,7 +206,7 @@ function Preview() {
           ))}
         </ConfirmDelete>
       )}
-    </>
+    </SkinProvider>
   );
 }
 

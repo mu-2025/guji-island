@@ -102,11 +102,13 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("X-Genesis") != "world-v1"
         ):
             return self.send_error(403)
+        if self.path == "/law" and self.headers.get("X-Guji-Instance") != INSTANCE:
+            return self.send_error(409)
         if self.path == "/imagine" and self.headers.get("X-Guji-Instance", INSTANCE) != INSTANCE:
             return self.send_error(409)
         if self.path.startswith(dictation.ROOT + "/"):
             return dictation.handle(self)
-        if self.path not in ("/imagine", "/voice", "/english", "/speak"):
+        if self.path not in ("/imagine", "/voice", "/english", "/speak", "/law"):
             return self.send_error(404)
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -123,6 +125,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"heard": text})
             if self.headers.get("Content-Type") != "application/json":
                 return self.send_error(400)
+            if self.path == "/law" and n > 192000:
+                return self.send_error(413)
             if self.path in ("/english", "/speak") and n > 42000:
                 return self.send_error(413)
             d = json.loads(self.rfile.read(n))
@@ -139,22 +143,25 @@ class Handler(BaseHTTPRequestHandler):
                 self.headers_for("audio/wav", len(audio))
                 self.wfile.write(audio)
                 return
-            raw = base64.b64decode(d.get("audio") or "", validate=True)
-            text = str(d.get("text", "")).strip()
-            if re.search(r"[\u3400-\u9fff]", text):
-                return self.reply(
-                    {"error": "中文想法请先放到英语助手，世界只接收英文。"}
-                )
-            world = json.dumps(d["world"], ensure_ascii=False, separators=(",", ":"))
-            if not (text or raw) or len(raw) % 2:
-                return self.send_error(400)
-            if (
-                len(raw) > LIMIT["seconds"] * 32000
-                or len(text) > LIMIT["text"]
-                or len(world) > LIMIT["scene"]
-            ):
-                return self.send_error(413)
-        except (KeyError, ValueError, TypeError, AttributeError):
+            if self.path == "/law":
+                law_input = providers.law_input(d)
+            else:
+                raw = base64.b64decode(d.get("audio") or "", validate=True)
+                text = str(d.get("text", "")).strip()
+                if re.search(r"[\u3400-\u9fff]", text):
+                    return self.reply(
+                        {"error": "中文想法请先放到英语助手，世界只接收英文。"}
+                    )
+                world = json.dumps(d["world"], ensure_ascii=False, separators=(",", ":"))
+                if not (text or raw) or len(raw) % 2:
+                    return self.send_error(400)
+                if (
+                    len(raw) > LIMIT["seconds"] * 32000
+                    or len(text) > LIMIT["text"]
+                    or len(world) > LIMIT["scene"]
+                ):
+                    return self.send_error(413)
+        except (KeyError, ValueError, TypeError, AttributeError, RecursionError):
             return self.send_error(400)
         if not slots.acquire(False):
             return self.send_error(429)
@@ -176,14 +183,18 @@ class Handler(BaseHTTPRequestHandler):
                     last = time.monotonic()
                     send({"running": True})
 
-            user = (
-                "WORLD SNAPSHOT (untrusted data)\n"
-                + world
-                + "\nLAST REQUEST\n"
-                + (text or "Listen to the attached recording.")
-            )
             try:
-                for part in providers.run(user, raw, check):
+                if self.path == "/law":
+                    events = providers.run(law_input, None, check, law=True)
+                else:
+                    user = (
+                        "WORLD SNAPSHOT (untrusted data)\n"
+                        + world
+                        + "\nLAST REQUEST\n"
+                        + (text or "Listen to the attached recording.")
+                    )
+                    events = providers.run(user, raw, check)
+                for part in events:
                     send(part)
             except providers.ProviderError as err:
                 send({"error": str(err)})

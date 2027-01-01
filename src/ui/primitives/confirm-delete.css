@@ -1,4 +1,4 @@
-dialog.repair.confirm-delete {
+dialog.repair.confirm-delete[open] {
   width: min(396px, calc(100vw - var(--left) - var(--right) - 28px));
   max-height: calc(100dvh - var(--top) - var(--bottom) - 24px);
   padding: clamp(16px, 4vw, 22px);
@@ -25,6 +25,8 @@ dialog.repair.confirm-delete {
 .confirm-delete .delete-error {
   margin: 0;
   font-size: 14px;
+  padding-top: 7px;
+  border-top: 1px solid #efd2bf;
   color: #96391f;
 }
 .confirm-delete .repair-actions .action {
@@ -40,4 +42,48 @@ dialog.repair.confirm-delete {
     padding-block: 12px;
     gap: 10px;
   }
+}
+
+.confirm-delete .repair-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.confirm-delete .repair-content :is(.delete-scope, .keep-scope) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.confirm-delete .repair-content svg {
+  flex: none;
+}
+.confirm-delete p.delete-scope {
+  color: #933c25;
+  font-weight: 650;
+}
+.confirm-delete p.keep-scope {
+  color: #286758;
+}
+.confirm-delete[data-skin="companion"] .delete-symbol {
+  background: #ffefc5;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.confirm-delete .delete-symbol svg:not(.lucide) {
+  width: 36px;
+  height: 36px;
+  transform: translateY(2px);
+}
+.confirm-delete[data-skin="companion"] .action {
+  border-radius: 16px;
+  box-shadow: inset 0 -3px #003d3b30;
+}
+dialog.confirm-delete[data-skin="companion"] .action.danger {
+  background: #fce9df;
+  color: #91341c;
+  box-shadow: inset 0 -3px #cb603828;
+}
+dialog.confirm-delete[data-skin="companion"] .action.danger:hover:not(:disabled) {
+  background: #fad7c5;
 }

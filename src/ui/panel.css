@@ -461,66 +461,18 @@ input[hidden] {
   border-bottom: 1px solid var(--line);
   padding: 13px 0 0;
 }
+/* Keep touch targets clear of the description below the switch. */
+.built-in:has(> .split > .switch) {
+  padding-top: 9px;
+}
+.built-in .split .switch {
+  margin-block: -6px;
+}
+.built-in .split:has(> .switch) + p {
+  margin-block: 16px 4px;
+}
 .built-in p {
   font-size: 13px;
-}
-/* Keep the track compact while giving the button its own independent hit area. */
-button.switch,
-button.switch:hover:not(:disabled) {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 46px;
-  height: 40px;
-  background: transparent;
-  border-radius: 12px;
-  padding: 0;
-}
-.switch > span {
-  width: 40px;
-  height: 24px;
-  padding: 3px;
-  display: flex;
-  border-radius: 20px;
-  background: #b9cbc2;
-  transition: background-color .18s;
-}
-.switch:hover:not(:disabled) > span {
-  background: #9ab3a8;
-}
-.switch[aria-checked="true"] > span {
-  background: var(--teal);
-}
-.switch[aria-checked="true"]:hover:not(:disabled) > span {
-  background: #105d54;
-}
-.switch:disabled > span {
-  opacity: .52;
-}
-.switch i {
-  width: 18px;
-  height: 18px;
-  background: white;
-  border-radius: 50%;
-  box-shadow: 0 1px 3px #1b424033;
-  transition: transform .18s;
-}
-.switch[aria-checked="true"] i {
-  transform: translateX(16px);
-}
-.switch[aria-checked="true"] i::after {
-  content: "";
-  display: block;
-  width: 9px;
-  height: 5px;
-  border: solid var(--teal);
-  border-width: 0 0 2px 2px;
-  transform: translate(4px, 5px) rotate(-45deg);
-}
-@media (prefers-reduced-motion: reduce) {
-  .switch i, .switch > span {
-    transition: none;
-  }
 }
 .answer .lines .report-cta {
   color: var(--teal);

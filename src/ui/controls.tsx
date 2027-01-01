@@ -3,7 +3,6 @@ import { SoundButton } from "./Sound";
 import { ShortcutsButton } from "./ShortcutHelp";
 import { lite } from "../edition";
 import {
-  type LucideIcon,
   Camera,
   Check,
   Move,
@@ -331,12 +330,12 @@ export function Tools({
   editing: boolean;
   toggleEdit: () => void;
 }) {
-  const tools: [Tab, string, LucideIcon][] = [
+  const tools = [
     ["objects", "万物", Sprout],
     ["laws", "法则", BookOpen],
     ["events", "足迹", Footprints],
     ["timeline", "时光", History],
-  ];
+  ] as const;
   return (
     <nav className="rail shell" aria-label="世界工具">
       {tools.map(([key, label, Icon]) => {
@@ -353,7 +352,7 @@ export function Tools({
             panel={key}
             size={23}
             pressed={on}
-            cls={key}
+            tool={key}
             fire={() => g.panel(on ? undefined : key)}
           >
             {label}
@@ -365,7 +364,7 @@ export function Tools({
         icon={editing ? Check : Move}
         label={editing ? "完成编辑" : "编辑画布"}
         tip={editing ? "完成编辑，关闭拖动" : "编辑画布，开启拖动"}
-        cls="edit-canvas"
+        tool="edit-canvas"
         size={22}
         pressed={editing}
         off={g.recording || g.switching || g.moving || !!g.replyTo}
