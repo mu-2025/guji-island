@@ -40,7 +40,7 @@
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时](docs/world-service.md#在岛上预演法则)对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
-| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问颜色不改岛](docs/world-service.md#连续对话)，改色后核对物件和实际颜色。到达和交付核对实际位置与库存。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，或在计量短局[追查鲜度变化并重试](docs/world-service.md#从同一快照重试) | P2 可执行 |
+| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [核对改色结果](docs/world-service.md#连续对话)、位置和库存。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，或[给小岛定目标](docs/world-service.md#给小岛定目标)，从同一起点重试并比较两次结果 | P2 可执行 |
 
 **门灯亮了，不代表小熊已经到家。** 即使附近没有小屋，灯也会按规则亮起。小熊只有真的走到小屋旁，引擎才会报告到达。
 

@@ -1,0 +1,285 @@
+.island-sheet:has(.goal-form) {
+  --sheet-height: 91dvh;
+  width: min(472px, calc(100% - var(--left) - var(--right) - 24px));
+}
+.set-island-goal {
+  margin-top: 10px;
+}
+html[data-layout="portrait"] .inspecting:not(.clean):has(.shelf .island-goal) {
+  background: #43bad1;
+}
+html[data-layout="portrait"] .inspecting:not(.clean):has(.shelf .island-goal) > .scene {
+  height: calc(100% - var(--shelf-height) + 44px);
+}
+.goal-form,
+.island-goal {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.goal-form .goal-item,
+.goal-period,
+.island-goal {
+  padding: 13px;
+  background: #f1f6ed;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 10px 0;
+}
+.sheet-body .goal-form label,
+.goal-row,
+.goal-limit,
+.goal-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  justify-content: space-between;
+  margin: 0;
+}
+.sheet-body .goal-form input.field {
+  width: 78px;
+  min-width: 0;
+  display: inline-block;
+  margin: 0;
+  padding: 7px 6px;
+  height: 38px;
+  text-align: center;
+}
+.sheet-body .goal-period label {
+  justify-content: flex-start;
+}
+.sheet-body .goal-period input.field {
+  flex: 1;
+  max-width: 122px;
+}
+.goal-period .options {
+  margin: 9px 0 7px;
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+}
+.goal-period .options button {
+  font-weight: 650;
+  min-height: 36px;
+  padding: 5px 6px;
+  flex: 1;
+  font-size: 13px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+.goal-period .options button[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+}
+.goal-period small,
+.goal-limit span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.goal-form .goal-picker select {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  font: inherit;
+  font-weight: 650;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #cbded4;
+  padding: 9px 6px;
+  border-radius: 10px;
+  min-height: 40px;
+}
+.goal-picker .action {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+}
+.goal-limit {
+  margin: 9px 0 0;
+  flex-wrap: wrap;
+}
+.goal-limit b {
+  font-size: 14px;
+}
+.goal-limit label {
+  white-space: nowrap;
+}
+.goal-form .wide + p {
+  margin: 12px 0;
+}
+.goal-form input:focus-visible,
+.goal-form select:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.island-goal {
+  font-size: 14px;
+  background: #f7f8f0;
+  padding: 12px;
+  min-width: 0;
+}
+.island-goal[data-met="true"] {
+  background: #ecf8ee;
+  border-color: #93cfac;
+}
+.goal-row {
+  flex-wrap: wrap;
+}
+.goal-row b {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 15px;
+}
+.goal-row b svg,
+.goal-row strong {
+  color: var(--teal);
+}
+.goal-row strong {
+  font-size: 12px;
+}
+.shelf .island-goal p,
+.overview-side .island-goal p {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--dim);
+  margin: 6px 0;
+}
+.island-goal progress {
+  display: block;
+  accent-color: var(--teal);
+  width: 100%;
+  height: 8px;
+  margin: 7px 0;
+}
+.island-goal table {
+  font-size: 13px;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  line-height: 1.4;
+  text-align: left;
+  margin: 8px 0 10px;
+}
+.island-goal th,
+.island-goal td {
+  border-bottom: 1px solid #d7e6db;
+  padding: 6px 4px;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.island-goal th:first-child {
+  width: 46%;
+}
+.island-goal td {
+  text-wrap: balance;
+}
+.island-goal tr:has(td:nth-child(3)) th:first-child {
+  width: 38%;
+}
+.island-goal thead th {
+  font-size: 11px;
+  font-weight: 590;
+  color: var(--dim);
+}
+.island-goal td:last-child {
+  font-weight: 700;
+  background: #fff;
+  color: #865125;
+}
+.island-goal td[data-pass="true"] {
+  color: #10604f;
+  background: #e1f5e9;
+}
+.island-goal td small {
+  color: #844219;
+  font-size: 11px;
+}
+.goal-history {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.goal-history ul {
+  padding: 0 0 0 18px;
+  line-height: 1.6;
+  margin: 5px 0 10px;
+}
+.goal-history ul:empty {
+  display: none;
+}
+.goal-history li::marker {
+  color: var(--teal);
+}
+.goal-history summary {
+  color: var(--teal);
+  font-weight: 660;
+  cursor: pointer;
+  min-height: 26px;
+}
+.island-goal .goal-history .action {
+  font-size: 12px;
+  min-height: 33px;
+}
+.island-goal td svg {
+  vertical-align: -1px;
+  display: inline-block;
+  margin-right: 3px;
+}
+.island-goal small {
+  display: block;
+  color: var(--dim);
+  font-weight: 530;
+  font-size: 12px;
+}
+.island-goal .action {
+  padding: 8px 10px;
+  min-height: 37px;
+  font-size: 13px;
+}
+.goal-actions {
+  margin-top: 7px;
+  gap: 6px;
+}
+.goal-actions .action:first-child {
+  flex: 1;
+}
+.goal-confirm {
+  margin-top: 8px;
+  padding: 8px 10px 10px;
+  background: white;
+  border-radius: 12px;
+}
+.island-goal .goal-confirm p {
+  margin-top: 0;
+}
+.sheet-body .goal-form p[role="alert"],
+.shelf .island-goal p[role="alert"],
+.overview-side .island-goal p[role="alert"] {
+  color: #9b3c19;
+}
+@media (max-width: 450px) {
+  .island-sheet:has(.goal-form) .sheet-body {
+    padding: 0 14px 16px;
+  }
+  .goal-form .goal-item,
+  .goal-period,
+  .island-goal {
+    padding: 10px;
+  }
+  .sheet-body .goal-form input.field {
+    width: 67px;
+  }
+  .island-goal th:first-child {
+    width: 40%;
+  }
+  .island-goal .action {
+    padding: 7px;
+    font-size: 13px;
+  }
+  .goal-confirm {
+    padding: 9px;
+  }
+}

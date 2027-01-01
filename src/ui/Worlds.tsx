@@ -127,7 +127,8 @@ export function Time({ g }: { g: Game }) {
 }
 
 async function saveCopy(g: Game) {
-  const book = structuredClone({ ...g.book, unfinished: undefined });
+  // A goal points to a local snapshot. Its key and past results stay on this device.
+  const book = structuredClone({ ...g.book, unfinished: undefined, goal: undefined });
   const replays = (
     await Promise.all(
       book.world.archive.map(async (item, index) => {
