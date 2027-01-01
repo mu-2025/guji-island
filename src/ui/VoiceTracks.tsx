@@ -1,6 +1,6 @@
 import { ConfirmDelete } from "./primitives/ConfirmDelete";
 import { SettingsSwitch } from "./primitives/configuration";
-import { Download, Mic, Square, Trash2, Upload, Volume2, X } from "lucide-react";
+import { Download, Mic, ShieldCheck, Square, Trash2, Upload, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import type { Player, VoiceMode } from "../cinema/player";
@@ -106,7 +106,7 @@ export function VoicePrivacy({ g }: { g: Game }) {
                 title="清除本机录音？"
                 cancelLabel="保留"
                 confirmLabel="确认清除"
-                confirmName="确认清除所有世界的原声和补录"
+                confirmName="确认清除所有世界的原声、补录和补录台词"
                 failure="录音没有删除，请重试。"
                 onConfirm={async () => {
                   silence();
@@ -116,17 +116,18 @@ export function VoicePrivacy({ g }: { g: Game }) {
                   confirm(false);
                   if (completed) {
                     g.voiceRevision++;
-                    g.toast("本机当前档案下所有世界的原声和补录已清除。");
+                    g.toast("本机当前档案下所有世界的原声、补录和补录台词已清除。");
                   }
                   requestAnimationFrame(() => {
                     // The dialog can restore focus without scrolling after a layout change.
                     trigger.current?.focus({ preventScroll: true });
-                    trigger.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    trigger.current?.scrollIntoView({ block: "center", inline: "nearest" });
                   });
                 }}
               >
-                <p>当前档案下，所有世界的原声和补录都会永久删除。</p>
-                <p>对话文字和回放仍会保留。</p>
+                <p>影响当前档案的所有世界</p>
+                <p className="delete-scope"><Trash2 size={16} aria-hidden />永久删除原声、补录和补录台词</p>
+                <p className="keep-scope"><ShieldCheck size={16} aria-hidden />保留原对话文字和回放画面</p>
               </ConfirmDelete>
             )}
           </div>

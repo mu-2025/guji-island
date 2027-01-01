@@ -2,12 +2,18 @@
 async (page) => {
   const u = page.url();
   if (!/^http:\/\/127\.0\.0\.1:(?!4397\/)\d+\/$/.test(u)) throw Error("Use an isolated server.");
+  const advanced = async () => {
+    const settings=page.locator("details.law-advanced");
+    await settings.waitFor();
+    if(!await settings.evaluate(d=>d.open))await settings.locator(":scope > summary").click();
+  };
   const b = (name, scope = page) => scope.getByRole("button", { name, exact: true });
   const sheet = page.getByRole("dialog", { name: "给小岛定目标" });
   const card = page.locator("section.island-goal");
   const law = page.getByRole("dialog", { name: "编辑法则" });
   const outlook = law.locator(".goal-projection");
   const preview = async (phrase) => {
+    await advanced();
     await b("编辑照明和冷藏法则").click();
     await law.getByLabel("法则短句").fill(phrase);
     await b("预览法则", law).click();
@@ -25,6 +31,7 @@ async (page) => {
     for (const s of words) check(result.includes(s), "missing " + s + " in " + result);
   };
   const open = async () => {
+    await advanced();
     await b("给小岛定目标").click();
     await sheet.waitFor();
   };
@@ -43,6 +50,7 @@ async (page) => {
   await page.locator("canvas[data-painted=yes]").waitFor();
   await b("暂停").click();
   await b("法则").click();
+  await advanced();
   await page.getByRole("button", { name: /^跨岛玩法包/ }).click();
   await b("新建示范岛 · 星灯港").click();
   await page.getByText("星灯港", { exact: true }).first().waitFor();

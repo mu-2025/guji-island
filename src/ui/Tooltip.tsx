@@ -3,7 +3,10 @@ import { createPortal } from "react-dom";
 
 const selector = "[data-tip],button[aria-label],a[aria-label]";
 function trigger(event: Event) {
-  return event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
+  // These actions describe their own consequences. A duplicate bubble would
+  // cover the scope and intercept the first Escape inside the modal.
+  if (!(event.target instanceof Element) || event.target.closest(".confirm-delete")) return null;
+  return event.target.closest<HTMLElement>(selector);
 }
 
 // One tooltip for the game, including controls inside native modal dialogs.
@@ -22,7 +25,7 @@ export function Tooltip() {
       const item = trigger(event);
       if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
       const keyboard = event.type === "focusin";
-      if (keyboard && !item.matches(":focus-visible")) return;
+      if (keyboard && (!item.matches(":focus-visible") || item.matches(".pane-head .fold"))) return;
       hide();
       timer = window.setTimeout(
         () => {
@@ -61,7 +64,7 @@ export function Tooltip() {
       }
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && bubble.current) {
+      if (event.key === "Escape" && bubble.current && !document.querySelector(".confirm-delete[open]")) {
         event.stopPropagation();
         event.preventDefault();
         hide();

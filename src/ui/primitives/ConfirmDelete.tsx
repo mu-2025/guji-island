@@ -2,6 +2,8 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { SettingsButton } from "./configuration";
+import { IslandFace } from "./IslandFace";
+import { useSkin } from "./Skin";
 import "./confirm-delete.css";
 
 type Props = {
@@ -18,10 +20,12 @@ type Props = {
 export function ConfirmDelete({
   title, children, cancelLabel, confirmLabel, confirmName, failure, onConfirm, onClose,
 }: Props) {
+  const skin = useSkin();
   const id = useId();
   const modal = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const locked = useRef(false);
+  const touchStart = useRef<number | null>(null);
   const [phase, setPhase] = useState<"ask" | "busy" | "failed">("ask");
   const busy = phase === "busy";
 
@@ -55,6 +59,7 @@ export function ConfirmDelete({
   return createPortal(
     <dialog
       ref={modal}
+      data-skin={skin}
       className="repair confirm-delete"
       aria-labelledby={id}
       aria-describedby={id + "-detail"}
@@ -64,18 +69,26 @@ export function ConfirmDelete({
         dismiss();
       }}
       // A second press at the launch position may now hit the dialog or its actions.
+      onPointerDownCapture={(event) => {
+        touchStart.current = event.pointerType === "touch" ? event.timeStamp : null;
+      }}
       onMouseDownCapture={(event) => {
         if (event.detail > 1 || !(event.target as Element).closest("button")) event.preventDefault();
       }}
       onClickCapture={(event) => {
-        if (event.detail > 1) event.stopPropagation();
+        // Keep long-press safe even in hosts without the game's Tooltip.
+        const held = touchStart.current !== null && event.timeStamp - touchStart.current >= 550;
+        touchStart.current = null;
+        if (event.detail > 1 || (event.detail && held)) event.stopPropagation();
       }}
       onKeyDown={(event) => {
         if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
       }}
     >
       <div className="repair-heading">
-        <span className="delete-symbol"><Trash2 size={19} aria-hidden /></span>
+        <span className="delete-symbol">
+          {skin === "companion" ? <IslandFace awake calm /> : <Trash2 size={19} aria-hidden />}
+        </span>
         <h2 id={id}>{title}</h2>
       </div>
       <div className="repair-content" id={id + "-detail"} tabIndex={0}>
@@ -83,7 +96,7 @@ export function ConfirmDelete({
       </div>
       {phase === "failed" && <p className="delete-error" role="alert">{failure}</p>}
       <div className="repair-actions">
-        <SettingsButton ref={cancel} variant="pale" disabled={busy} onClick={dismiss}>
+        <SettingsButton ref={cancel} variant={skin === "companion" ? "primary" : "pale"} disabled={busy} onClick={dismiss}>
           {cancelLabel}
         </SettingsButton>
         <SettingsButton

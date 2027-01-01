@@ -452,17 +452,27 @@ export async function studyEnglish(
   throw Error("模型没有返回可用的英语建议，请重试或更换模型。");
 }
 
+// Only connections that support the bounded rule request. World v1 remains unchanged.
+export async function askRuleModel(id:number,rule:string,signal:AbortSignal) {
+  if(!permitted(id)||usingSite())throw Error("当前连接不支持法则建议。");
+  const {default:system}=await import("../../service/law.txt?raw");
+  const answer=await requestModel(id,system,rule,{rule},signal);
+  signal.throwIfAborted();
+  if(!permitted(id))throw Error("AI 已切换。");
+  return answer;
+}
 async function requestModel(
   id: number,
   system: string,
   content: string,
-  payload: Study | Creation,
+  payload: Study | Creation | {rule:string},
   signal: AbortSignal,
 ) {
   const config = connection;
   const requestKey = secret;
   if (!config || config.id !== id) throw Error("AI 配置已变更，请重新发送。");
-  const learning = "mode" in payload;
+  const rule = "rule" in payload;
+  const learning = "mode" in payload || rule;
   const timeout = new AbortController();
   const stop = () => timeout.abort();
   signal.throwIfAborted();
@@ -472,8 +482,9 @@ async function requestModel(
   const endpoint = site
     ? worldEndpoint
     : local
-      ? companion + (learning ? "/study" : "/create")
+      ? companion + (rule? "/law":learning ? "/study" : "/create")
       : config.endpoint;
+  if (site && rule) throw Error("当前站点未提供法则建议。");
   const anthropic = config.endpoint === claude.endpoint;
   const timer = setTimeout(stop, local ? limits.generationSeconds * 1000 : 120000);
   const message = { role: "user", content };
@@ -503,7 +514,7 @@ async function requestModel(
               : {}),
         },
         body: JSON.stringify(
-          site
+          site && !rule
             ? worldRequest(payload)
             : local
               ? payload
