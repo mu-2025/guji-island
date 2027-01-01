@@ -14,14 +14,19 @@ export function tracePath(take: Take, library: Library, signal: AbortSignal) {
       cleanup();
       reject(Error("已取消回放。"));
     }
-    function error() {
+    function unavailable() {
       cleanup();
-      reject(Error("无法在副本中还原这段法则。"));
+      reject(Error("回放资源未加载。请检查网络后重新载入。"));
     }
-    const timer = window.setTimeout(error, 35000);
+    const timer = window.setTimeout(() => {
+      cleanup();
+      reject(Error("回放计算超时。请重新载入或返回对话。"));
+    }, 35000);
     signal.addEventListener("abort", stop, { once: true });
-    worker.onerror = error;
+    worker.onerror = unavailable;
+    worker.onmessageerror = unavailable;
     worker.onmessage = ({ data }) => {
+      if (data.unavailable) return unavailable();
       cleanup();
       if (data.error) reject(Error(data.error));
       else resolve(data.result);
