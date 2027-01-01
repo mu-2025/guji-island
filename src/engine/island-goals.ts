@@ -54,6 +54,13 @@ export const nextMorning = (minute: number) => (Math.floor(minute / 1440) + 1) *
 const finite = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
 const floor2 = (n: number) => Math.floor(n * 100 + 1e-8) / 100;
 const identity = (e: Entity) => [e.id, e.kind, e.born].join("/");
+const metricKey = (e: Entity, kind: Metric, suffix: string) => kind + "/" + identity(e) + suffix;
+export const goalHeight = (w: World, e: Entity) => floor2(worldY(w, e) - floorAt(w, e));
+export function observesLift(goal: IslandGoal, e: Entity) {
+  const binding = e.hoist?.binding;
+  if (!binding || goal.stopped || goal.lost?.includes(e.id)) return false;
+  return goal.criteria.some((c) => c.key === metricKey(e, "height", "/" + binding));
+}
 const named = (w: World, e: Entity) =>
   w.entities.some((q) => q !== e && q.name === e.name) ? e.name + " · " + e.id : e.name;
 
@@ -122,7 +129,7 @@ export function goalOptions(w: World, only?: Set<string>): GoalOption[] {
     ) => {
       options.push({
         kind,
-        key: kind + "/" + identity(e) + suffix,
+        key: metricKey(e, kind, suffix),
         id,
         label: name + " · " + label,
         unit,
@@ -145,17 +152,7 @@ export function goalOptions(w: World, only?: Set<string>): GoalOption[] {
     }
     if (e.hoist) {
       const limit = floor2(e.hoist.control.limit);
-      add(
-        "height",
-        "/" + e.hoist.binding,
-        "升降高度",
-        "m",
-        floor2(worldY(w, e) - floorAt(w, e)),
-        0.01,
-        limit,
-        0.01,
-        limit,
-      );
+      add("height", "/" + e.hoist.binding, "升降高度", "m", goalHeight(w, e), 0.01, limit, 0.01, limit);
     }
     if (e.port)
       for (const s of e.port.profile.stock) {

@@ -1,0 +1,45 @@
+.goal-projection {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #784613;
+  background: #fff4df;
+}
+.goal-projection[data-met="true"] {
+  color: #0e6150;
+  background: #e1f6ed;
+}
+.goal-projection > details > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: inherit;
+}
+.goal-projection > details {
+  margin: 0;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+.goal-projection summary b {
+  white-space: nowrap;
+  margin-left: 5px;
+}
+.goal-projection small,
+.goal-projection li span {
+  display: block;
+  color: inherit;
+  font-size: 12px;
+  text-wrap: pretty;
+}
+.goal-projection ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+}
+.goal-projection li + li {
+  margin-top: 5px;
+}
+.goal-projection details[open] + small {
+  display: none;
+}

@@ -1,48 +1,10 @@
-import { useEffect, useState } from "react";
+import { GoalProjection, useProjection } from "./GoalProjection";
 import { Button } from "./primitives/functional";
 import { clock } from "../engine/types";
-import {
-  futureClock,
-  windowMinutes,
-  type GoalDifference,
-  type Outlook,
-} from "../engine/relation-forecast";
-import type { Comparison } from "./project-relation";
+import { futureClock, windowMinutes, type Outlook } from "../engine/relation-forecast";
+import type { Comparison } from "./project-edit";
 
 export type Period = "first" | "goal" | "future";
-
-function GoalProjection({ rows, time }: { rows: GoalDifference[]; time: string }) {
-  const before = rows.filter((r) => r.beforeMet).length;
-  const after = rows.filter((r) => r.afterMet).length;
-  const missed = rows.find((r) => r.gap) ?? rows.find((r) => !r.afterMet);
-  return (
-    <section className="goal-projection" aria-label="本岛目标预演" data-met={!missed}>
-      <details>
-        <summary>
-          {time} 预计达成{" "}
-          <b>
-            原 {before}/{rows.length} → 新 {after}/{rows.length}
-          </b>
-        </summary>
-        <ul>
-          {rows.map((r, i) => (
-            <li key={i}>
-              {r.label} · {r.requirement}
-              <span>
-                原设置 {r.before} → 新设置 {r.after} · {r.afterMet ? "符合" : (r.gap ?? "未达标")}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
-      {missed && (
-        <small>
-          新设置下，{missed.label} {missed.gap ?? missed.after}
-        </small>
-      )}
-    </section>
-  );
-}
 
 export function RelationOutlook({
   view,
@@ -55,8 +17,6 @@ export function RelationOutlook({
   period: Period;
   select: (period: Period) => void;
 }) {
-  const [future, set] = useState<Outlook>();
-  const [problem, warn] = useState("");
   const left = view.due === undefined || !view.first ? 0 : view.due - view.first.from;
   const targetTime =
     view.first && view.due !== undefined && left > 0 && left <= windowMinutes
@@ -65,40 +25,7 @@ export function RelationOutlook({
   const intermediate = !!targetTime && left > 1 && left < windowMinutes;
   const atGoal = period === "goal" && intermediate;
   const long = period !== "first";
-  useEffect(() => {
-    if (!long || future || !view.later || problem) return;
-    const walk = view.later;
-    const controller = new AbortController();
-    let id: number | undefined;
-    function frame() {
-      if (controller.signal.aborted) return;
-      try {
-        const end = performance.now() + 5;
-        do {
-          const step = walk.next();
-          if (step.done) {
-            set(step.value);
-            return;
-          }
-        } while (performance.now() < end);
-        id = requestAnimationFrame(frame);
-      } catch {
-        warn("无法继续对比，请返回重新预览。");
-      }
-    }
-    const local = () => {
-      if (!controller.signal.aborted) id = requestAnimationFrame(frame);
-    };
-    if (view.background) {
-      void view.background(controller.signal).then((result) => {
-        if (!controller.signal.aborted) set(result);
-      }, local);
-    } else local();
-    return () => {
-      controller.abort();
-      if (id !== undefined) cancelAnimationFrame(id);
-    };
-  }, [view, long, future, problem]);
+  const { future, problem } = useProjection<Outlook>(view, long);
   if (!view.first)
     return (
       <p className="outlook-skip" role="status">

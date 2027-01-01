@@ -11,6 +11,9 @@ const original = globalThis.fetch;
 try {
   const get = (n) => server.ssrLoadModule("/src/engine/" + n + ".ts");
   const { liftWorld } = await get("living/lift-world");
+  const { sharedBatteryWorld } = await get("shared-battery");
+  const { afterGoalEdit, afterGoalMinute, defineGoal, initialGoal, goalRows, readValue, shortfall } =
+    await get("island-goals");
   const { orchardWorld } = await get("living/orchard-world");
   const { rigSetup, motors } = await get("living/hoist");
   const { previewLift, driveCommand } = await get("lift-edit");
@@ -18,7 +21,7 @@ try {
   const { collect } = await get("living/missions");
   const { native, make } = await get("library");
   const { one } = await get("types");
-  const { advance } = await get("rules");
+  const { advance, editSnapshot } = await get("rules");
   const { restoreCopy } = await get("backup");
   const { edit } = await get("changes");
   const { capture, forkSnapshot } = await get("snapshots");
@@ -180,6 +183,153 @@ try {
   assert.deepEqual(state(unchanged), [0, 2, 0]);
   assert.equal(one(unchanged, "ore").hoist.last.result, "empty");
   assert(one(unchanged, "ore").data.y < 0.15);
+
+  // The template and the independently assembled island must agree.
+  // Compare both sides with ordinary play, never with a projected balance.
+  const challenge = sharedBatteryWorld("Challenge");
+  const view = (w, readGoal, gear = 2) =>
+    previewLift(
+      w,
+      native,
+      one(w, "ore"),
+      { ...rigSetup(one(w, "ore")), source: connection(w, "wheel"), gear },
+      readGoal,
+    );
+  const goalAt = (w, minutes) => defineGoal(w, { ...initialGoal(w), minutes }, "origin");
+  const finish = (p) => {
+    if (!p.later) return p.goals;
+    let r = p.later.next(),
+      n = 0;
+    while (!r.done) {
+      n++;
+      r = p.later.next();
+    }
+    assert.equal(r.value.from, p.from);
+    assert.equal(r.value.until, p.due);
+    assert.equal(n, p.due - p.from - 1);
+    return r.value.goals;
+  };
+  const runs = [];
+  for (const base of [example, challenge, await decode(encode(challenge))]) {
+    assert.deepEqual(state(base), [2, 0, 0]);
+    assert.equal(base.minute, 779);
+    const cases = [];
+    for (const [minutes, passed, gear] of [
+      [1, 0, 2],
+      [2, 0, 2],
+      [26, 0, 2],
+      [27, 0, 1],
+      [27, 0, 2],
+      [27, 1, 2],
+      [27, 26, 2],
+      [30, 0, 4],
+      [31, 1, 1],
+    ]) {
+      const w = structuredClone(base);
+      const goal = goalAt(w, minutes);
+      for (let i = 0; i < passed; i++) {
+        next(w);
+        assert(!afterGoalMinute(goal, w));
+      }
+      const before = structuredClone({ w, goal });
+      const plan = view(w, () => goal, gear);
+      const estimates = finish(plan);
+      assert.deepEqual({ w, goal }, before);
+      assert.equal(estimates.length, 3);
+      if (!passed && minutes === 27) {
+        assert.deepEqual(
+          estimates.map((r) => r.beforeMet),
+          [false, true, false],
+        );
+        assert.deepEqual(
+          estimates.map((r) => r.afterMet),
+          [gear === 2, true, true],
+        );
+        assert.equal(estimates[0].after, gear === 2 ? "2 m" : "0 m");
+      }
+      for (const side of ["before", "after"]) {
+        const actual = structuredClone(w),
+          observer = structuredClone(goal);
+        if (side === "after") {
+          const ops = [plan.confirm(w)];
+          editSnapshot(
+            actual,
+            native,
+            { origin: "control", ops, species: [], laws: [], cn: plan.label, en: "" },
+            plan.label,
+          );
+          afterGoalEdit(observer, actual, w.minute, ops);
+        }
+        for (let i = passed; i < minutes; i++) {
+          next(actual);
+          assert.equal(afterGoalMinute(observer, actual), i === minutes - 1);
+        }
+        goalRows(actual, observer).forEach(({ item, value, met }, i) => {
+          assert.equal(estimates[i][side], readValue(item, value, observer.start));
+          assert.equal(estimates[i][side + "Met"], met);
+          if (side === "after") assert.equal(estimates[i].gap, shortfall(item, value));
+        });
+      }
+      assert.deepEqual({ w, goal }, before);
+      cases.push(estimates);
+    }
+    runs.push(cases);
+  }
+  assert.deepEqual(runs[1], runs[0]);
+  assert.deepEqual(runs[2], runs[0]);
+  assert.equal(view(challenge).later, undefined);
+  assert.equal(finish(view(challenge, () => goalAt(challenge, 31))), undefined);
+  for (const change of [
+    (w, g) => {
+      g.criteria[1].target = 3;
+    },
+    (w, g) => {
+      g.stopped = "clock";
+    },
+    (w) => {
+      one(w, "guest").x += 2;
+    },
+    (w) => {
+      one(w, "cell").port.profile.stock[0].amount = 1;
+    },
+    (w) => {
+      w.env.wind = 0;
+    },
+  ]) {
+    const w = structuredClone(challenge),
+      goal = goalAt(w, 27);
+    const plan = view(w, () => goal);
+    plan.later.next();
+    change(w, goal);
+    const changed = structuredClone({ w, goal });
+    assert.throws(() => finish(plan), /重新预演/);
+    assert.throws(() => plan.confirm(w), /重新预演/);
+    assert.deepEqual({ w, goal }, changed);
+  }
+  {
+    const w = structuredClone(challenge),
+      goal = goalAt(w, 27);
+    const cancelled = view(w, () => goal);
+    cancelled.later.next();
+    cancelled.later.return();
+    assert.deepEqual(w, challenge);
+    assert.deepEqual(goal, goalAt(challenge, 27));
+    w.laws.push({
+      id: "disabled-preview",
+      on: true,
+      code: "not executed",
+      active: [],
+      memory: {},
+      affected: [],
+    });
+    const scripted = view(w, () => goal);
+    assert(scripted.notes.some((line) => line.includes("未计入自定义脚本")));
+    assert.equal(scripted.later, undefined);
+    assert.equal(scripted.goals, undefined);
+  }
+  console.log(
+    "Exact lift deadlines: independent assembly, built-in challenge, both settings, cancellation and reload passed.",
+  );
   console.log(
     "Cross-island recipe, lift, resident and battery: preview, cancellation, settlement and restore passed.",
   );

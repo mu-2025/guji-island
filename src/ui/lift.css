@@ -32,6 +32,72 @@
 .lift-editor > .split + .split {
   margin-top: 5px;
 }
+.lift-objective {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  background: #e8f6ee;
+  border-radius: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.lift-objective b {
+  color: #12584f;
+}
+.lift-objective table {
+  table-layout: fixed;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  margin: 6px 0;
+  font-size: 12px;
+  border-collapse: collapse;
+}
+.lift-objective th,
+.lift-objective td {
+  padding: 4px 2px;
+  border-bottom: 1px solid #cde7dc;
+}
+.lift-objective th:first-child {
+  width: 46%;
+}
+.lift-objective thead th {
+  color: var(--dim);
+  font-weight: 550;
+}
+.lift-objective td[data-met="true"] {
+  font-weight: 680;
+  color: #105a4e;
+}
+.lift-objective td svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+@media (max-width: 360px) {
+  .lift-objective {
+    padding: 7px;
+    margin-block: 5px;
+  }
+  .lift-objective th,
+  .lift-objective td {
+    padding: 3px 1px;
+  }
+  .lift-objective th:first-child {
+    width: 48%;
+  }
+}
+.lift-confirm .goal-projection {
+  margin: 10px 0;
+}
+.lift-confirm .goal-projection > details {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.lift-confirm .goal-projection summary {
+  line-height: 1.6;
+  font-size: 13px;
+}
 .lift-controls {
   display: flex;
   gap: 6px;

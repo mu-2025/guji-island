@@ -15,6 +15,7 @@ import {
   afterGoalMinute,
   defineGoal,
   goalMet,
+  initialGoal,
   nextMorning,
   retryGoal,
   tracking,
@@ -30,6 +31,7 @@ import { orchardWorld } from "./living/orchard-world";
 import { relayWorld } from "./living/relay-world";
 import { wingWorld } from "./living/wing-world";
 import { liftWorld } from "./living/lift-world";
+import { sharedBatteryWorld } from "./shared-battery";
 import { CreationQueue, type Task } from "./queue";
 import { dialogue, setDialogue, type Reply } from "./dialogue";
 import { acceptRemoval, keepObject } from "./intent";
@@ -529,7 +531,7 @@ export class Game {
   }
   async createGarden(
     name: string,
-    scene: "garden" | "market" | "orchard" | "wings" | "lift" = "garden",
+    scene: "garden" | "market" | "orchard" | "wings" | "lift" | "charge" = "garden",
   ) {
     if (this.maintenanceBlocked) {
       this.toast("请先结束创作、回放或修复。");
@@ -544,11 +546,18 @@ export class Game {
         orchard: [orchardWorld, "明天还有果子吗", "peach"],
         wings: [wingWorld, "会动的翼片", "mill"],
         lift: [liftWorld, "风车吊矿", "ore"],
+        charge: [sharedBatteryWorld, "最后两份电", "ore"],
       } as const
     )[scene];
     const world = factory(title || suggested);
-    await this.openBook({ id: store.uuid(), world, paused: true }, true);
-    this.select(focus, scene !== "wings" && scene !== "lift");
+    const book: Book = { id: store.uuid(), world, paused: true };
+    if (scene === "charge") {
+      // openBook binds this goal to the new island's birth snapshot.
+      book.goal = defineGoal(world, { ...initialGoal(world), minutes: 27 }, book.id);
+    }
+    await this.openBook(book, true);
+    if (this.book === book)
+      this.select(focus, scene !== "wings" && scene !== "lift" && scene !== "charge");
   }
   async createRelay(receiver: boolean) {
     if (this.maintenanceBlocked) {

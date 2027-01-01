@@ -28,6 +28,7 @@ try {
     afterGoalMinute,
     goalMet,
     goalRows,
+    observesLift,
     tracking,
     readValue,
     retryGoal,
@@ -266,6 +267,80 @@ try {
     await g.persist();
     return g;
   };
+  {
+    const { previewLift } = await get("lift-edit");
+    const { rigSetup, motors } = await get("living/hoist");
+    const g = await game();
+    await g.createGarden("Shared", "charge");
+    await g.persist();
+    const source = g.book.id,
+      goal = g.book.goal;
+    assert.equal(g.selected, "ore");
+    assert.equal(g.speed, 0);
+    assert.equal(g.w.minute, 779);
+    assert.equal(goal.due, 806);
+    assert.deepEqual(
+      goal.criteria.map((c) => [c.kind, c.id, c.target]),
+      [
+        ["height", "ore", 2],
+        ["fruit", undefined, 2],
+        ["stock", "guest", 1],
+      ],
+    );
+    assert(validSavedGoal(goal, source, g.w.minute, g.snapshots));
+    assert.equal(g.snapshots.find((s) => s.key === goal.origin).label, "世界诞生");
+    const origin = copy(g.w);
+    const ore = one(g.w, "ore");
+    assert(observesLift(goal, ore));
+    const replacement = copy(ore);
+    replacement.hoist.binding = "h999";
+    assert(!observesLift(goal, replacement));
+    g.play(20);
+    await g.step(32);
+    await g.persist();
+    assert.deepEqual(goal.result, [0.14, 2, 0]);
+    assert.equal(g.speed, 0);
+    const end = copy(g.book);
+    await g.retryIslandGoal(goal);
+    assert.deepEqual({ ...g.w, name: origin.name }, origin);
+    assert.deepEqual(g.book.goal.previous, goal.result);
+    const branch = g.book.id,
+      item = one(g.w, "ore");
+    const preview = previewLift(
+      g.w,
+      native,
+      item,
+      {
+        ...rigSetup(item),
+        source: motors(g.w).find((m) => m.kind === "wheel"),
+        gear: 2,
+      },
+      () => g.book.goal,
+    );
+    const before = copy(g.book);
+    let step = preview.later.next();
+    while (!step.done) step = preview.later.next();
+    assert(step.value.goals.every((row) => row.afterMet));
+    assert.deepEqual(g.book, before);
+    g.apply(preview.label, [preview.confirm(g.w)]);
+    g.play(20);
+    await g.step(8);
+    g.pause();
+    await g.persist();
+    const resumed = new Game();
+    resumed.status = "ready";
+    await resumed.switchWorld(branch);
+    assert.deepEqual(resumed.book.goal, g.book.goal);
+    resumed.play(20);
+    await resumed.step(32);
+    assert.equal(resumed.w.minute, 806);
+    assert.equal(resumed.speed, 0);
+    assert.deepEqual(resumed.book.goal.result, [2, 2, 1]);
+    assert(goalMet(resumed.book.goal));
+    assert.deepEqual(await store.getWorld(source), end);
+    await resumed.createGarden("Legacy", "lift");
+    assert.equal(resumed.book.goal, undefined);
+  }
   {
     const g = await game();
     const original = g.book.id;

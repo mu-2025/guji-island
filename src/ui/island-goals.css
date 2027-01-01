@@ -239,6 +239,9 @@ html[data-layout="portrait"] .inspecting:not(.clean):has(.shelf .island-goal) > 
   min-height: 37px;
   font-size: 13px;
 }
+.island-goal > .action + .action {
+  margin-top: 6px;
+}
 .goal-actions {
   margin-top: 7px;
   gap: 6px;
