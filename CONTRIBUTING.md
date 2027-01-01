@@ -8,6 +8,10 @@
 
 引擎开发者可先看[模块分工与可独立领取的任务](docs/engine-development.md)。协议回归运行 `pnpm check:contracts`，无需外部服务。
 
+## 设计和验收界面
+
+仓库提供 [咕叽岛设计 Skill](.agents/skills/guji-design/SKILL.md)。在仓库内使用 Codex 时可直接输入 `$guji-design 评审小屏上选中物体后的操作，先给出证据和预览`。其他工具可直接阅读该文件并按[两个示例](.agents/skills/guji-design/references/scenarios.md)操作。项目规范、现有控件和测试入口都在仓库内。
+
 ## 报告和认领 Issue
 
 发现问题可以直接让 Agent 提报。先搜已有 Issue 和 PR，重复问题补充到原帖。新问题按模板写明版本、最小复现、预期和实际结果，只使用可公开的合成样例。提报人无需负责修复。
