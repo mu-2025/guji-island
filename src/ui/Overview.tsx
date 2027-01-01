@@ -432,6 +432,8 @@ export function Overview({ g }: { g: Game }) {
         </div>
         {snapshot ? (
           <b>快照 · 只读</b>
+        ) : g.arriving ? (
+          <b role="status">等待小岛载入</b>
         ) : (
           <div className="observation-speed">
             <Button variant="pale" disabled={!!g.speed} onClick={() => void g.stepMinute()}>
