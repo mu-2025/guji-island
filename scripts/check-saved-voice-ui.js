@@ -5,6 +5,7 @@ async (page) => {
   const b = (name) => page.getByRole("button", { name, exact: true });
   const profile = "speech-" + Date.now();
   let clips = 0;
+  let text = "Make it rain.";
   await page.route("**/api/asr**", (route) => {
     const request = route.request();
     if (request.method() === "GET")
@@ -13,7 +14,7 @@ async (page) => {
       return route.fulfill({ status: 204, headers: { "X-Speech-Slot": "12345678-1234-1234-1234-123456789abc" } });
     if (!request.postDataBuffer()?.some(Boolean)) throw Error("Missing test audio");
     clips++;
-    return route.fulfill({ json: { text: "Make it rain." } });
+    return route.fulfill({ json: { text } });
   });
   await page.addInitScript(() => {
     navigator.permissions.query = async () => ({ state: "granted" });
@@ -48,7 +49,8 @@ async (page) => {
   if ((await toggle.getAttribute("aria-checked")) !== "false") throw Error("Retention must be opt-in");
   await toggle.click();
   const mic = b("用英语听写");
-  if (await b("开始用英语说话").count()) {
+  const full = await b("开始用英语说话").count();
+  if (full) {
     await b("英语听写").click();
   } else {
     await b("收起侧栏").click();
@@ -107,4 +109,50 @@ async (page) => {
   await replay.click();
   await b("跳到高光").click({ timeout: 15000 });
   if (await sound.inputValue() !== "silent") throw Error("Retake survived cleanup");
+  if (!full) return;
+
+  // The full client offers a manual retry after a creation service failure.
+  await page.route("**/status", (r) => r.fulfill({ json: { provider: "agent", allowAudio: false, localSpeech: true } }));
+  let calls = 0;
+  await page.route("**/imagine", (r) => {
+    const body = r.request().postDataJSON();
+    if (body.audio || /localClip|sound\/mic|[A-Za-z0-9+/]{1000}/.test(JSON.stringify(body)))
+      throw Error("Dictation audio reached the creation service");
+    if (++calls % 2) return r.fulfill({ status: 503, body: "" });
+    const final = '@@reply {"en":"Here it is!","cn":"好呀"}\n@@world\n[]';
+    return r.fulfill({ contentType: "text/plain", body: JSON.stringify({ done: true, final }) + "\n" });
+  });
+  for (const action of ["keep", "disable", "clear"]) {
+    text = "Why do clouds look " + (action === "keep" ? "white" : action === "disable" ? "gray" : "pink") + "?";
+    await page.reload();
+    await b("我的世界").click();
+    await b("设置").click();
+    await b("英语听写").click();
+    await b("同意使用").click();
+    await b("收起侧栏").click();
+    await hold();
+    await page.mouse.up();
+    await b("重试").waitFor();
+    if (action !== "keep") {
+      await b("我的世界").click();
+      await b("设置").click();
+      if (action === "disable") {
+        await toggle.click();
+        await toggle.click();
+      } else {
+        await b("清除本机录音").click();
+        await b("确认清除所有世界的原声和补录").click();
+      }
+      await b("收起侧栏").click();
+    }
+    const before = await count();
+    await b("重试").click();
+    await b("展开对话").click();
+    await page.getByText(text, { exact: true }).first().waitFor();
+    if (action === "keep") await b("原声").waitFor();
+    await page.waitForTimeout(450);
+    if (await count() !== before + Number(action === "keep"))
+      throw Error("Unexpected recording after retry: " + action);
+  }
+  if (calls !== 6 || clips !== 4) throw Error("Retry resubmitted dictation or skipped a creation");
 };
