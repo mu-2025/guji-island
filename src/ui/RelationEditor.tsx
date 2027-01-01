@@ -7,6 +7,12 @@ import { useState } from "react";
 import { visible, type World, type Change, type Scalar } from "../engine/types";
 import type { Control } from "../engine/living/programs";
 
+export type ResourceEditor = {
+  open: () => void;
+  commit: (plan: Ready) => void;
+  undo?: () => void;
+};
+
 // Only typed public ports are selectable. Custom scripts retain their own editor.
 export function RelationEditor({
   world,
@@ -18,7 +24,7 @@ export function RelationEditor({
   world: World;
   project?: (plan: Ready) => Comparison;
   pause?: () => void;
-  beforeEditor?: (edit?: () => void) => React.ReactNode;
+  beforeEditor?: (edit?: ResourceEditor) => React.ReactNode;
   submit: (label: string, op: Change) => boolean | void;
 }) {
   const [open, show] = useState(false);
@@ -80,9 +86,20 @@ export function RelationEditor({
           show(true);
         }
       : undefined;
+  function commit(plan: Ready) {
+    if (submit("法则 · " + plan.name, plan.operation) === false) throw Error("提交失败，请检查目标。");
+    setUndo((stack) => [...stack, plan.reverse].slice(-32));
+  }
+  const revert = undo.length
+    ? () => {
+        if (submit("撤销上次法则修改", undo[undo.length - 1]) === false)
+          throw Error("法则已改变，无法撤销。");
+        setUndo((stack) => stack.slice(0, -1));
+      }
+    : undefined;
   return (
     <>
-      {beforeEditor?.(launch)}
+      {beforeEditor?.(launch ? { open: launch, commit, undo: revert } : undefined)}
       {launch && (
         <Button wide variant="pale" className="open-relations" onClick={launch}>
           编辑照明和冷藏法则
@@ -128,20 +145,8 @@ export function RelationEditor({
           world={world}
           project={project}
           close={() => show(false)}
-          commit={(plan) => {
-            if (submit("法则 · " + plan.name, plan.operation) === false)
-              throw Error("提交失败，请检查目标。");
-            setUndo([...undo, plan.reverse].slice(-32));
-          }}
-          undo={
-            undo.length
-              ? () => {
-                  if (submit("撤销上次法则修改", undo[undo.length - 1]) === false)
-                    throw Error("法则已改变，无法撤销。");
-                  setUndo(undo.slice(0, -1));
-                }
-              : undefined
-          }
+          commit={commit}
+          undo={revert}
         />
       )}
     </>

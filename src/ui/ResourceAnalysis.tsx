@@ -1,18 +1,18 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowDownRight,
   ArrowRight,
-  ArrowUpRight,
   Boxes,
   ChartLine,
   Cherry,
-  Footprints,
   ShieldCheck,
+  Check,
   Snowflake,
-  StepForward,
   Utensils,
 } from "lucide-react";
+import { CoolingPreview } from "./CoolingPreview";
+import type { ResourceEditor } from "./RelationEditor";
+import { windowMinutes } from "../engine/edit-forecast";
 import type { Game } from "../engine/game";
 import { clock, dayNo, stamp, type Entity } from "../engine/types";
 import {
@@ -21,6 +21,7 @@ import {
   tracking,
   expectation,
   shortfall,
+  readValue,
   type IslandGoal,
 } from "../engine/island-goals";
 import { resourceName } from "../engine/living/equipment";
@@ -99,7 +100,7 @@ export function ResourceEntry({
   g: Game;
   entity?: Entity;
   goal?: IslandGoal;
-  edit?: () => void;
+  edit?: ResourceEditor;
 }) {
   const [open, show] = useState<Choice[]>();
   const choices = entity ? objectChoices(g, entity) : goalChoices(g, goal);
@@ -137,7 +138,7 @@ function AnalysisSheet({
   g: Game;
   choices: Choice[];
   close: () => void;
-  edit?: () => void;
+  edit?: ResourceEditor;
 }) {
   const [index, select] = useState(0);
   const choice = choices[index],
@@ -193,25 +194,6 @@ function Graph({ window: w, unit, report }: { window: ResourceWindow; unit: stri
   const lastLabel = when(first.minute, last.minute);
   return (
     <div className="resource-chart">
-      <div className="resource-values">
-        <div>
-          <span>{lastLabel} · 实测</span>
-          <b>{amount(last.value, unit)}</b>
-        </div>
-        {forecast ? (
-          <div className="resource-forecast">
-            <span>{when(last.minute, forecast.until)} · 预计</span>
-            <b>{amount(forecast.estimate, unit)}</b>
-          </div>
-        ) : (
-          samples.length > 1 && (
-            <strong data-loss={delta < 0}>
-              {delta < 0 ? <ArrowDownRight size={18} /> : delta > 0 ? <ArrowUpRight size={18} /> : null}
-              {change}
-            </strong>
-          )
-        )}
-      </div>
       {samples.length > 1 && (
         <>
           <svg
@@ -277,7 +259,7 @@ function Graph({ window: w, unit, report }: { window: ResourceWindow; unit: stri
             <span>
               {clock(first.minute)} · {amount(first.value, unit)}
             </span>
-            <span>{forecast ? "虚线为推测" : last.minute - first.minute + " 分钟"}</span>
+            <span>{forecast ? "虚线为推测" : change}</span>
           </div>
         </>
       )}
@@ -285,9 +267,9 @@ function Graph({ window: w, unit, report }: { window: ResourceWindow; unit: stri
   );
 }
 
-function Records({ g, reading, report }: { g: Game; reading: ResourceWindow; report?: Report }) {
+function records(g: Game, reading: ResourceWindow, report?: Report) {
   const { evidence, samples } = reading;
-  if (samples.length < 2) return null;
+  if (samples.length < 2) return {};
   const entries = evidence.events.flatMap((event) => {
     const found = g.w.history.filter((t) => t.no === event.no && t.time === event.minute);
     if (found.length !== 1) return [];
@@ -304,25 +286,27 @@ function Records({ g, reading, report }: { g: Game; reading: ResourceWindow; rep
   const changed = samples.at(-1)!.value !== samples.at(-2)!.value;
   const complete = changed && primary && evidence.complete && entries.length === evidence.events.length;
   const refs = report?.explanation.evidence ?? [];
-  return (
-    <div className="resource-record">
-      <div className="resource-kicker">
-        <Footprints size={15} />
-        本机足迹 · {clock(reading.minute - 1)}
-      </div>
-      {complete && primary ? (
-        <>
-          <b>{primary.trace.title}</b>
-          <p>{primary.trace.why}</p>
-        </>
-      ) : (
-        <p>{!changed ? "最近一分钟，读数没有变化。" : "这次变化的记录不完整，无法确认原因。"}</p>
-      )}
-      {entries.length > 0 && (
-        <details>
-          <summary>
-            查看 {entries.length} 条记录{refs.length > 0 ? " · 含分析引用" : ""}
-          </summary>
+  const cause =
+    complete && primary
+      ? primary.trace.title
+      : changed
+        ? "记录不足，暂时无法确认原因。"
+        : "最近一分钟没有变化。";
+  const reason =
+    complete &&
+    primary &&
+    primary.event.allocation?.channel === "chilled" &&
+    primary.event.allocation.reason === "yielded" &&
+    primary.event.allocation.received === 0
+      ? "冷藏没分到电"
+      : undefined;
+  return {
+    cause,
+    reason,
+    detail: (
+      <div className="resource-record">
+        {complete && primary && <p>{primary.trace.why}</p>}
+        {entries.length > 0 && (
           <ol>
             {entries.map(({ event, title }) => (
               <li key={event.no}>
@@ -334,7 +318,88 @@ function Records({ g, reading, report }: { g: Game; reading: ResourceWindow; rep
               </li>
             ))}
           </ol>
-        </details>
+        )}
+      </div>
+    ),
+  };
+}
+
+function Saved({
+  g,
+  origin,
+  edit,
+  close,
+}: {
+  g: Game;
+  origin: string;
+  edit: ResourceEditor;
+  close: () => void;
+}) {
+  const goal = g.book.goal;
+  const [failure, warn] = useState("");
+  useLayoutEffect(
+    () => () => {
+      if (g.speed && g.book.goal?.origin === origin) g.pause();
+    },
+    [g, origin],
+  );
+  if (!goal || goal.stopped || origin !== goal.origin)
+    return <p role="alert">本岛目标已变，请关闭后重新查看。</p>;
+  const due = when(goal.start, goal.due);
+  const rows = goalRows(g.w, goal);
+  return (
+    <div className="resource-layout">
+      <div className="resource-comparison" role="status">
+        <b>
+          {goal.result
+            ? due +
+              (rows.every((r) => r.met)
+                ? " · 全部达标"
+                : " · 实际达成 " + rows.filter((r) => r.met).length + "/" + rows.length)
+            : g.speed
+              ? "正在观察 · " + clock(g.w.minute)
+              : "已保存冷藏法则"}
+        </b>
+        {rows.map(({ item, value, met }) => (
+          <div key={item.key}>
+            <span>
+              {item.label}
+              <small>{expectation(item)}</small>
+            </span>
+            <strong>
+              <span data-pass={met}>
+                {met && <Check size={15} aria-label="达标" />}
+                {readValue(item, value, goal.start)}
+              </span>
+            </strong>
+          </div>
+        ))}
+      </div>
+      {failure && <p role="alert">{failure}</p>}
+      {goal.result ? (
+        <Button wide onClick={close}>
+          查看目标详情
+        </Button>
+      ) : (
+        <Button wide onClick={() => g.watchIslandGoal(goal)}>
+          {g.speed ? "暂停观察" : "观察到 " + due}
+        </Button>
+      )}
+      {!goal.result && !g.speed && edit.undo && (
+        <Button
+          variant="pale"
+          className="resource-link"
+          onClick={() => {
+            try {
+              edit.undo?.();
+              close();
+            } catch {
+              warn("法则已变化，无法撤销。");
+            }
+          }}
+        >
+          撤销这次修改
+        </Button>
       )}
     </div>
   );
@@ -349,11 +414,12 @@ function Reading({
   g: Game;
   choice: Choice;
   close: () => void;
-  edit?: () => void;
+  edit?: ResourceEditor;
 }) {
-  const result = useRef<HTMLDivElement>(null);
   const active = useRef<Watch | undefined>(undefined);
   const pending = useRef<AbortController | undefined>(undefined);
+  const [mode, change] = useState<"read" | "permission" | "trial" | "saved">("read");
+  const main = useRef<HTMLDivElement>(null);
   const [snapshot, setSnapshot] = useState<ResourceWindow>();
   const [report, publish] = useState<Report>();
   const [waiting, wait] = useState(false),
@@ -381,8 +447,13 @@ function Reading({
     if (!live) pending.current?.abort();
   }, [live]);
   useLayoutEffect(() => {
-    if (report) result.current?.focus();
-  }, [report]);
+    if (main.current) {
+      main.current.closest(".island-sheet")?.scrollTo(0, 0);
+      main.current.focus({ preventScroll: true });
+    }
+  }, [mode, snapshot]);
+  if (mode === "saved" && goal && edit)
+    return <Saved g={g} origin={goal.origin} edit={edit} close={close} />;
   if (!snapshot || (!live && !stepping))
     return (
       <p role="status" className="resource-alert">
@@ -411,6 +482,7 @@ function Reading({
         warn("小岛暂时无法推进，请稍后再试。");
         return;
       }
+      change("read");
       if (report) notify("读数已更新，上次分析已过期。");
       publish(undefined);
       setSnapshot(next);
@@ -435,8 +507,10 @@ function Reading({
         active.current === handle &&
         handle.current(answer.asOf) &&
         !task.signal.aborted
-      )
+      ) {
+        change("read");
         publish(answer);
+      }
     } catch {
       if (pending.current === task && !task.signal.aborted)
         warn("未能核对分析结果。本机记录仍在，可以重试。");
@@ -455,116 +529,184 @@ function Reading({
   }
   const forecast = report?.prediction.kind === "forecast" ? report.prediction : undefined;
   const gap = goal && forecast?.until === goal.due ? shortfall(goal.item, forecast.estimate) : undefined;
-  return (
-    <div className="resource-layout">
-      <div className="resource-reading">
-        <Graph window={reading} unit={unit} report={report} />
-        {goal && (
-          <div className="resource-goal">
-            本岛目标　{when(reading.minute, goal.due)}　{goal.label}
-            {gap && <strong>预计{gap}</strong>}
-          </div>
-        )}
-        {edit &&
-          ready &&
-          !arrived &&
-          subject.metric === "freshness" &&
-          g.w.circuit?.loads.some((l) => l.target === subject.id && l.field === "chilled") && (
+  const value = reading.samples.at(-1)!.value;
+  const { cause, reason, detail } = records(g, reading, report);
+  const cooling =
+    !!edit &&
+    ready &&
+    !arrived &&
+    subject.metric === "freshness" &&
+    g.w.circuit?.loads.some((l) => l.target === subject.id && l.field === "chilled");
+  const quick = cooling && goal && left <= windowMinutes && !g.w.laws.some((l) => l.on);
+  const estimate = remote && enough && !report;
+  const until = when(reading.minute, Math.min(reading.minute + 30, deadline));
+  const customize = () => {
+    close();
+    edit?.open();
+  };
+  if (mode === "trial" && quick && goal && edit)
+    return (
+      <div ref={main} tabIndex={-1} className="resource-stage">
+        <CoolingPreview
+          g={g}
+          target={subject.id}
+          due={goal.due}
+          customize={customize}
+          back={() => change("read")}
+          commit={(plan) => {
+            edit.commit(plan);
+            change("saved");
+          }}
+        />
+      </div>
+    );
+  if (mode === "permission" && estimate)
+    return (
+      <div ref={main} tabIndex={-1} className="resource-layout resource-stage">
+        <strong className="resource-head">
+          <ShieldCheck size={19} /> 仅分析这一次
+        </strong>
+        <p>向本站发送这项资源的读数、时间、临时编号和相关回执，估计到 {until} 的变化。</p>
+        <p>不发送目标值、名称、对话或录音。</p>
+        {error && <p role="alert">{error}</p>}
+        {note && <p role="status">{note}</p>}
+        {waiting ? (
+          <Button wide onClick={cancel}>
+            停止等待
+          </Button>
+        ) : (
+          <>
+            <Button wide onClick={() => void request()}>
+              {error ? "同意并重新分析" : "同意并分析一次"}
+            </Button>
             <Button
-              wide
               variant="pale"
-              className="resource-plan"
-              disabled={stepping || waiting}
+              className="resource-link"
               onClick={() => {
-                close();
-                edit();
+                change("read");
+                warn("");
+                notify("");
               }}
             >
-              去预演照明和冷藏法则
-              <ArrowRight size={15} />
+              返回观察
             </Button>
-          )}
+          </>
+        )}
       </div>
-      <div className="resource-tools">
-        {report && (
-          <div className="resource-answer" role="status" ref={result} tabIndex={-1}>
-            <strong>{forecast ? "按这段时间的变化速度估算" : "暂时无法估算走势"}</strong>
-            {forecast && forecast.until < deadline && (
-              <p>只能估计到 {when(reading.minute, forecast.until)}，后续需再观察。</p>
-            )}
-            <p>
-              {report.explanation.kind === "insufficient"
-                ? "记录不足，暂时无法确认原因。可以再观察几分钟。"
-                : report.suggestion.text}
-            </p>
+    );
+  const advanceButton = (n: number, primary: boolean) => (
+    <Button
+      wide={primary}
+      className={primary ? "" : "resource-link"}
+      variant={primary ? "primary" : "pale"}
+      disabled={stepping || waiting}
+      onClick={() => void advance(n)}
+    >
+      {stepping && primary ? "正在观察…" : (primary ? "观察 " : "走 ") + n + " 分钟"}
+    </Button>
+  );
+  return (
+    <div ref={main} tabIndex={-1} className="resource-layout resource-stage">
+      <div className="resource-reading">
+        <div className="resource-values" aria-live="polite">
+          <div>
+            <span>{clock(reading.minute)} · 实测</span>
+            <b>{amount(value, unit)}</b>
           </div>
-        )}
-        <Records g={g} reading={reading} report={report} />
-        {error && (
-          <p role="alert" className="resource-alert">
-            {error}
-          </p>
-        )}
-        {note && (
-          <p role="status" className="resource-note">
-            {note}
-          </p>
-        )}
-        {!arrived && (
-          <div className="resource-step">
-            {!ready && !report && (
-              <p>
-                {left < 2 && reading.samples.length === 1
-                  ? "离目标只剩 1 分钟，可查看本机变化。"
-                  : "让小岛走几分钟，看看读数怎么变。"}
-              </p>
-            )}
-            <div>
-              <Button
-                disabled={waiting || stepping}
-                variant={ready && remote ? "pale" : "primary"}
-                onClick={() => void advance(span)}
-              >
-                <StepForward size={17} />
-                {stepping ? "正在观察…" : "走 " + span + " 分钟"}
-              </Button>
-              {span > 1 && (
-                <Button variant="pale" disabled={waiting || stepping} onClick={() => void advance(1)}>
-                  走 1 分钟
-                </Button>
-              )}
+          {forecast && (
+            <div className="resource-forecast">
+              <span>{when(reading.minute, forecast.until)} · 预计</span>
+              <b>{amount(forecast.estimate, unit)}</b>
             </div>
-            <small>实际推进小岛时间，走完后暂停。关闭即结束记录。</small>
+          )}
+        </div>
+        {goal && (
+          <div className="resource-goal">
+            <span>
+              {when(reading.minute, goal.due)} 目标 {goal.label}
+            </span>
+            {gap && <strong>预计{gap}</strong>}
+            {forecast?.until === goal.due && !gap && (
+              <strong data-met="true">
+                <Check size={15} />
+                预计符合
+              </strong>
+            )}
           </div>
         )}
-        {arrived && (
+      </div>
+      {cause && (
+        <div className="resource-cause">
+          {reason && <strong>{reason}</strong>}
+          <span>{cause}</span>
+        </div>
+      )}
+      {report && (
+        <div className="resource-answer" role="status">
+          {!forecast && <p>暂时无法估算走势。</p>}
+          {forecast && forecast.until < deadline && (
+            <p>只能估计到 {when(reading.minute, forecast.until)}。</p>
+          )}
+          {report.explanation.kind === "insufficient" && cause !== "记录不足，暂时无法确认原因。" && (
+            <p>记录不足，暂时无法确认原因。</p>
+          )}
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {note && <p role="status">{note}</p>}
+      <div className="resource-actions">
+        {arrived ? (
           <Button wide onClick={close}>
             已到目标时刻，查看结果
           </Button>
+        ) : cooling ? (
+          <Button wide disabled={stepping} onClick={quick ? () => change("trial") : customize}>
+            {quick ? "试试优先冷藏" : "预演照明和冷藏法则"} <ArrowRight size={16} />
+          </Button>
+        ) : (
+          <>
+            <small>推进岛上时间，观察后自动暂停。</small>
+            {advanceButton(span, true)}
+          </>
         )}
-        {remote && enough && !report && (
-          <div className="resource-consent">
-            <div className="resource-kicker">
-              <ShieldCheck size={17} />
-              本站分析 · 仅本次
-            </div>
-            <p>
-              向本站发送这项资源的读数、时间、临时编号和相关回执，估计到{" "}
-              {when(reading.minute, Math.min(reading.minute + 30, deadline))}{" "}
-              的变化。不会发送目标值、名称、对话或录音。
-            </p>
-            {waiting ? (
-              <Button wide variant="pale" onClick={cancel}>
-                停止等待
-              </Button>
-            ) : (
-              <Button wide disabled={stepping} onClick={() => void request()}>
-                {error ? "同意并重新分析" : "同意并分析一次"}
-              </Button>
-            )}
-          </div>
+        {estimate && (
+          <Button
+            variant="pale"
+            className="resource-link"
+            disabled={stepping}
+            onClick={() => {
+              warn("");
+              notify("");
+              change("permission");
+            }}
+          >
+            预测 {until} 的变化
+          </Button>
         )}
       </div>
+      {!arrived && !cooling && span > 1 && !ready && (
+        <div className="resource-links">{advanceButton(1, false)}</div>
+      )}
+      {detail && (
+        <details key={reading.minute} className="resource-more">
+          <summary>{cooling ? "更多操作与记录" : "查看走势与记录"}</summary>
+          {!arrived && ready && (cooling || span > 1) && (
+            <div className="resource-links">
+              {cooling && advanceButton(span, false)}
+              {span > 1 && advanceButton(1, false)}
+            </div>
+          )}
+          {quick && (
+            <Button className="resource-link" variant="pale" disabled={stepping} onClick={customize}>
+              去预演照明和冷藏法则
+            </Button>
+          )}
+          <Graph window={reading} unit={unit} report={report} />
+          {report && forecast && <p>按这段时间的变化速度估算，实际结果可能不同。</p>}
+          {report && report.explanation.kind !== "insufficient" && <p>{report.suggestion.text}</p>}
+          {detail}
+        </details>
+      )}
     </div>
   );
 }

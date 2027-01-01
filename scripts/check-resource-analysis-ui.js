@@ -10,6 +10,7 @@ async (page) => {
   const card = page.locator("section.island-goal");
   const goal = page.getByRole("dialog", { name: "给小岛定目标" });
   const send = b("同意并分析一次", sheet);
+  const predict = b("预测 19:10 的变化", sheet);
   const errors = [],
     outbound = [],
     queries = [];
@@ -74,7 +75,12 @@ async (page) => {
     await sheet.waitFor({ state: "detached" });
   };
   const step = async (n, value) => {
-    await b("走 " + n + " 分钟", sheet).click();
+    const forward = b("观察 " + n + " 分钟", sheet);
+    if (await forward.isVisible()) await forward.click();
+    else {
+      if (!(await b("走 " + n + " 分钟", sheet).isVisible())) await sheet.locator("summary").click();
+      await b("走 " + n + " 分钟", sheet).click();
+    }
     await sheet.getByText(value, { exact: true }).waitFor();
   };
   const fits = async () => {
@@ -88,6 +94,16 @@ async (page) => {
       "dialog overflow",
     );
     const last = sheet.getByRole("button").last();
+    const primary = sheet.locator(".action:not(.pale):visible");
+    check((await primary.count()) === 1, "expected one main action");
+    check(
+      await primary.evaluate((el) => {
+        const bounds = el.getBoundingClientRect(),
+          dlg = el.closest("dialog").getBoundingClientRect();
+        return bounds.bottom <= dlg.bottom + 1 && bounds.top >= dlg.top - 1;
+      }),
+      "first action outside viewport",
+    );
     await last.scrollIntoViewIfNeeded();
     check(
       await last.evaluate((el) => {
@@ -115,7 +131,8 @@ async (page) => {
     await open();
     await step(3, "97%");
     check((await sheet.innerText()).includes("让位给星灯"), "missing receipt");
-    const optional = await send.isVisible();
+    const optional = await predict.isVisible();
+    check(!(await send.count()), "consent out of context");
     check(queries.length === 0, "sent without consent");
     for (const [width, height] of [
       [1440, 900],
@@ -133,7 +150,26 @@ async (page) => {
       await sheet.locator("summary").click();
     }
     await resize(1440, 900);
+    await b("试试优先冷藏", sheet).click();
+    const duration = sheet.getByLabel("优先冷藏时长");
+    const projected = sheet.locator(".resource-comparison");
+    await b("确认优先冷藏 1 分钟", sheet).waitFor();
+    check((await projected.innerText()).includes("91%"), "first preview");
+    await duration.selectOption("4");
+    await b("确认优先冷藏 4 分钟", sheet).waitFor();
+    const comparison = await projected.innerText();
+    check(
+      comparison.includes("94%") && comparison.includes("在外面") && !comparison.includes("91%"),
+      "old result",
+    );
+    await b("返回观察", sheet).click();
+    await sheet.getByText("97%", { exact: true }).waitFor();
+    check((await card.innerText()).includes("97%"), "preview consumed time");
     if (optional) {
+      await predict.click();
+      await b("返回观察", sheet).click();
+      await predict.click();
+      check(!queries.length, "merely opening consent made a request");
       const retry = b("同意并重新分析", sheet);
       behavior = "offline";
       await send.click();
@@ -174,6 +210,7 @@ async (page) => {
     await open();
     check(!(await sheet.locator("svg[role=img]").count()), "reopened with old samples");
     await step(3, "93%");
+    await sheet.locator("summary").click();
     await b("去预演照明和冷藏法则", sheet).click();
     await page.getByRole("dialog", { name: "编辑法则" }).waitFor();
     await b("关闭法则编辑器").click();

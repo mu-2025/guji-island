@@ -19,13 +19,14 @@ import {
   type IslandGoal,
 } from "../engine/island-goals";
 import { Sheet } from "./Sheet";
+import type { ResourceEditor } from "./RelationEditor";
 import { ResourceEntry } from "./ResourceAnalysis";
 import { Button } from "./primitives/functional";
 import "./island-goals.css";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "操作没有完成，请重试。");
 const when = (from: number, due: number) => (dayNo(from) === dayNo(due) ? clock(due) : stamp(due));
-type Props = { g: Game; edit?: () => void };
+type Props = { g: Game; edit?: ResourceEditor };
 
 function GoalForm({ g, close }: Props & { close: () => void }) {
   const [world] = useState(g.w);
