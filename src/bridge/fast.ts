@@ -22,29 +22,9 @@ import {
   type World,
 } from "../engine/types";
 import { blank } from "../engine/proposal";
-const colors: Record<string, string> = {
-  red: "#eb6251",
-  scarlet: "#ef483e",
-  orange: "#ff9644",
-  yellow: "#ffcb45",
-  pink: "#ff90aa",
-  purple: "#b288ef",
-  lilac: "#c7a2fa",
-  lavender: "#b09dee",
-  blue: "#508bef",
-  green: "#77c745",
-  mint: "#6be2ab",
-  "mint green": "#75eab1",
-  white: "#fff9ee",
-  black: "#3b3747",
-  gold: "#ffb136",
-  golden: "#ffc244",
-  turquoise: "#41d0c4",
-  teal: "#309c94",
-  brown: "#a76e46",
-  "sky blue": "#74cbfc",
-  rainbow: "",
-};
+import { chat } from "../engine/outcomes";
+import { colors, colorWord } from "../engine/colors";
+
 const counts: Record<string, number> = {
   a: 1,
   an: 1,
@@ -65,13 +45,19 @@ const norm = (s: string) =>
     .replace(/[,.!?。！？，]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
+export const command = (text: string) =>
+  norm(text.trim())
+    .replace(/^(please |hey guji |guji, |could you |can you |would you |will you )+/, "")
+    .replace(/( for me|,? please| now)$/, "");
 // In a conversation these short answers may receive a text-only reply.
 // Keep normal time controls and the outcome checks for action requests.
 export function chatReply(text: string) {
   const s = norm(text).replace(/,? please$/, "");
   if (/^(continue|go on|tell me more|keep going)$/.test(s)) return true;
-  const color = s.replace(/^(actually|no),? /, "").replace(/ instead$/, "");
-  return Object.hasOwn(colors, color);
+  const color = s
+    .replace(/^(?:(?:actually|no),?|i want|i['’]d like|i would like) /, "")
+    .replace(/ instead$/, "");
+  return color.split(/ (?:and|or) /).every(colorWord);
 }
 const forms = (s: string) => [
   s,
@@ -95,9 +81,15 @@ const match = (t: string, k: string, lib: Library) => {
     ? 1
     : 0;
 };
-function target(w: World, lib: Library, selected: string | undefined, raw: string) {
+export function target(w: World, lib: Library, selected: string | undefined, raw: string) {
   const t = raw.replace(/^(the|my) /, "");
   if (/^(it|this|this one|that|that one)$/.test(t)) return one(w, selected);
+  if (/^(this|that) /.test(t)) {
+    const picked = one(w, selected);
+    const noun = t.slice(5);
+    if (picked && (norm(picked.name) === noun || match(noun, visual(picked), lib))) return picked;
+    return;
+  }
   if (t === "guji" || t === "you" || t === "yourself" || t === "咕叽") return one(w, "guji");
   if (t === "them") return;
   const exact = w.entities.filter((e) => norm(e.name) === t);
@@ -182,18 +174,24 @@ export type Fast =
 export function quick(w: World, lib: Library, text: string, selected?: string): Fast {
   const meal = mealCommand(w, text, selected);
   if (meal) return meal;
+  const s = command(text);
+  const conversational = chat(text) || (s !== "continue" && chatReply(text));
+  // A saved greeting can also be a local cue. Keep the punctuation on chat
+  // lines so a question like "Hello?" cannot activate a saved "Hello!".
+  const cue = conversational ? (line: string) => line.trim().toLowerCase() : norm;
+  const phrase = cue(text);
   const calls = w.laws
     .filter((l) => l.on)
     .flatMap(
       (l) =>
         l.cues
-          ?.filter((c) => norm(c) === norm(text))
+          ?.filter((c) => cue(c) === phrase)
           .map((c) => ({ op: "signal" as const, id: l.id, name: c })) || [],
     );
   if (calls.length) return blank("I heard you!", "已喊出口令", calls);
-  const s = norm(text.trim())
-    .replace(/^(please |hey guji |guji, |could you |can you |would you )+/, "")
-    .replace(/( for me| please| now)$/, "");
+  if (/^(what time is it|what's the time|几点了)$/.test(s))
+    return blank("It's " + clock(w.minute) + ".", "现在是 " + clock(w.minute) + "。");
+  if (conversational) return;
   const simple = [
     { phrase: "build a windmill", template: "windmill", title: "风车", en: "Windmill" },
     { phrase: "add a forager", template: "animal", title: "觅食兽", en: "Forager" },
@@ -243,8 +241,6 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
   if (/^(slow down time|慢一点|放慢时间)$/.test(s)) return "slower";
   if (/^(next day|tomorrow|skip to tomorrow|明天)$/.test(s)) return "tomorrow";
   if (/^(undo|undo that|撤销)$/.test(s)) return "undo";
-  if (/^(what time is it|what's the time|几点了)$/.test(s))
-    return blank("It's " + clock(w.minute) + ".", "现在是 " + clock(w.minute) + "。");
   const wc = s.replace(/^(let it |make it |make the weather |start |bring |turn on )/, "");
   const weather: Record<string, string> = {
     rain: "rain",
@@ -384,7 +380,7 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
     }
   }
   const edit = s.match(
-    /^(?:make|turn|change|paint|color) (.+?) (?:to |into )?([a-z]+|sky blue|mint green)$/,
+    /^(?:make|turn|change|paint|repaint|colou?r) (.+?) (?:to |into )?([a-z]+|sky blue|mint green)$/,
   );
   if (edit) {
     const q = target(w, lib, selected, edit[1]);
@@ -410,10 +406,13 @@ export function quick(w: World, lib: Library, text: string, selected?: string): 
                   : a === "glow"
                     ? { glow: 1.4 }
                     : undefined;
-      if (d)
-        return blank(q.name + " looks different now!", q.name + " 的属性改变了", [
+      if (d) {
+        const work = blank(q.name + " looks different now!", q.name + " 的属性改变了", [
           { op: "change", id: q.id, data: d },
         ]);
+        if (d.color) work.paint = true;
+        return work;
+      }
     }
   }
   const rename = s.match(/^(?:name|call|rename) (it|this|this one|the [a-z]+) ([a-z]{2,15})$/);

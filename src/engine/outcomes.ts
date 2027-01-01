@@ -1,4 +1,5 @@
 import { worldY } from "./position";
+import { paintResult } from "./colors";
 import { key } from "./properties";
 import {
   distance,
@@ -45,17 +46,33 @@ export function staleConfirmation(w: World, text: string, original?: string) {
   const prior = original || last?.replyOnly?.original || last?.request;
   return !!prior && action.test(prior);
 }
-function chat(request: string) {
-  const s = request.trim();
-  if (/^(?:my favou?rite [a-z -]+ is|i prefer) [a-z -]{1,48}[.!]?$/i.test(s) && !action.test(s))
+export function chat(request: string) {
+  const line = request
+    .trim()
+    .replace(/’/g, "'")
+    .replace(/^(?:hey guji |guji, )/i, "");
+  const polite = /^(?:can|could|would|will) you /i;
+  const s = line.replace(polite, "").replace(/^please[ ,]+/i, "");
+  if (/[?？]/.test(line) && !polite.test(line)) return true;
+  if (confirmation.test(s) || /^(?:yes|no|nope|actually|instead|i meant|i mean)\b/i.test(s)) return true;
+  if (/\binstead[.! ]*$/i.test(s)) return true;
+  // A polite lead-in can ask for an explanation rather than an object.
+  if (/^(?:i want|i'd like|i would like) to (?:know|understand|ask|learn|hear|find out)\b/i.test(s))
     return true;
-  if (/^(?:hi|hello|hey|good (?:morning|evening|night))\b/i.test(s) && action.test(s)) return false;
-  if (/^(?:can|could|would|will) (?!you\b)/i.test(s) && s.endsWith("?")) return true;
-  return (
-    /^(?:i (?:am|like|love|feel|think|miss)|you are|let's chat|hi|hello|hey|good (?:morning|evening|night)|thanks?|thank you|bye|tell me|explain|describe|what|where|why|who|how|when|which|is|are|did|does|do you|have you|has|was|were)\b/i.test(
+  if (
+    /^(?:give me|i want|i'd like|i would like) (?:an? |some |another )?(?:hint|explanation|reason|advice|answer|idea|suggestion|example|description|information)s?\b/i.test(
       s,
-    ) ||
-    (/\?$/.test(s) && !/^(?:please |(?:can|could|would|will) you )/i.test(s) && !action.test(s))
+    )
+  )
+    return true;
+  if (/\b(?:don't|dont|do not|never|not|won't|wouldn't|shouldn't|can't|cannot)\b/i.test(s)) return true;
+  if (/^(?:can|could|would|will|should|shall|may|might|do|have (?:i|you|we|they)|had)\b/i.test(s))
+    return true;
+  if (/^when .+,\s*(?:make|let|turn|start|stop|give|set|add|create|move|play)\b/i.test(s)) return false;
+  return (
+    /^(?:my favou?rite|i (?:am|like|love|prefer|feel|think|miss|wonder)|you are|let's chat|hi|hello|hey|good (?:morning|evening|night)|thanks?|thank you|bye|tell me|explain|describe|remember|what|where|why|who|how|when|which|is|are|did|does|has|was|were)\b/i.test(
+      s,
+    ) || /\bis my favou?rite\b/i.test(s)
   );
 }
 function lookup(w: World, lib: Library, words: string) {
@@ -150,6 +167,12 @@ export function receipt(
   request: string,
   binding?: Binding | Result,
 ): Result | undefined {
+  // Only a checked single paint instruction sets this local flag. Read the
+  // actual color again after world effects have been reapplied.
+  if (work.paint) {
+    const op = work.ops[0];
+    return paintResult(one(w, op.id), String(op.data?.color));
+  }
   if (!work.proposal && work.ops[0]?.op === "hunt") return result("queued", work.en, work.cn);
   if (!work.proposal) return;
   const { ops, laws } = work;

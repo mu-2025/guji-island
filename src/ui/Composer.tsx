@@ -294,10 +294,7 @@ export function Composer({ g }: { g: Game }) {
     }
   }, [g, session, connection?.id]);
   const target = one(g.w, rec ? speakingTo.current : reply ? reply.selected : g.selected);
-  const removalQuestion =
-    reply &&
-    /[?？]/.test(reply.answer) &&
-    /\b(remove|delete|replace|make room|clear away|take away|make space)\b/i.test(reply.answer);
+  const removalQuestion = reply && g.canReplace(reply, connection?.id);
   const suggest = (text: string) => {
     g.draftText(text);
     ref.current?.focus();

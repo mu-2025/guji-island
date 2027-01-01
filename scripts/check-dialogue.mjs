@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
 import { createServer } from "vite";
+import { checkIntent } from "./check-intent.mjs";
 
 globalThis.indexedDB = indexedDB;
 const original = globalThis.fetch;
@@ -42,6 +43,7 @@ async function check(mode, site = false) {
     const queue = new CreationQueue(g);
     const scenes = [];
     let fail = false;
+    let respond;
     globalThis.fetch = async (url, { body }) => {
       if (fail) throw Error("simulated outage");
       const data = JSON.parse(body);
@@ -49,7 +51,9 @@ async function check(mode, site = false) {
       assert.equal(url, !lite ? "/imagine" : site ? "/api/world/v1" : "https://example.invalid/v1/chat/completions");
       const scene = !lite ? data.world : JSON.parse(site ? data.scene : data.messages.at(-1).content.split("\n")[1]);
       scenes.push(scene);
-      const output = '@@reply {"en":"Answer ' + scenes.length + '","cn":"合成回答"}\n@@world\n[]';
+      const output = respond
+        ? respond()
+        : '@@reply {"en":"Answer ' + scenes.length + '","cn":"合成回答"}\n@@world\n[]';
       if (!lite) return new Response(JSON.stringify({ done: true, final: output }) + "\n");
       return Response.json(site ? { version: 1, output } : {
         choices: [{ finish_reason: "stop", message: { content: output } }],
@@ -113,6 +117,8 @@ async function check(mode, site = false) {
     await send("What happened?");
     assert.deepEqual(scenes.at(-1).replyTo, quote);
     assert.equal(dialogue(g.replyTo).earlier.length, 2);
+    await checkIntent(load, connectionId, scenes, (fn) => { respond = fn; }, site);
+    respond = undefined;
     if (lite) {
       const count = scenes.length;
       await ai.configure("https://example.invalid/v1", "other", "", false);

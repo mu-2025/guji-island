@@ -20,6 +20,7 @@ import { relayWorld } from "./living/relay-world";
 import { wingWorld } from "./living/wing-world";
 import { liftWorld } from "./living/lift-world";
 import { CreationQueue, type Task } from "./queue";
+import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
 import { Runner } from "../bridge/runner";
@@ -64,8 +65,7 @@ const oldIsland = "晴芽岛";
 function seed() {
   return crypto.getRandomValues(new Uint32Array(1))[0] % 9999999;
 }
-export const acceptRemoval = "Yes, please remove it and finish my original request in the same step.";
-export const keepObject = "No, please keep it. Is there another way?";
+export { acceptRemoval, keepObject };
 export class Game {
   book: Book = { id: "loading", world: start(initialIsland, "island", 1) };
   get w() {
@@ -76,7 +76,17 @@ export class Game {
   playing = 1;
   stepTo = 0;
   reportKey?: string;
-  selected?: string;
+  private selection?: string;
+  selectionVersion = 0;
+  get selected() {
+    return this.selection;
+  }
+  set selected(id: string | undefined) {
+    if (this.selection === id) return;
+    this.selection = id;
+    this.selectionVersion++;
+    if (this.replyTo && this.replyTo.selected !== id) this.cancelReply();
+  }
   tab?: Tab;
   overviewAt?: Snapshot;
   fromOverview = false;
@@ -967,18 +977,21 @@ export class Game {
   };
   cancelReply = () => {
     if (!this.replyTo || this.recording) return;
+    this.work.clearOffer();
     this.replyTo = undefined;
     if (this.draft === acceptRemoval || this.draft === keepObject) this.draft = "";
     if (!this.active) this.retain("");
     this.notify();
   };
   quote(item: World["archive"][number]): ReplyTo {
-    return {
+    const quote = {
       original: item.replyOnly?.original || item.request,
       request: item.request,
       answer: item.answer,
       selected: item.replyOnly?.selected,
     };
+    this.work.bindOffer(item, quote);
+    return quote;
   }
   retain = (text: string, replyTo?: ReplyTo) => {
     const key = "guji-retry-" + this.book.id;
@@ -1083,6 +1096,7 @@ export class Game {
   };
 
   private work = new CreationQueue(this);
+  canReplace = this.work.canReplace;
   enqueue = this.work.enqueue;
   artFailure = this.work.artFailure;
   retry = this.work.retry;
