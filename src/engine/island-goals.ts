@@ -1,5 +1,6 @@
 import { outside } from "./living/programs";
 import { resourceName } from "./living/equipment";
+import type { ResourceSelection } from "../contracts/resource-window";
 import { orchardStats, plots } from "./living/cultivation";
 import { floorAt, worldY } from "./position";
 import {
@@ -55,6 +56,19 @@ const finite = (v: number, min: number, max: number) => Number.isFinite(v) && v 
 const floor2 = (n: number) => Math.floor(n * 100 + 1e-8) / 100;
 const identity = (e: Entity) => [e.id, e.kind, e.born].join("/");
 const metricKey = (e: Entity, kind: Metric, suffix: string) => kind + "/" + identity(e) + suffix;
+// Resolve the original binding; a replacement with the same display name is a different resource.
+export function goalResource(w: World, c: Criterion): ResourceSelection | undefined {
+  const e = c.id && one(w, c.id);
+  if (!e || !visible(e)) return;
+  if (c.kind === "fresh" && c.key === metricKey(e, "fresh", ""))
+    return { id: e.id, metric: "freshness" };
+  if (c.kind !== "stock" || !e.port) return;
+  const { binding, profile } = e.port;
+  const slot = profile.stock.find(
+    (s) => c.key === metricKey(e, "stock", "/" + [binding, s.key, s.unit].join("/")),
+  );
+  if (slot) return { id: e.id, metric: "stock", key: slot.key };
+}
 export const goalHeight = (w: World, e: Entity) => floor2(worldY(w, e) - floorAt(w, e));
 export function observesLift(goal: IslandGoal, e: Entity) {
   const binding = e.hoist?.binding;

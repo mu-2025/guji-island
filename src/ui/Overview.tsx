@@ -41,6 +41,7 @@ import {
 import { Button } from "./primitives/functional";
 import { clauseText, objectName, programName, visibleTrace } from "./law-text";
 import { IslandGoalPanel } from "./IslandGoals";
+import { ResourceEntry } from "./ResourceAnalysis";
 import { deadline } from "../engine/relations";
 import "./overview.css";
 
@@ -379,6 +380,7 @@ export function Observation({ g, e }: { g: Game; e: Entity }) {
     <details className="paper object-observation" open={g.fromOverview || undefined}>
       <summary>状态与足迹 · {stamp(g.w.minute)}</summary>
       <Body item={item} />
+      <ResourceEntry g={g} entity={e} />
       <Button wide variant="pale" onClick={() => g.openOverview()}>
         <Scan size={15} />
         俯视这座岛

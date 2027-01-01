@@ -44,6 +44,16 @@ function read(e: Entity, selection: ResourceSelection) {
   return { value, unit };
 }
 
+export function resourceChoices(e: Entity): ResourceSelection[] {
+  const { id } = e;
+  const choices: ResourceSelection[] = [];
+  if (e.data.fresh !== undefined || Number(e.data.decay) > 0 || e.port?.profile.wire === "chilled")
+    choices.push({ id, metric: "freshness" });
+  choices.push({ id, metric: "fruit" }, { id, metric: "servings" });
+  for (const slot of e.port?.profile.stock ?? []) choices.push({ id, metric: "stock", key: slot.key });
+  return choices.filter((choice) => read(e, choice));
+}
+
 function allocation(t: Trace, bill?: PowerBill): ObservationEvent["allocation"] {
   if (
     !bill ||
