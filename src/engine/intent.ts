@@ -77,6 +77,9 @@ export function intent(
   // "I'd like to create …" invites a new design. For an edit such as
   // "I'd like to paint Nest teal", bind the target and value as usual.
   const s = request.replace(/^(?:i want|i'd like) to (?!create )/, "");
+  // "Go on with the story" isn't movement. A partial playback command
+  // (including a compound such as "Stop time and …") isn't an open edit.
+  if (/^(?:go on(?:$| with\b)|stop time\b)/.test(s)) return read;
   // A reply skips local execution but is still bound by the same local plan.
   const plan = quick(w, lib, s, selected);
   const op = plan && typeof plan !== "string" && plan.ops.length === 1 ? plan.ops[0] : undefined;
