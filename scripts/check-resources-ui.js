@@ -15,8 +15,9 @@ async (page) => {
   if (await b("AI 配置").isVisible()) {
     await b("AI 配置").click();
     const dialog = page.getByRole("dialog");
-    const site = await b("启用本站 AI").count();
+    const site = await dialog.locator(".ai-site > summary").count();
     if (site) {
+      await dialog.locator(".ai-site > summary").click();
       await dialog.locator("form").filter({ hasText: "启用本站 AI" })
         .locator("input[type=checkbox][required]").check();
       await b("启用本站 AI").click();
