@@ -34,6 +34,7 @@ import { liftWorld } from "./living/lift-world";
 import { sharedBatteryWorld } from "./shared-battery";
 import { CreationQueue, type Task } from "./queue";
 import { IslandMemories } from "./memories";
+import { lastCaption } from "./shared";
 import { dialogue, setDialogue, type Reply } from "./dialogue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
@@ -252,6 +253,7 @@ export class Game {
     cn: "我们一起创造点什么？",
     since: 0,
     no: 0,
+    localOnly: false,
   };
   recipes: Recipe[] = [];
   // A local clipboard only. Never store it with a world or a service request.
@@ -343,13 +345,22 @@ export class Game {
     this.error = s;
     this.notify();
   };
-  say = (en: string, cn: string, no = 0) => {
+  say = (en: string, cn: string, no = 0, localOnly = false) => {
     this.reportKey = undefined;
-    this.words = { en, cn, since: Date.now(), no };
+    this.words = { en, cn, since: Date.now(), no, localOnly };
     this.lastSpeak = Date.now();
     this.showHint = true;
     this.notify();
   };
+  private restoreCaption() {
+    const last = lastCaption(this.w);
+    this.say(
+      last?.en || "Shall we explore?",
+      last?.title || "一起去探索吧。",
+      last?.no,
+      last?.operation === "paint",
+    );
+  }
   async begin() {
     if (this.starting) return;
     this.starting = true;
@@ -496,7 +507,6 @@ export class Game {
         this.withPin(birth, assets, undefined, undefined, imported);
       } else this.persist({ recipes: this.recipes });
       void this.notes.load();
-      const last = this.w.history.findLast((t) => !t.operation);
       if (fresh && !book.from)
         this.say(
           this.w.mode === "island"
@@ -504,7 +514,7 @@ export class Game {
             : "It's just us. What comes first?",
           this.w.mode === "island" ? "今天想让岛上多点什么？" : "这里只有我们，先创造什么呢？",
         );
-      else this.say(last?.en || "Shall we explore?", last?.title || "一起去探索吧。", last?.no);
+      else this.restoreCaption();
       this.showHint = true;
     } finally {
       this.switching = false;
@@ -1215,6 +1225,7 @@ export class Game {
     } else {
       const stopped = snapshot.history.findLast((t) => t.no > prior.serial && t.status === "failed");
       if (stopped) this.say(stopped.en, stopped.title, stopped.no);
+      else if (work.paint || (this.words.localOnly && !lastCaption(snapshot))) this.restoreCaption();
       else this.notify();
     }
     if (!this.speed && work.ops.some((o) => o.op === "hunt"))

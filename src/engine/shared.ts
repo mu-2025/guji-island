@@ -1,5 +1,5 @@
 import type { Line, Take } from "../cinema/memory";
-import { colorName, colors, cottage, paintIssue } from "./colors";
+import { colorName, colors, cottage, paintIssue, paintResult } from "./colors";
 import type { Painting, Visit } from "./notebook";
 import { one, visible, type Entity, type World } from "./types";
 
@@ -10,6 +10,26 @@ const singleHouse = (w: World, id: string) => {
     : undefined;
 };
 const named = (value: unknown) => Object.keys(colors).find((k) => colors[k] && colors[k] === value);
+
+// A checked local repaint has a receipt but no chat line. Don't fall back to an
+// earlier color if the house or its visible color has changed since that receipt.
+export function lastCaption(w: World) {
+  const t = w.history.findLast(
+    (e) => !e.operation || (e.operation === "paint" && e.status === "completed"),
+  );
+  if (!t?.operation) return t;
+  if (t.source !== "player" || t.actors.length !== 1) return;
+  const house = singleHouse(w, t.actors[0]);
+  if (!house) return;
+  try {
+    const now = paintResult(house, String(house.data.color));
+    if (now.en === t.en && now.cn === t.title) return t;
+  } catch {
+    // Covered or unknown color.
+    return;
+  }
+}
+
 function receipt(w: World, item: Line, id: string) {
   const t = w.history.find((e) => e.no === item.turn);
   return (

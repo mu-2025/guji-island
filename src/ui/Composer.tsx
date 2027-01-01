@@ -43,10 +43,11 @@ function Answers({ g }: { g: Game }) {
   const sound = useSound();
   const enabled = !sound.muted && !sound.off.includes("voice") && sound.volume.voice > 0;
   useEffect(() => {
-    if (!g.arriving && !g.recording && enabled) return cueCaption(w.en);
-  }, [w.en, g.arriving, g.recording, mode, enabled]);
+    if (!w.localOnly && !g.arriving && !g.recording && enabled) return cueCaption(w.en);
+  }, [w.en, w.localOnly, g.arriving, g.recording, mode, enabled]);
   const recent = g.w.archive.at(-1);
-  const review = recent && recent.origin !== "control" && recent.answer === clean(w.en, 500);
+  const review =
+    !w.localOnly && recent && recent.origin !== "control" && recent.answer === clean(w.en, 500);
   const connection = useConnection();
   const quote = (!lite || connection) && review && recent.replyOnly ? recent : undefined;
   const open = () => {
@@ -85,7 +86,7 @@ function Answers({ g }: { g: Game }) {
           回复
         </button>
       )}
-      <Listen g={g} label="听咕叽说" text={w.en} />
+      {!w.localOnly && <Listen g={g} label="听咕叽说" text={w.en} />}
       <ExpandChat g={g} />
     </div>
   );

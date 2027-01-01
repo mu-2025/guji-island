@@ -30,7 +30,7 @@ export async function checkShared({ server, store, id }) {
   assert.equal(take.roofOn, book.id, "replays must be attributable to this island");
   const item = after.archive.at(-1);
   assert.equal(item.status, "completed");
-  const { localPainting, stillHere, paintingText, visitText } = await server.ssrLoadModule(
+  const { localPainting, stillHere, paintingText, visitText, lastCaption } = await server.ssrLoadModule(
     "/src/engine/shared.ts",
   );
   const event = localPainting(book.id, after, item, take);
@@ -71,6 +71,35 @@ export async function checkShared({ server, store, id }) {
   blue.paint = true;
   edit(now, native, blue, "调整屋顶颜色");
   assert.match(paintingText(now, event), /green.*blue/i);
+  // A confirmed local edit supersedes the old caption, never the original conversation.
+  assert.deepEqual(now.archive, after.archive);
+  assert.equal(lastCaption(after).en, "Nest's roof is now green.");
+  const painted = lastCaption(now);
+  assert.equal(painted, now.history.at(-1));
+  assert.equal(painted.operation, "paint");
+  assert.equal(painted.en, "Nest's roof is now blue.");
+  assert.equal(painted.title, "Nest 的屋顶已变成蓝色。");
+  const covered = structuredClone(now);
+  covered.entities.find((e) => e.id === home.id).fx.color = "#77c745";
+  assert.equal(lastCaption(covered), undefined);
+  const mismatched = structuredClone(now);
+  mismatched.history.at(-1).en = "Nest's roof is now green.";
+  assert.equal(lastCaption(mismatched), undefined);
+  const later = structuredClone(now);
+  trace(later, { actors: [], title: "", en: "", why: "", source: "player", operation: "move" });
+  assert.equal(lastCaption(later).no, painted.no);
+  later.entities.find((e) => e.id === home.id).data.color = "#ef7846";
+  assert.equal(lastCaption(later), undefined, "don't restore an obsolete color after another edit");
+  const failed = trace(later, {
+    actors: [home.id],
+    title: "未执行",
+    en: "No action started.",
+    why: "Test",
+    source: "player",
+    status: "failed",
+  });
+  assert.equal(lastCaption(later), failed);
+  assert.equal(lastCaption({ ...now, history: [] }), undefined);
   assert(!stillHere(original, event)); // Undo past the action.
   assert(!stillHere({ ...after, archive: [] }, event));
   assert(!stillHere({ ...after, history: [] }, event));
