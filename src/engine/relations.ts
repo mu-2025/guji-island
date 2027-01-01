@@ -37,7 +37,7 @@ function exact(value: unknown, fields: string[]) {
   )
     fail();
 }
-function timing(now: number, duration: Duration): Pick<Control, "until" | "nightOnly"> {
+export function timing(now: number, duration: Duration): Pick<Control, "until" | "nightOnly"> {
   if (duration?.kind === "open") {
     exact(duration, ["kind"]);
     return {};
@@ -211,7 +211,7 @@ function prepare(w: World, draft: RelationDraft): Preview {
     return { status: "same", reason: "与现有法则相同。" };
   const conflicts = (w.programs ?? [])
     .filter((p) => p.id !== after.id && p.on && p.spec.to === control.to)
-    .map((p) => p.name + " · " + p.id + "（优先级 " + p.spec.priority + "）");
+    .map((p) => (p.name === p.id ? "已有法则" : p.name) + "（优先级 " + p.spec.priority + "）");
   if (line && !line.connected) conflicts.push("设备未接线，暂时无法运行。");
   return {
     status: "ready",

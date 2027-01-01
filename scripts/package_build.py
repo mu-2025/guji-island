@@ -72,7 +72,7 @@ def main():
                  "README.md", "docs/diagrams/01-architecture.png", "docs/diagrams/02-protocols.png",
                  "docs/providers.md", "examples/agent.py", *paths]:
         if path.startswith("service/") and not (
-            path.endswith(".py") or path in ("service/director.txt", "service/limits.json", "service/study.json")
+            path.endswith(".py") or path in ("service/director.txt", "service/limits.json", "service/study.json", "service/law.txt")
         ):
             continue
         studio[path] = subprocess.check_output(["git", "show", f"HEAD:{path}"])
