@@ -1,0 +1,85 @@
+.wing-editor > summary svg {
+  display: inline-block;
+  vertical-align: -3px;
+}
+.wing-editor .options {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wing-editor .options button {
+  min-height: 34px;
+  font-weight: 630;
+}
+.wing-editor .split > .action {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 8px 10px;
+}
+.wing-editor .wing-reading {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px;
+}
+.wing-editor .wing-reading .split > .action {
+  flex: 0 0 auto;
+}
+.wing-editor .wing-reading .split > b {
+  min-width: 90px;
+}
+.wing-editor p {
+  margin: 7px 0;
+  font-size: 13px;
+}
+.wing-paint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-block: 6px;
+}
+.wing-paint span {
+  margin-right: auto;
+}
+.wing-paint button {
+  height: 30px;
+  width: 30px;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #c8deda;
+}
+.wing-paint button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--teal);
+}
+.wing-paint button svg {
+  stroke-width: 3;
+}
+.wing-editor input[type="range"] {
+  min-width: 0;
+  width: 80px;
+  flex: 1;
+  accent-color: var(--teal);
+}
+.wing-editor output {
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.wing-editor .mount-confirm {
+  padding: 10px;
+  background: white;
+  border-radius: 13px;
+}
+.wing-editor .mount-confirm .split {
+  margin-top: 10px;
+}
+html[data-layout="portrait"] .inspecting:not(.clean):has(.wing-editor[open]) {
+  background: #43bad1;
+}
+html[data-layout="portrait"] .inspecting:not(.clean):has(.wing-editor[open]) > .scene {
+  height: calc(100% - var(--shelf-height) + 44px);
+}
+@media (max-width: 390px) {
+  .wing-paint button {
+    width: 26px;
+    height: 26px;
+  }
+}

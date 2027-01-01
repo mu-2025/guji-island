@@ -29,6 +29,7 @@ export interface Point {
   z: number;
 }
 export interface Entity extends Point {
+  mounts?: import("../contracts/fittings").Mounts;
   port?: import("../contracts/ports").PortState;
   hunt?: import("./living/hunt").Hunt;
   mind?: import("./living/brain").Mind;
@@ -159,6 +160,7 @@ export type Snapshot = {
 };
 export type Change = {
   op:
+    | "fit"
     | "ability"
     | "task"
     | "relate"
@@ -183,6 +185,7 @@ export type Change = {
   target?: string;
   placement?: "fixed";
   ability?: import("../contracts/ports").AbilityEdit;
+  fit?: import("../contracts/fittings").FitEdit;
   control?: import("./living/programs").Control;
   kind?: string;
   name?: string;

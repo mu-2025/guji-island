@@ -17,6 +17,7 @@ import { gardenWorld } from "./living/garden-world";
 import { sharedMarket } from "./living/shared-market";
 import { orchardWorld } from "./living/orchard-world";
 import { relayWorld } from "./living/relay-world";
+import { wingWorld } from "./living/wing-world";
 import { CreationQueue, type Task } from "./queue";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
@@ -494,21 +495,24 @@ export class Game {
       this.toast("已另存分支，原来的世界还在。");
     }
   }
-  async createGarden(name: string, scene: "garden" | "market" | "orchard" = "garden") {
+  async createGarden(name: string, scene: "garden" | "market" | "orchard" | "wings" = "garden") {
     if (this.maintenanceBlocked) {
       this.toast("请先结束创作、回放或修复。");
       return;
     }
     await this.persist();
     const title = name.trim().slice(0, 30);
-    const world =
-      scene === "orchard"
-        ? orchardWorld(title || "明天还有果子吗")
-        : scene === "market"
-          ? sharedMarket(title || "最后一份果实")
-          : gardenWorld(title || "第一颗果实");
+    const [factory, suggested, focus] = (
+      {
+        garden: [gardenWorld, "第一颗果实", "pilot"],
+        market: [sharedMarket, "最后一份果实", "b"],
+        orchard: [orchardWorld, "明天还有果子吗", "peach"],
+        wings: [wingWorld, "会动的翼片", "mill"],
+      } as const
+    )[scene];
+    const world = factory(title || suggested);
     await this.openBook({ id: store.uuid(), world, paused: true }, true);
-    this.select({ garden: "pilot", market: "b", orchard: "peach" }[scene], true);
+    this.select(focus, scene !== "wings");
   }
   async createRelay(receiver: boolean) {
     if (this.maintenanceBlocked) {

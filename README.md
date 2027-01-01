@@ -35,7 +35,7 @@
 
 | 协议 | 它回答什么问题？ | 雨天的小岛 | 成熟度 |
 | --- | --- | --- | --- |
-| [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，在门前放一盏灯 | P3 可组合 |
+| [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，把同一款[可编辑翼片](docs/world-service.md#可编辑翼片)装到屋前转轴和两只动物身上 | P3 可组合 |
 | [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 让照明和冷藏[共享有限库存](docs/world-service.md#造物能力与库存)，或用井水和月光[跨日种植](docs/world-service.md#跨日种植) | P3 可组合 |
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛，重选设备并预演 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |

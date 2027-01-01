@@ -1,6 +1,7 @@
 import { invalidatePower } from "./living/meter-events";
 import { renewAbilities } from "./living/abilities";
 import { fieldKey, morning } from "./living/cultivation";
+import { tickFittings } from "./living/fittings";
 import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
@@ -348,6 +349,7 @@ export function advance(
     const bill = settlePower(w, w.circuit);
     bills?.push(bill);
   }
+  tickFittings(w);
   const hunters: Entity[] = [];
   for (const h of w.entities) {
     if (!h.hunt) continue;
