@@ -7,7 +7,7 @@ from unittest.mock import patch
 from service import web_codex
 
 
-PRIMARY = "https://guji-island.online"
+PRIMARY = "http://127.0.0.1:8787"
 OTHER = "https://example.invalid"
 
 
@@ -37,13 +37,23 @@ class PairTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_only_exact_https_origins(self):
+    def test_only_exact_loopback_origin(self):
         for origin in (None, "null", "http://guji-island.online", "https://www.guji-island.online",
+                       "https://guji-island.online", "http://127.0.0.1:8788", "http://localhost:8787",
                        PRIMARY + ".example.invalid", PRIMARY + ":8443", OTHER):
             with self.subTest(origin=origin):
                 for method in ("OPTIONS", "POST"):
                     self.assertEqual(self.request("/pair", self.server.code, {}, origin, method)[0], 403)
         self.run_provider.assert_not_called()
+
+    def test_cannot_configure_a_remote_or_ambiguous_origin(self):
+        for origin in ("https://guji-island.online", OTHER, "null", PRIMARY + "/",
+                       "http://127.0.0.1.example.invalid:8787", "http://localhost:80",
+                       "http://127.0.0.1:65536", "http://127.0.0.1:08787", "http://localhost:4399"):
+            with self.subTest(origin=origin), self.assertRaises(ValueError):
+                web_codex.Companion("test-model", origin=origin)
+        with web_codex.Companion("test-model", 0, "http://localhost:4718") as server:
+            self.assertEqual(server.origin, "http://localhost:4718")
 
     @patch("service.providers.codex.generate")
     def test_study_uses_fixed_instructions_and_paired_origin(self, generate):

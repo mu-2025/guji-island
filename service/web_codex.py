@@ -1,7 +1,8 @@
-"""Opt-in, text-only loopback companion for the hosted island."""
+"""Opt-in, text-only companion for one locally served island."""
 
 import json
 import os
+import re
 import secrets
 import select
 import socket
@@ -12,13 +13,17 @@ from threading import Lock
 
 from . import providers
 
-ORIGIN = "https://guji-island.online"
+ORIGIN = "http://127.0.0.1:8787"
 PORT = 4399
 STUDY = json.loads(Path(__file__).with_name("study.json").read_text(encoding="utf-8"))
 
 
 class Companion(ThreadingHTTPServer):
-    def __init__(self, model, port=PORT):
+    def __init__(self, model, port=PORT, origin=ORIGIN):
+        match = re.fullmatch(r"http://(?:127\.0\.0\.1|localhost):([1-9][0-9]{0,4})", origin)
+        if not match or not 1024 <= int(match[1]) <= 65535 or int(match[1]) == port:
+            raise ValueError("请填写本机轻量版地址，例如 http://127.0.0.1:8787")
+        self.origin = origin
         super().__init__(("127.0.0.1", port), Handler)
         self.model = model
         self.code = secrets.token_urlsafe(18)
@@ -37,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
         return (
             self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
             and len(self.headers.get_all("Origin", [])) == 1
-            and self.headers["Origin"] == ORIGIN
+            and self.headers["Origin"] == self.server.origin
             and self.path in ("/pair", "/create", "/study")
         )
 
@@ -135,13 +140,17 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not sys.argv[1].strip():
-        sys.exit("用法：python3 -m service.web_codex 模型ID")
+    if len(sys.argv) not in (2, 3) or not sys.argv[1].strip():
+        sys.exit("用法：python3 -m service.web_codex 模型ID [本机轻量版地址]")
     os.environ["GENESIS_MODEL"] = sys.argv[1].strip()
     providers.PROVIDER = "codex"
     providers.ALLOW_AUDIO = False
-    with Companion(os.environ["GENESIS_MODEL"]) as server:
-        print(f"仅在官网 {ORIGIN}/ 输入配对码。")
+    try:
+        companion = Companion(os.environ["GENESIS_MODEL"], origin=sys.argv[2] if len(sys.argv) == 3 else ORIGIN)
+    except ValueError as exc:
+        sys.exit(str(exc))
+    with companion as server:
+        print(f"仅在本机轻量版 {server.origin}/ 输入配对码。")
         print(f"一次性配对码：{server.code}", flush=True)
         print("仅限本机文字创作。按 Ctrl+C 撤销授权，重新配对请重启。")
         try:

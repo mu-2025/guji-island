@@ -7,7 +7,7 @@ async (page) => {
   await page.route("**/*", async (route) => {
     const request = route.request();
     if (request.url().startsWith(base)) return route.continue();
-    if (request.url() !== "https://example.invalid/v1/chat/completions") return route.abort();
+    if (request.url() !== "https://api.openai.com/v1/chat/completions") return route.abort();
     const message = request.postDataJSON().messages.at(-1).content;
     const world = JSON.parse(message.split("\n")[1]);
     const target = world.entities.find((e) => e.id === world.selected);
@@ -93,9 +93,9 @@ async (page) => {
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await target.filter({ hasText: "Plum" }).waitFor();
   await button("AI 配置").click();
-  await page.getByRole("button", { name: /自定义接口/ }).click();
+  await page.getByRole("button", { name: "OpenAI", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator("[name=endpoint]").fill("https://example.invalid/v1");
+  await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-only");
   await dialog.locator("[name=remember]").uncheck();
   await dialog.locator("input[type=checkbox][required]").check();

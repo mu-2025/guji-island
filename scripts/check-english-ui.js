@@ -3,7 +3,7 @@ async (page) => {
   const base = page.url();
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(base) || base.endsWith(":4397/"))
     throw Error("Use a separate lite test port.");
-  const provider = "https://example.invalid/v1/chat/completions";
+  const provider = "https://api.openai.com/v1/chat/completions";
   const long = "Could you give it a " + "bright ".repeat(13) + "scarf?";
   const calls = [],
     unexpected = [],
@@ -86,9 +86,9 @@ async (page) => {
   if (await b("译成英语").count()) throw Error("No AI should be available");
   await page.getByRole("textbox", { name: "中文想法" }).press("Enter");
   await b("配置助手模型").click();
-  await page.getByRole("button", { name: /自定义接口/ }).click();
+  await page.getByRole("button", { name: "OpenAI", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator("[name=endpoint]").fill("https://example.invalid/v1");
+  await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-model");
   await dialog.locator("[name=remember]").uncheck();
   await dialog.locator("input[type=checkbox][required]").check();

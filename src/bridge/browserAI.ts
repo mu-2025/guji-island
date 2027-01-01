@@ -1,9 +1,10 @@
 import { worldEndpoint, worldOutput, worldRequest, type Creation, type Study } from "../contracts/world";
 import { useSyncExternalStore } from "react";
+import { lite } from "../edition";
 import study from "../../service/study.json";
 import limits from "../../service/limits.json";
 import { profileId, replaceAI, readSetting, writeSetting } from "../engine/settings";
-import { claude, deepSeek } from "./aiProviders";
+import { claude, deepSeek, gemini } from "./aiProviders";
 
 type Connection = { uid: string; endpoint: string; model: string; id: number; remembered: boolean };
 type Credentials = { endpoint: string; model: string; key: string };
@@ -63,15 +64,23 @@ function validate(address: string, model: string, key: string): Credentials {
 
 type Profile = Credentials & { uid: string; remembered: boolean };
 let profiles: Profile[] = [];
-let visible: Omit<Profile, "key">[] = [];
+let visible: (Omit<Profile, "key"> & { available: boolean })[] = [];
 let stamp = String(undefined);
 let revision = 0;
-export const companion = "http://127.0.0.1:4399";
+// The official build stays key-only even when previewed on a loopback address.
+const keyOnly = import.meta.env.VITE_AI_ACCESS === "key";
+export const subscriptionAvailable =
+  !keyOnly &&
+  lite &&
+  import.meta.env.VITE_WORLD_SERVICE !== "v1" &&
+  Number(globalThis.location?.port) >= 1024 &&
+  globalThis.location.port !== "4399" &&
+  /^http:\/\/(?:127\.0\.0\.1|localhost):[1-9]\d{0,4}$/.test(globalThis.location?.origin ?? "");
+export const companion = subscriptionAvailable ? "http://127.0.0.1:4399" : "";
 
 // An explicit build option, never inferred from a URL, imported world or stored profile.
 // This sentinel cannot be entered via the HTTPS-only custom provider form.
-export const siteAvailable =
-  import.meta.env.MODE === "lite" && import.meta.env.VITE_WORLD_SERVICE === "v1";
+export const siteAvailable = !keyOnly && lite && import.meta.env.VITE_WORLD_SERVICE === "v1";
 export const siteEndpoint = "island:world-v1";
 
 export const usingSite = () => siteAvailable && connection?.endpoint === siteEndpoint;
@@ -95,7 +104,10 @@ export function useProfiles() {
 
 function activate(list: Profile[], config?: Profile) {
   profiles = list;
-  visible = list.map(({ uid, model, endpoint, remembered }) => ({
+  // Keep old keyless entries removable without resuming or overwriting them.
+  if (keyOnly && !config?.key) config = undefined;
+  visible = list.map(({ uid, model, endpoint, remembered, key }) => ({
+    available: !keyOnly || !!key,
     uid,
     model,
     endpoint,
@@ -199,6 +211,7 @@ export async function configure(
     key = saved.key;
   }
   const config = validate(address, model, key);
+  if (keyOnly && !config.key) throw Error("请填写 API 密钥。");
   const entry = { ...config, uid: crypto.randomUUID(), remembered: remember };
   const others = profiles.filter(
     (p) => p.endpoint !== entry.endpoint || p.model !== entry.model || p.remembered !== remember,
@@ -221,6 +234,7 @@ export async function listModels(
     key = saved.key;
   }
   const secret = validateKey(key);
+  if (keyOnly && !secret) throw Error("请填写 API 密钥。");
   const anthropic = endpoint === claude.endpoint;
   const url = endpoint.replace(/\/(chat\/completions|messages)$/, "/models");
   let response: Response;
@@ -248,11 +262,10 @@ export async function listModels(
       },
     });
   } catch {
-    throw Error("连接失败，请检查网络、HTTPS 地址和服务商的跨域设置（CORS），或手动填写模型 ID。");
+    throw Error("网络或跨域受限，请重试或手动填写模型 ID。");
   }
   if (!response.ok) void response.body?.cancel().catch(() => {});
-  if ([401, 403].includes(response.status))
-    throw Error("授权失败，请核对密钥，或手动填写模型 ID。");
+  if ([401, 403].includes(response.status)) throw Error("授权失败，请核对密钥，或手动填写模型 ID。");
   if (response.status === 404 || response.status === 405)
     throw Error("这个接口不支持获取模型列表，请手动填写模型 ID。");
   if (response.status === 429) throw Error("请求受限，请稍后再试，或手动填写模型 ID。");
@@ -283,21 +296,38 @@ export async function listModels(
     throw Error("模型列表格式无法识别，请手动填写模型 ID。");
   }
   const entries = Array.isArray(result?.data) ? result.data : result?.models;
-  const models = new Set<string>();
+  const models = new Map<string, number>();
+  const nonChat = /(?:^|[-_])(?:embeddings?|tts|transcribe|realtime|audio|image|moderation|rerank|live)(?:$|[-_])/i;
+  const media = /^(?:whisper|dall-e|sora|imagen|veo)-/i;
+  const google = endpoint === gemini.endpoint;
   for (const entry of Array.isArray(entries) ? entries : []) {
-    const raw = typeof entry === "string" ? entry : entry?.id;
-    if (typeof raw !== "string") continue;
-    const id = raw.trim();
+    const raw = typeof entry === "string" ? entry : (entry?.id ?? (google ? entry?.name : undefined));
+    if (typeof raw !== "string" || entry?.lifecycle === "retired") continue;
+    if (
+      google &&
+      Array.isArray(entry.supportedGenerationMethods) &&
+      !entry.supportedGenerationMethods.includes("generateContent")
+    )
+      continue;
+    const id = google ? raw.trim().replace(/^models\//, "") : raw.trim();
     if (!id || id.length > 160 || /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(id)) continue;
     if (id === secret || (secret.length >= 8 && id.includes(secret))) continue;
-    models.add(id);
+    if (nonChat.test(id) || media.test(id)) continue;
+    const time =
+      typeof entry.created === "number"
+        ? entry.created * 1000
+        : typeof entry.created_at === "string"
+          ? Date.parse(entry.created_at)
+          : 0;
+    models.set(id, Math.max(models.get(id) ?? 0, Number.isFinite(time) ? time : 0));
     if (models.size === 1000) break;
   }
-  if (!models.size) throw Error("接口没有返回可用模型，请手动填写模型 ID。");
-  return [...models].sort((a, b) => a.localeCompare(b));
+  if (!models.size) throw Error("没有返回可用模型，请手动填写模型 ID。");
+  return [...models.keys()].sort((a, b) => models.get(b)! - models.get(a)! || a.localeCompare(b));
 }
 
 export async function pairCodex(code: string) {
+  if (!subscriptionAvailable) throw Error("请在本机离线版配对。");
   const token = revision;
   try {
     const response = await fetch(companion + "/pair", {
@@ -335,6 +365,7 @@ export async function pairCodex(code: string) {
 export async function switchProfile(uid?: string) {
   const next = profiles.find((p) => p.uid === uid);
   if (uid && !next) throw Error("配置已变化，请重新选择。");
+  if (keyOnly && next && !next.key) throw Error("请使用 API 密钥。");
   await update(profiles, next);
 }
 
@@ -407,7 +438,7 @@ async function requestModel(
   const stop = () => timeout.abort();
   signal.throwIfAborted();
   signal.addEventListener("abort", stop, { once: true });
-  const local = config.endpoint === companion;
+  const local = subscriptionAvailable && config.endpoint === companion;
   const site = siteAvailable && config.endpoint === siteEndpoint;
   const endpoint = site
     ? worldEndpoint
