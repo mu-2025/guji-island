@@ -2,6 +2,7 @@ import { stamp, type Book, type Snapshot } from "./types";
 
 // Snapshot and branch identities are storage metadata, never simulation inputs.
 export const capture = (book: Book, label: string): Snapshot => ({
+  ...(book.goal ? { goal: structuredClone(book.goal) } : {}),
   id: book.id,
   time: book.world.minute,
   label,
