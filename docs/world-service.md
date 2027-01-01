@@ -437,6 +437,27 @@ offers(tree, "food");  // 还需要可见、新鲜、可食用且有实际存量
 - 主岛轮廓沿用 `edge`，陆地范围用 `inland` 和浮洲半径，高度用 `elevation` 与 `worldY`。俯视标记中心对应世界的 X、Z 坐标，图标大小以可读为主。方格反映当前自主居民的 37 × 37 导航网格，每格 0.3 个世界单位。选择自主居民后可看到视距和遮挡范围内的空格。不表示任意地块都有路径可达。不同高度的物体可能在平面重叠，可以用列表选定。
 - 三维、俯视和无画面都由同一 `advance` 结算。切换或观察不写入世界时间、随机数、记忆和资源。场景被挡住时停止三维绘制，恢复时从当前坐标显示。使用 `node scripts/check-observation.mjs` 复验逐步、跳帧、快照、事件、回放和读档。这里的俯视图只查看本机世界，不会上传小岛。
 
+### 本机资源记录
+
+在「星灯港」暂停的开局，用 [`Game.watchResource`](../src/engine/game.ts) 选定一项资源。游戏仍照常推进。只读句柄提供最近 31 个相邻时刻的读数，以及最近一步变化可核实的直接前因。新开观察会结束上一段。不主动观察时不收集。
+
+```ts
+const watch = game.watchResource({ id: "basket", metric: "freshness" });
+const start = watch.snapshot();
+// 通过游戏原有操作走一分钟。
+const now = watch.snapshot();
+if (watch.current(now)) console.log(now.samples, now.evidence);
+watch.stop();
+```
+
+星灯港开局读数为 100，按原设置走一分钟后为 99。读数取完成结算后的时刻，配电回执标记该分钟的起点。可选 `freshness`、`fruit`、`servings`，或用 `{ id, metric: "stock", key }` 读取单项库存。对象和资源键只用于本机选择。
+
+[记录格式 v1](../src/contracts/resource-window.ts) 用临时世界引用、观察分支、修订、时间和事件序号定位一份记录。事件中 1 代表观察对象，其他编号只在本次证据链内区分参与物。仅沿已有前因追溯，最多 32 项。`snapshot(through)` 只保留不晚于指定事件号的证据，读数保持不变。缺失、歧义或截断时不得补造因果。没有直接回执的数值变化也可以读取。
+
+可选的 `validThrough` 记录与鲜度相关的设备设置中最早的已知截止时刻。有运行中的自定义脚本时只标记当前时刻。没有该字段也不能假定未来的供给或状态不变。
+
+切换世界、编辑、还原、观察对象消失或重新绑定后需重新观察。用 `current` 核对异步结果，不能把旧记录当作新状态。不会导出完整足迹、名称、对话、录音、脚本或存档标识。不会写入存档或发送网络请求。用 [`node scripts/check-resource-window.mjs`](../scripts/check-resource-window.mjs) 复验。
+
 ### 反馈协议
 
 [结算模块](../src/engine/living/settlement.ts)复核占位、距离、目标和实际库存。调用方传入 `receipts` 后，就能读到这一世界步的 `Receipt`。在这个例子中，小熊实际吃掉一份苹果。
