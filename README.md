@@ -46,7 +46,7 @@
 
 **协议成熟度**衡量接口能支持哪些用法。P1 已定义 → P2 可执行 → P3 可组合 → P4 可扩展 → P5 稳定兼容。**智能水平**看居民如何选择，例如遇到堵路能否改走另一条路。
 
-[雨天示例与协议详解](docs/world-service.md#下雨时点灯) · [系统如何配合](docs/engine-development.md#系统与协议) · [成熟度分级](docs/world-service.md#如何判断协议成熟度)
+[雨天示例与协议详解](docs/world-service.md#下雨时点灯) · [升降台、果树和居民怎样分最后两份电](docs/world-service.md#最后两份电) · [系统如何配合](docs/engine-development.md#系统与协议) · [成熟度分级](docs/world-service.md#如何判断协议成熟度)
 
 [世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 

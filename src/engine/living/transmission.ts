@@ -58,6 +58,26 @@ const rated = 24 * stepSeconds,
   efficiency = 0.8;
 export const decimal = (n: number) => String(Math.round(n * 1000) / 1000);
 
+const motionText: Record<MotionResult, string> = {
+  rising: "The lift is going up.",
+  lowering: "The lift is going down.",
+  top: "The lift has reached the top.",
+  base: "The lift is back on the ground.",
+  hold: "The brake is holding the lift in place.",
+  open: "The shaft is disconnected.",
+  missing: "The lift needs a new connection.",
+  busy: "Another action is moving the lift.",
+  far: "The power source is too far away.",
+  hidden: "Part of the lift system is hidden.",
+  locked: "The lift is locked in place.",
+  calm: "The wind has stopped.",
+  empty: "The battery is empty.",
+  closed: "The power source is off for now.",
+  heavy: "The load is too heavy for this gear.",
+  contact: "Something is blocking the lift.",
+  invalid: "The lift cannot run with these settings.",
+};
+
 // Only the wind that actually reached the wheel can explain the outcome.
 // A script overlay without field evidence must not inherit a prior edit.
 function windInput(w: World) {
@@ -183,7 +203,7 @@ function finish(w: World, c: Claim, available = 0, used = 0, parents: number[] =
     basis: wind?.unknown ? "unknown" : "observed",
     parents,
     title: e.name + " · " + motionLabels[c.status],
-    en: "Lift: " + c.status + ".",
+    en: motionText[c.status],
     why,
     facts: [
       "分到 " + decimal(available) + " J",
