@@ -194,12 +194,6 @@
   color: var(--ink);
   font: inherit;
 }
-.ai-form .ai-details {
-  margin: -6px 0 0;
-}
-.ai-form .ai-details summary {
-  color: var(--dim);
-}
 .ai-form .ai-remove {
   height: 46px;
   width: 46px;
