@@ -72,12 +72,14 @@ class PrivacyTests(unittest.TestCase):
         with closing(
             http.client.HTTPConnection("127.0.0.1", guji_island.PORT, timeout=5)
         ) as conn:
-            if path == "/imagine":
+            if path in ("/imagine","/law"):
                 payload = {
                     "world": {},
                     "text": text,
                     "audio": base64.b64encode(audio).decode(),
                 }
+                if path == "/law":
+                    payload = text
                 headers = {
                     "X-Genesis": "world-v1",
                     "Content-Type": "application/json",
@@ -115,6 +117,24 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(len(self.api.calls), 1)
         self.assertNotIn(instance, str(self.api.calls))
         self.assertTrue(self.request()["done"])  # Existing clients
+
+    def test_rule_has_its_own_text_only_scope(self):
+        providers.PROVIDER = "chat"
+        tag = self.request("/status")["creationInstance"]
+        options = {"text": "下雨了，星灯就亮。", "now": "18:00", "conditions": ["下雨"],
+                   "effects": ["点亮星灯"], "rules": []}
+        req = {"rule": json.dumps(options)}
+        self.assertEqual(self.request("/law", text=req), 409)
+        self.assertEqual(self.request("/law", text=req, instance=tag, origin="https://other.invalid"), 403)
+        for invalid in (dict(req, audio="extra"), {"rule": "bad"}, {"rule": json.dumps(dict(options, archive=[]))}):
+            self.assertEqual(self.request("/law", text=invalid, instance=tag), 400)
+        self.assertFalse(self.api.calls)
+        self.assertTrue(self.request("/law", text=req, instance=tag)["done"])
+        self.assertEqual(len(self.api.calls), 1)
+        body = self.api.calls[0][2]
+        self.assertIn("one JSON proposal", body["messages"][0]["content"])
+        self.assertEqual(json.loads(body["messages"][1]["content"]), options)
+        self.assertNotIn("audio_wav", str(body))
 
     def test_voice_requires_separate_opt_in(self):
         providers.PROVIDER = "chat"

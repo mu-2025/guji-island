@@ -1,81 +1,125 @@
-import { deadline } from "../engine/relations";
+import { editable } from "../engine/relations";
+import { useState } from "react";
+import { describeRule, programName, timing } from "./law-text";
+import "./law-panel.css";
 import { Switch } from "./primitives/functional";
 import type { Game } from "../engine/game";
 import { section } from "./Atlas";
 import { Volume2 } from "lucide-react";
-export function Programs({ g, laws = false }: { g: Game; laws?: boolean }) {
+export function Programs({
+  g,
+  laws = false,
+  edit,
+}: {
+  g: Game;
+  laws?: boolean;
+  edit?: (id: string) => void;
+}) {
+  const changeable = edit ? new Set(editable(g.w).map((p) => p.id)) : undefined;
+  const [removing, setRemoving] = useState("");
   const list = g.w.programs?.filter((p) => p.kind === (laws ? "relate" : "task")) || [];
+  if (laws) list.reverse();
   const cues = g.w.laws.filter((l) => l.cues?.length);
   return (
     <>
-      {list.length > 0 && section(laws ? "因果关系" : "进行中的指令", <small>{list.length} 条</small>)}
+      {list.length > 0 && section(laws ? "岛上的法则" : "进行中的指令")}
       {list.map((p) => (
-        <div className="paper" key={p.id}>
-          <div className="split">
-            <b>{p.name}</b>
+        <div className={"paper program-summary" + (laws ? " saved-rule" : "")} key={p.id}>
+          {laws ? (
+            <Switch
+              label={describeRule(g.w, p.spec)}
+              checked={p.on}
+              disabled={
+                p.result === "对象已移除" ||
+                (p.spec.until != null && p.spec.until <= g.w.minute && !p.on)
+              }
+              onCheckedChange={(on) =>
+                g.apply((on ? "启用" : "暂停") + programName(g.w, p), [{ op: "toggle", id: p.id, on }])
+              }
+            />
+          ) : (
+            <>
+              <b>{programName(g.w, p)}</b>
+              <p className="program-sentence">{describeRule(g.w, p.spec)}</p>
+            </>
+          )}
+          <details
+            onToggle={(event) => {
+              if (!event.currentTarget.open && removing === p.id) setRemoving("");
+            }}
+          >
+            <summary>
+              {laws ? (
+                <>
+                  <span>{describeRule(g.w, p.spec)}</span>
+                  {timing(p.spec) && <small>{timing(p.spec)}</small>}
+                  {!p.on && (
+                    <small>
+                      {p.result === "对象已移除" || p.result === "已到期" ? p.result : "已暂停"}
+                    </small>
+                  )}
+                </>
+              ) : p.on ? (
+                p.result || "等待下一分钟"
+              ) : (
+                p.result || "已暂停"
+              )}
+            </summary>
             {laws && (
-              <Switch
-                label={p.name}
-                checked={p.on}
-                disabled={
-                  p.result === "对象已移除" ||
-                  (p.spec.until != null && p.spec.until <= g.w.minute && !p.on)
-                }
-                onCheckedChange={(on) =>
-                  g.apply((on ? "启用" : "暂停") + p.name, [{ op: "toggle", id: p.id, on }])
-                }
-              />
+              <p>
+                {p.on ? p.result || "等待下一分钟" : "未启用"}
+                {p.count > 0 && " · 已执行 " + p.count + " 次"}
+              </p>
             )}
-          </div>
-          <p>
-            {p.on ? p.result || "下一个世界分钟生效" : p.result || "已暂停"} ·{" "}
-            {p.spec.mode === "hold"
-              ? "持续到停止"
-              : p.spec.mode === "once"
-                ? "单次 · " + (p.count ? p.left : p.spec.minutes) + " 分钟"
-                : "执行 " + p.count + " 次"}
-          </p>
-          <details>
-            <summary>查看条件与结果</summary>
-            {p.spec.when?.map((t, i) => (
-              <p key={i}>
-                {t.read} {t.op} {String(t.value)}
-              </p>
-            ))}
-            {p.spec.unless?.map((t, i) => (
-              <p key={"except" + i}>
-                例外 · {t.read} {t.op} {String(t.value)}
-              </p>
-            ))}
-            {p.spec.until != null && <p>{deadline(p.spec)}</p>}
-            <p>
-              {p.spec.to} → {String(p.spec.value)}
-            </p>
-            {p.reads?.map((s, i) => (
-              <small key={i}>{s} </small>
-            ))}
+            {!laws && timing(p.spec) && <p>{timing(p.spec)}</p>}
+            {p.spec.mode === "once" && p.left > 0 && <p>还剩 {p.left} 分钟</p>}
+            <div className="program-tools">
+              {edit && changeable?.has(p.id) && (
+                <button type="button" className="link" onClick={() => edit(p.id)}>
+                  改这条法则
+                </button>
+              )}
+              {p.kind === "task" && p.spec.mode === "once" && p.spec.effect === "overlay" && (
+                <button
+                  className="link"
+                  onClick={() => g.apply("改为持续", [{ op: "persist", id: p.id }])}
+                >
+                  改为持续
+                </button>
+              )}
+              {p.event && g.w.history.some((t) => t.no === p.event) && (
+                <button className="link" onClick={() => g.seen(p.event!)}>
+                  查看足迹
+                </button>
+              )}
+              {laws && removing === p.id ? (
+                <div className="program-remove">
+                  <p>移除「{programName(g.w, p)}」？这条法则以后不再执行。</p>
+                  <button className="link" onClick={() => setRemoving("")}>
+                    取消
+                  </button>
+                  <button
+                    className="link danger"
+                    onClick={() => {
+                      g.apply("结束 · " + p.name, [{ op: "cancel", id: p.id }]);
+                      setRemoving("");
+                    }}
+                  >
+                    确认移除
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="link"
+                  onClick={() =>
+                    laws ? setRemoving(p.id) : g.apply("结束 · " + p.name, [{ op: "cancel", id: p.id }])
+                  }
+                >
+                  {laws ? "移除关系" : "停止指令"}
+                </button>
+              )}
+            </div>
           </details>
-          <div className="split">
-            {p.kind === "task" && p.spec.mode === "once" && p.spec.effect === "overlay" && (
-              <button
-                className="link"
-                onClick={() => g.apply("改为持续", [{ op: "persist", id: p.id }])}
-              >
-                改为持续
-              </button>
-            )}
-            {p.event && g.w.history.some((t) => t.no === p.event) && (
-              <button className="link" onClick={() => g.seen(p.event!)}>
-                查看足迹
-              </button>
-            )}
-            <button
-              className="link danger"
-              onClick={() => g.apply("结束 · " + p.name, [{ op: "cancel", id: p.id }])}
-            >
-              {laws ? "移除关系" : "停止指令"}
-            </button>
-          </div>
         </div>
       ))}
       {!laws && cues.length > 0 && (

@@ -43,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
             self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
             and len(self.headers.get_all("Origin", [])) == 1
             and self.headers["Origin"] == self.server.origin
-            and self.path in ("/pair", "/create", "/study")
+            and self.path in ("/pair", "/create", "/study", "/law")
         )
 
     def reply(self, status, **data):
@@ -97,7 +97,9 @@ class Handler(BaseHTTPRequestHandler):
                 ):
                     raise ConnectionResetError()
 
-            if self.path == "/study":
+            if self.path == "/law":
+                events = providers.run(providers.law_input(data), None, check, law=True)
+            elif self.path == "/study":
                 if set(data) != {"mode", "input"} or not isinstance(data["mode"], str):
                     return self.reply(400)
                 mode, user = data["mode"], data["input"]

@@ -2,7 +2,7 @@ dialog.relation-desk,
 .night dialog.relation-desk {
   position: fixed;
   margin: auto;
-  width: min(520px, calc(100% - 24px));
+  width: min(474px, calc(100% - 24px - var(--left, 0px) - var(--right, 0px)));
   max-width: none;
   max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow: auto;
@@ -56,11 +56,27 @@ dialog.relation-desk p,
   color: var(--dim, #51706d);
 }
 .relation-desk .desk-tabs {
-  margin: 13px 0;
-  gap: 6px;
+  margin: 17px 0;
+  background: #ecf3ed;
+  border-radius: 15px;
+  padding: 4px;
+  gap: 4px;
 }
-.relation-desk .desk-tabs button {
+dialog.relation-desk .desk-tabs button {
   flex: 1;
+  font-size: 15px;
+  font-weight: 550;
+  border: 0;
+  background: transparent;
+  color: #47665f;
+}
+dialog.relation-desk .law-heading button {
+  border: none;
+  aspect-ratio: 1;
+  width: 40px;
+  padding: 0;
+  background: #e5f2e9;
+  border-radius: 50%;
 }
 dialog.relation-desk button {
   display: inline-flex;
@@ -78,7 +94,12 @@ dialog.relation-desk button {
   background: white;
   color: #175c50;
 }
-dialog.relation-desk .desk-tabs button[aria-pressed="true"],
+dialog.relation-desk .desk-tabs button[aria-pressed="true"] {
+  background: white;
+  font-weight: 700;
+  color: #12695b;
+  box-shadow: 0 1px 4px #21563f1a;
+}
 dialog.relation-desk button.action:not(.pale) {
   background: var(--teal, #147767);
   color: white;
@@ -100,7 +121,8 @@ dialog.relation-desk button:disabled {
 }
 .relation-form {
   display: grid;
-  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   margin-bottom: 17px;
 }
 dialog.relation-desk .relation-form label {
@@ -127,9 +149,123 @@ dialog.relation-desk .relation-form :is(input, textarea) {
   cursor: text;
   font-size: 16px;
 }
-.relation-form textarea {
+dialog.relation-desk .relation-form textarea {
   min-height: 84px;
+  padding: 12px 14px;
   resize: vertical;
+  line-height: 1.6;
+  border-radius: 14px;
+}
+dialog.relation-desk .relation-form .action.wide {
+  min-height: 46px;
+  font-size: 15px;
+}
+dialog.relation-desk .relation-manual .toggle-law-options {
+  justify-self: start;
+  border: 0;
+  background: none;
+  padding: 4px;
+  min-height: 38px;
+}
+dialog.relation-desk .toggle-law-options[aria-expanded="true"] svg,
+.existing-laws[open] summary svg {
+  transform: rotate(180deg);
+}
+dialog.relation-desk .relation-manual:not(.is-editing) label:has(.law-select) {
+  grid-template-columns: 24px minmax(0, 1fr);
+  font-size: 16px;
+  color: var(--ink, #1b4240);
+  font-weight: 650;
+}
+.law-select {
+  display: flex;
+  min-width: 0;
+  position: relative;
+}
+.law-select svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 12px;
+  color: var(--teal, #156f61);
+  pointer-events: none;
+}
+dialog.relation-desk .relation-form .law-select select {
+  font-size: 15px;
+  appearance: none;
+  padding: 10px 34px 10px 12px;
+  cursor: pointer;
+  min-height: 45px;
+  font-weight: 550;
+}
+.law-undo:empty {
+  display: none;
+}
+.existing-laws {
+  border-top: 1px solid var(--line, #dfe9df);
+  padding-top: 6px;
+}
+.existing-laws summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #285e56;
+  list-style: none;
+  cursor: pointer;
+  min-height: 42px;
+  gap: 8px;
+}
+.existing-laws summary::-webkit-details-marker {
+  display: none;
+}
+.existing-laws .active-relation > div:first-child {
+  min-width: 0;
+  flex: 1 1 145px;
+}
+.existing-laws .active-relation > div:last-child {
+  flex: 0 0 auto;
+}
+.existing-laws .active-relation small {
+  margin-top: 3px;
+  text-wrap: pretty;
+}
+dialog.relation-desk .law-undo:not(:empty) {
+  margin-bottom: 12px;
+}
+dialog.relation-desk .law-undo .action {
+  width: 100%;
+}
+dialog.relation-desk .desk-row.active-relation {
+  margin-top: 0;
+  padding: 11px 0;
+}
+dialog.relation-desk .active-relation .action {
+  padding: 8px;
+  min-width: 50px;
+}
+dialog.relation-desk .relation-form button:disabled {
+  box-shadow: none;
+  opacity: 1;
+  background: #e2eee6;
+  color: #48685e;
+}
+dialog.relation-desk .relation-form .phrase-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+dialog.relation-desk .phrase-help .language-examples.action {
+  border: 0;
+  background: transparent;
+  padding: 5px;
+  color: #396a62;
+}
+dialog.relation-desk .phrase-help .language-examples.action:hover {
+  background: #e4f3ed;
 }
 .relation-form summary {
   font-size: 14px;
@@ -184,6 +320,9 @@ dialog.relation-desk .relation-form :is(input, textarea) {
 .relation-diff del {
   color: #925233;
 }
+.relation-desk .relation-warning span {
+  display: block;
+}
 .relation-desk .relation-diff .relation-warning {
   background: #fff1cc;
   color: #704817;
@@ -221,8 +360,8 @@ dialog.relation-desk .relation-form :is(input, textarea) {
     flex-basis: 54px;
   }
 }
-dialog.relation-desk .phrase-help p {
-  margin: 0 0 8px;
+dialog.relation-desk .phrase-help .action {
+  font-weight: 570;
 }
 .phrase-help > div {
   display: flex;
@@ -230,7 +369,7 @@ dialog.relation-desk .phrase-help p {
   flex-wrap: wrap;
 }
 dialog.relation-desk .phrase-help button.action {
-  font-size: 13px;
+  font-size: 14px;
   min-height: 38px;
   padding: 7px 10px;
   border-radius: 15px;
@@ -254,9 +393,27 @@ dialog.relation-desk .phrase-reading[data-ready="true"] {
 .open-relations {
   margin: 10px 0 0;
 }
-dialog.relation-desk .phrase-help .relation-context {
-  font-weight: 680;
-  color: var(--teal, #156f61);
+dialog.relation-desk .phrase-help button {
+  white-space: normal;
+  line-height: 1.45;
+}
+@media (max-height: 500px) and (min-width: 520px) {
+  dialog.relation-desk,
+  .night dialog.relation-desk {
+    padding: 10px 18px;
+    max-height: calc(100dvh - 12px - var(--top, 0px) - var(--bottom, 0px));
+  }
+  .relation-desk .desk-tabs {
+    margin: 7px 0 10px;
+  }
+  dialog.relation-desk .relation-form {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  dialog.relation-desk .relation-form textarea {
+    min-height: 56px;
+    padding: 7px 10px;
+  }
 }
 .outlook-title {
   margin-top: 14px;

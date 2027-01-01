@@ -464,6 +464,18 @@ header > * {
 .rail .timeline svg {
   color: #427da4;
 }
+.rail .events .world-icon {
+  transform: none;
+}
+.rail button[data-skin="companion"][aria-pressed="true"]:not(.edit-canvas) {
+  background: #ddf3de;
+  box-shadow: inset 0 0 0 2px #298668, inset 0 -5px #b2dfc1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail button:hover:not(:disabled) svg {
+    transform: none;
+  }
+}
 .rail .dot {
   position: absolute;
   right: 10px;

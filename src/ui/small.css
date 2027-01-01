@@ -126,6 +126,10 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
     width: 46px;
     height: 54px;
   }
+  .rail .world-icon {
+    width: 25px;
+    height: 25px;
+  }
   .rail svg {
     width: 21px;
     height: 21px;

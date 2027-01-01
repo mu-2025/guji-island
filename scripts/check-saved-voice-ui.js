@@ -103,7 +103,7 @@ async (page) => {
   await b("我的世界").click();
   await b("设置").click();
   await b("清除本机录音").click();
-  await b("确认清除所有世界的原声和补录").click();
+  await b("确认清除所有世界的原声、补录和补录台词").click();
   await b("收起侧栏").click();
   await b("展开对话").click();
   await replay.click();
@@ -141,7 +141,7 @@ async (page) => {
         await toggle.click();
       } else {
         await b("清除本机录音").click();
-        await b("确认清除所有世界的原声和补录").click();
+        await b("确认清除所有世界的原声、补录和补录台词").click();
       }
       await b("收起侧栏").click();
     }

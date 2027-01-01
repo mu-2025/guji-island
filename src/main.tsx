@@ -122,13 +122,20 @@ function App() {
   useSyncExternalStore(g.subscribe, g.value);
   // The narrow layout hides its launcher while an aside is open. Restore focus
   // only after it becomes visible again, without stealing focus from the composer.
+  const keyboardPanel = useRef<string | undefined>(undefined);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
     if (g.tab) {
       const launcher = document.querySelector<HTMLButtonElement>(`.playfield [data-panel="${g.tab}"]`);
+      if (keyboardPanel.current === g.tab && launcher &&
+          !document.activeElement?.matches("input, textarea, select, [contenteditable=true]")) {
+        document.querySelector<HTMLButtonElement>(".pane-head .fold")?.focus({ preventScroll: true });
+      }
+      keyboardPanel.current = undefined;
       if (launcher || ["log", "overview", "map"].includes(g.tab)) panelTrigger.current = launcher;
       return;
     }
+    keyboardPanel.current = undefined;
     const launcher = panelTrigger.current;
     panelTrigger.current = null;
     if (launcher?.isConnected && !launcher.disabled && document.activeElement === document.body &&
@@ -234,6 +241,7 @@ function App() {
               g.hidden = false;
               g.notify();
             }
+            keyboardPanel.current = "help";
             g.panel(g.tab === "help" ? undefined : "help");
             return;
           }
@@ -278,6 +286,7 @@ function App() {
               g.hidden = false;
               g.notify();
             }
+            keyboardPanel.current = tab;
             g.panel(tab);
             return;
           }
@@ -325,7 +334,13 @@ function App() {
       <Scene g={g} editing={editing && canEdit} />
       <IslandAudio g={g} />
       <Tooltip />
-      <div className="playfield">
+      <div
+        className="playfield"
+        onClickCapture={(event) => {
+          const button = (event.target as Element).closest<HTMLElement>("[data-panel]");
+          keyboardPanel.current = event.detail === 0 ? button?.dataset.panel : undefined;
+        }}
+      >
         {g.performanceMonitor &&
           !g.hidden &&
           !g.arriving &&

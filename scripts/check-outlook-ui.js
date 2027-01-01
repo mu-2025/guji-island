@@ -3,6 +3,11 @@ async (page) => {
   const u = page.url();
   if (!/^http:\/\/127\.0\.0\.1:(?!4397\/)\d+\/$/.test(u))
     throw Error("Use the root of a disposable local server.");
+  const advanced = async () => {
+    const settings=page.locator("details.law-advanced");
+    await settings.waitFor();
+    if(!await settings.evaluate(d=>d.open))await settings.locator(":scope > summary").click();
+  };
   const b = (name, owner = page) => owner.getByRole("button", { name, exact: true });
   const check = (v, label) => {
     if (!v) throw Error(label);
@@ -49,17 +54,20 @@ async (page) => {
   await page.locator("canvas[data-painted=yes]").waitFor();
   await b("暂停").click();
   await b("法则").click();
+  await advanced();
   await page.getByRole("button", { name: /^跨岛玩法包/ }).click();
   await b("新建示范岛 · 星灯港").click();
   await page.getByText("星灯港", { exact: true }).first().waitFor();
   if (await pack.isVisible()) await page.keyboard.press("Escape");
+  await advanced();
   await open.press("Enter");
   check((await count()) === 2, "initial laws");
   await play("优先冷藏，再改动小屋");
   check(!(await submit.count()), "partial parse");
   await play("优先级改为 8");
   check(!(await submit.count()), "ambiguous patch");
-  await desk.getByRole("button", { name: /basket\.chilled/ }).click();
+  check(!/command\d+|basket\.chilled|guide\.lit/.test(await desk.innerText()),"raw decision target");
+  await desk.getByRole("button", { name: /菇篮.*冷藏/ }).click();
   check(
     (await desk.innerText()).includes("与现有法则相同") && !(await submit.count()),
     "no-op submitted",

@@ -1,0 +1,197 @@
+.write-law {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 1px 0 6px;
+}
+.write-law .law-entry {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.write-law textarea {
+  box-sizing: border-box;
+  line-height: 1.55;
+  display: block;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  min-height: 90px;
+  font-size: 16px;
+  padding: 13px 51px 13px 13px;
+  border-radius: 17px;
+  background: #fff;
+  resize: vertical;
+  border: 1px solid #b8d8cc;
+  outline-offset: 2px;
+}
+.write-law textarea:focus {
+  outline: 2px solid var(--teal);
+}
+.write-law textarea:read-only {
+  min-height: 56px;
+  padding: 9px 12px;
+  resize: none;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.shelf .write-law .rule-mic {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  color: #12695d;
+  background: #e5f4ea;
+}
+.shelf .write-law .action {
+  margin: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  font-size: 15px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shelf .write-law .law-example {
+  justify-self: start;
+  min-height: 36px;
+  font-size: 14px;
+  max-width: 100%;
+  text-align: left;
+  background: #ebf5ed;
+  box-shadow: none;
+  color: #146957;
+}
+.shelf .write-law p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--ink);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.write-law .law-review,
+.voice-consent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.write-law .rule-sentence {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  font-size: 16px;
+  line-height: 1.65;
+  background: #e8f6ee;
+  border-radius: 15px;
+  overflow-wrap: anywhere;
+}
+.write-law .rule-sentence small {
+  color: var(--dim);
+  font-size: 14px;
+}
+.write-law .law-row {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.write-law .law-row .action:last-child {
+  flex: 1;
+}
+.write-law .voice-consent select {
+  min-height: 42px;
+  width: 100%;
+  font: inherit;
+  padding: 6px 10px;
+  background: white;
+  border: 1px solid #c9dfd3;
+  border-radius: 10px;
+  color: inherit;
+}
+.shelf .saved-rule {
+  position: relative;
+  padding: 8px 12px;
+}
+.shelf .saved-rule > details {
+  padding: 0;
+}
+.shelf .saved-rule > .switch {
+  position: absolute;
+  right: 12px;
+  top: 18px;
+}
+.shelf .saved-rule > details > summary {
+  padding: 10px 50px 10px 2px;
+  display: block;
+  line-height: 1.6;
+  cursor: pointer;
+  font-size: 15px;
+  min-height: 44px;
+  text-wrap: pretty;
+  font-weight: 600;
+  color: var(--ink);
+}
+.shelf .saved-rule > details > summary::-webkit-details-marker {
+  display: none;
+}
+.shelf .saved-rule > details > summary > span {
+  text-wrap: balance;
+}
+.write-law .editing-law {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.write-law .editing-law .link {
+  min-height: 36px;
+}
+.shelf .saved-rule > details > summary::after {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-bottom: 1.6px solid var(--teal);
+  border-right: 1.6px solid var(--teal);
+  content: "";
+  transform: rotate(45deg);
+  margin: 0 3px 3px 5px;
+}
+.shelf .saved-rule > details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-bottom: 0;
+}
+.shelf .saved-rule > details > summary small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dim);
+  margin-left: 6px;
+}
+.shelf .saved-rule > details > p {
+  margin-bottom: 5px;
+}
+.shelf .law-advanced {
+  margin-top: 18px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font-size: inherit;
+}
+.shelf .law-advanced > summary {
+  padding: 10px 4px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 650;
+  color: var(--teal);
+}
+.shelf .law-advanced > summary:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
