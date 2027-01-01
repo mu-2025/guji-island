@@ -1,11 +1,27 @@
 import { Keyboard } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Sheet } from "./Sheet";
 import { shortcutRows } from "./shortcuts";
 
+const keyboardQuery = "(hover: hover) and (pointer: fine)";
+
+function useKeyboardInput() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(keyboardQuery);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(keyboardQuery).matches,
+    () => true,
+  );
+}
+
 export function ShortcutsButton() {
+  const keyboard = useKeyboardInput();
   const [open, setOpen] = useState(false);
+  if (!keyboard) return null;
   return (
     <>
       <button

@@ -11,6 +11,7 @@ import {
   Snowflake,
   Utensils,
 } from "lucide-react";
+import { visibleTrace } from "./law-text";
 import { CoolingPreview } from "./CoolingPreview";
 import type { ResourceEditor } from "./RelationEditor";
 import { windowMinutes } from "../engine/edit-forecast";
@@ -277,7 +278,7 @@ function records(g: Game, reading: ResourceWindow, report?: Report) {
   const entries = evidence.events.flatMap((event) => {
     const found = g.w.history.filter((t) => t.no === event.no && t.time === event.minute);
     if (found.length !== 1) return [];
-    const trace = found[0];
+    const trace = visibleTrace(g.w, found[0]);
     const rule =
       trace.source === "law"
         ? g.w.programs?.find((p) => p.event === trace.no && p.id === trace.rule)

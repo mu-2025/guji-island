@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, ChevronRight, Undo2, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Undo2, X } from "lucide-react";
 import { Button } from "./primitives/functional";
 import type { Duration, Output, RelationDraft, Signal } from "../contracts/relations";
-import { clock, one, visible, type World } from "../engine/types";
-import type { Control, Test } from "../engine/living/programs";
+import { clock, visible, type World } from "../engine/types";
+import type { Control } from "../engine/living/programs";
+import { candidateName, clauseText, conditions, effectName, objectName, programName } from "./law-text";
 import {
   deadline,
   editable,
@@ -27,56 +28,29 @@ const signals: Record<Signal, string> = {
   rain: "下雨时",
   calm: "停风时",
 };
-export function testName(t: Test) {
-  if (t.read === "sky.minute" && t.op === "gte" && t.value === 0) return "始终";
-  if (t.op === "eq") {
-    if (t.read === "sky.night" && t.value === true) return "天黑后";
-    if (t.read === "sky.weather" && t.value === "rain") return "下雨时";
-    if (t.read === "sky.wind" && t.value === 0) return "停风时";
-    if (t.read === "sky.residentsOutside") return t.value ? "有人在外" : "无人还在外面";
-    if (t.read.endsWith(".outsideShelter"))
-      return t.read.split(".")[0] + (t.value ? " 在外" : " 已回家");
-  }
-  return t.read + " " + t.op + " " + String(t.value);
-}
-function clauseText(world: World, spec: Control) {
-  function describe(t: Test) {
-    const read = testName(t);
-    if (!t.read.endsWith(".outsideShelter") || t.op !== "eq") return read;
-    const id = t.read.split(".")[0];
-    const person = one(world, id);
-    if (!person) return read;
-    const name = world.entities.some((e) => e !== person && e.name === person.name)
-      ? person.name + " · " + id
-      : person.name;
-    return name + (t.value ? "在外" : "已回家");
-  }
-  const when = spec.when?.map(describe).join(spec.any ? "或" : "且") || "始终";
-  return when + (spec.unless?.length ? "，除非" + spec.unless.map(describe).join("且") : "");
-}
-function fields(spec: Control, on: boolean) {
+function fields(world: World, spec: Control, on: boolean) {
+  const { when, except } = conditions(world, spec);
   return [
     ["状态", on ? "启用" : "停用"],
-    ["触发条件", spec.when?.map(testName).join(spec.any ? " 或 " : " 且 ") || "始终"],
-    ["例外", spec.unless?.map(testName).join(" 且 ") || "无"],
-    ["动作", (spec.value ? "请求" : "暂停") + (spec.to.endsWith(".lit") ? "照明" : "冷藏")],
+    ["触发条件", when],
+    ["例外", except || "无"],
+    ["动作", effectName(world, spec)],
     ["优先级", String(spec.priority)],
     ["期限", deadline(spec)],
   ];
 }
 
-function Difference({ plan }: { plan: Ready }) {
-  const before = plan.previous && fields(plan.previous.spec, plan.previous.on);
+function Difference({ world, plan }: { world: World; plan: Ready }) {
+  const before = plan.previous && fields(world, plan.previous.spec, plan.previous.on);
   return (
     <div className="relation-diff">
       <h3>
-        {before ? "修改" : "新增"} · {plan.name}
+        {before ? "修改" : "新增"} ·{" "}
+        {plan.name === plan.id ? effectName(world, plan.next.spec) : plan.name}
       </h3>
-      <p>
-        目标 {plan.target}　法则 {plan.id}
-      </p>
+
       <dl>
-        {fields(plan.next.spec, plan.next.on).map(([label, value], i) => {
+        {fields(world, plan.next.spec, plan.next.on).map(([label, value], i) => {
           const old = before?.[i][1];
           const changed = old !== undefined && old !== value;
           return (
@@ -97,8 +71,10 @@ function Difference({ plan }: { plan: Ready }) {
       </dl>
       {plan.conflicts.length > 0 && (
         <p className="relation-warning">
-          请留意同一端口 · {plan.conflicts.join("、")}
-          。同时触发时，指令先执行，法则按优先级从高到低排序，同级按标识排序。
+          {plan.conflicts.map((note, index) => (
+            <span key={index}>{note}</span>
+          ))}
+          <span>同时触发时先执行指令，再比较法则的优先级。</span>
         </p>
       )}
     </div>
@@ -122,7 +98,7 @@ function Manual({
       value: e.id + "." + field,
       id: e.id,
       field,
-      label: e.name + " · " + e.id + (field === "lit" ? " 照明" : " 冷藏"),
+      name: objectName(world, e.id),
     })),
   );
   const [target, pick] = useState(devices[0]?.value ?? "");
@@ -178,13 +154,11 @@ function Manual({
         e.preventDefault();
         submit();
       }}
-      className="relation-form"
+      className={"relation-form relation-manual" + (edit ? " is-editing" : "")}
     >
       {edit ? (
         <>
-          <p>
-            修改 {program?.name} · {edit}
-          </p>
+          <p>修改{program ? "「" + programName(world, program) + "」" : "的法则已移除"}</p>
           <label>
             只改一项
             <select value={field} onChange={(e) => modify(e.target.value)}>
@@ -198,31 +172,36 @@ function Manual({
       ) : (
         <>
           <label>
-            作用目标
-            <select value={target} onChange={(e) => pick(e.target.value)}>
-              {!devices.length && <option value="">还没有灯或食物</option>}
-              {devices.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {more && (
-            <label>
-              运行方式
+            当
+            <span className="law-select">
               <select
-                value={enabled ? "run" : "pause"}
-                onChange={(e) => enable(e.target.value === "run")}
+                aria-label="触发条件"
+                value={when}
+                onChange={(e) => requireSignal(e.target.value as Signal)}
               >
-                <option value="run">请求运行</option>
-                <option value="pause">暂停使用</option>
+                {options}
               </select>
-            </label>
-          )}
+              <ChevronDown aria-hidden="true" size={16} />
+            </span>
+          </label>
+          <label>
+            就
+            <span className="law-select">
+              <select aria-label="作用目标" value={target} onChange={(e) => pick(e.target.value)}>
+                {!devices.length && <option value="">还没有灯或食物</option>}
+                {devices.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.field === "lit" ? (enabled ? "点亮" : "熄灭") : enabled ? "冷藏" : "停止冷藏"}
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" size={16} />
+            </span>
+          </label>
         </>
       )}
-      {(!edit || field === "when") && (
+      {edit && field === "when" && (
         <label>
           触发条件
           <select value={when} onChange={(e) => requireSignal(e.target.value as Signal)}>
@@ -230,10 +209,24 @@ function Manual({
           </select>
         </label>
       )}
-      {guided && !edit && !more && (
-        <Button variant="pale" onClick={() => expand(true)}>
-          更多设置 · 例外、期限和优先级
+      {guided && !edit && (
+        <Button
+          className="toggle-law-options"
+          variant="pale"
+          aria-expanded={more}
+          onClick={() => expand(!more)}
+        >
+          {more ? "收起设置" : "更多设置"} <ChevronDown size={15} aria-hidden="true" />
         </Button>
+      )}
+      {more && !edit && (
+        <label>
+          运行方式
+          <select value={enabled ? "run" : "pause"} onChange={(e) => enable(e.target.value === "run")}>
+            <option value="run">开启</option>
+            <option value="pause">暂停</option>
+          </select>
+        </label>
       )}
       {more && (!edit || field === "unless") && (
         <label>
@@ -253,7 +246,7 @@ function Manual({
               .filter((e) => e.role === "walker" && visible(e))
               .map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.name} · {e.id}
+                  {objectName(world, e.id)}
                 </option>
               ))}
           </select>
@@ -328,6 +321,7 @@ function PhraseHelp({
   until?: number;
   local: boolean;
 }) {
+  const [english, setEnglish] = useState(false);
   const lamps = endpoints(world, "lit"),
     food = endpoints(world, "chilled");
   const lighting = lamps.length > 0;
@@ -339,39 +333,29 @@ function PhraseHelp({
     world.minute - (world.minute % 1440) + 1439,
   );
   const time = exampleTime > world.minute ? "到 " + clock(exampleTime) : "";
+  const enTime = time ? " until " + clock(exampleTime) : "";
   const examples = [
-    ...(lighting ? ["优先照明" + time] : []),
-    ...(cooling ? [local ? "优先冷藏" : outside ? "大家到家后优先冷藏" : "优先冷藏" + time] : []),
-    ...(editable(world).length
-      ? [time ? "改" + time : "暂停这条法则"]
-      : outside && lighting
-        ? ["有人在外时优先照明"]
-        : cooling
-          ? ["暂停冷藏"]
-          : lighting
-            ? ["关灯"]
-            : []),
+    ...(lighting ? [english ? "Turn on the lamp" + enTime + "." : "优先照明" + time] : []),
+    ...(cooling
+      ? [
+          english
+            ? "Keep food cold."
+            : local
+              ? "优先冷藏"
+              : outside
+                ? "大家到家后优先冷藏"
+                : "优先冷藏" + time,
+        ]
+      : []),
+    ...(!lighting && cooling ? [english ? "Pause cooling." : "暂停冷藏"] : []),
+    ...(lighting && !cooling ? [english ? "Turn off the lamp." : "关灯"] : []),
+    ...(editable(world).length === 1 && time
+      ? [english ? "Change it to " + clock(exampleTime) + "." : "改" + time]
+      : []),
   ];
   if (!examples.length) return <p>还没有可用的灯或食物。先在「万物」添加照明或冷藏能力。</p>;
   return (
     <div className="phrase-help">
-      {local && (
-        <p className="relation-context">
-          {[
-            lighting &&
-              (lamps.length === 1 ? "照明 · " + lamps[0].name : "照明 · " + lamps.length + " 个目标"),
-            cooling &&
-              (food.length === 1 ? "冷藏 · " + food[0].name : "冷藏 · " + food.length + " 个目标"),
-          ]
-            .filter(Boolean)
-            .join("　")}
-        </p>
-      )}
-      <p>
-        {local
-          ? "点例句再改写。可以加上截止时间或优先级，预览后再确认。"
-          : "说清想让什么运行、什么时候运行。下面的例句可以点选后改写。"}
-      </p>
       <div>
         {[...new Set(examples)].map((s) => (
           <Button
@@ -386,6 +370,9 @@ function PhraseHelp({
           </Button>
         ))}
       </div>
+      <Button className="language-examples" variant="pale" onClick={() => setEnglish(!english)}>
+        {english ? "中文例句" : "英文例句"}
+      </Button>
     </div>
   );
 }
@@ -398,22 +385,22 @@ function Reading({ world, value, until }: { world: World; value: string; until?:
     const p = previewRelation(world, clause);
     if (p.status === "ready") {
       const spec = p.next.spec;
-      const output = spec.to.endsWith(".lit") ? "照明" : "冷藏";
       feedback =
-        (clause.op === "patch" ? "修改已有法则" : "新法则") +
-        " · " +
+        (clause.op === "patch" ? "修改后，" : "") +
         (p.next.on
-          ? clauseText(world, spec) + "，" + (spec.value ? "申请" : "暂停") + output
-          : "停用" + output + "法则") +
+          ? (conditions(world, spec).when === "始终" && !spec.unless?.length
+              ? ""
+              : clauseText(world, spec) + "，") + effectName(world, spec)
+          : "停用「" + (p.name === p.id ? effectName(world, p.next.spec) : p.name) + "」") +
         (spec.until ? "，" + deadline(spec) : "") +
         (p.next.on ? "，优先级 " + spec.priority : "") +
         "。";
       if (until && spec.until && spec.until > until) feedback += "这一晚只演算到 " + clock(until) + "。";
-      if (p.conflicts.length) feedback += "已有同类法则，预览时可以核对。";
+
       ok = true;
     } else feedback = p.reason + (p.status === "choose" ? "点「预览法则」选择目标。" : "");
   } catch {
-    feedback = "还没读懂。可以点选上面的例句，改动作、条件或截止时间。";
+    feedback = "还没读懂。试试点选例句再改写。";
   }
   return (
     <p className="phrase-reading" data-ready={ok} aria-live="polite">
@@ -527,10 +514,10 @@ export function RelationWorkshop({
         close();
       }}
     >
-      <div className="desk-row">
+      <div className="desk-row law-heading">
         <h2>
           <BookOpen size={20} />
-          编辑法则 · {clock(world.minute)}
+          编辑法则
         </h2>
         <button type="button" onClick={close} aria-label="关闭法则编辑器">
           <X size={19} />
@@ -544,13 +531,14 @@ export function RelationWorkshop({
                 <>
                   <div className="outlook-title">
                     <h3>
-                      {plan.previous ? "修改" : "新增"} · {plan.name}
+                      {plan.previous ? "修改" : "新增"} ·{" "}
+                      {plan.name === plan.id ? effectName(world, plan.next.spec) : plan.name}
                     </h3>
                     <p>
                       {plan.next.on
                         ? clauseText(world, plan.next.spec) +
                           " · " +
-                          (plan.next.spec.value ? "申请" : "暂停") +
+                          (plan.next.spec.value ? "开启" : "暂停") +
                           " · 优先级 " +
                           plan.next.spec.priority
                         : "停用法则"}{" "}
@@ -558,6 +546,7 @@ export function RelationWorkshop({
                     </p>
                   </div>
                   <RelationOutlook
+                    world={world}
                     key={pending.version}
                     view={pending.outcome}
                     revise={retry()}
@@ -566,14 +555,14 @@ export function RelationWorkshop({
                   />
                   <details className="outlook-details" open={!!plan.previous || !pending.outcome.first}>
                     <summary>
-                      核对条件、例外和冲突
+                      法则详情
                       {plan.conflicts.length ? " · " + plan.conflicts.length + " 条提示" : ""}
                     </summary>
-                    <Difference plan={plan} />
+                    <Difference world={world} plan={plan} />
                   </details>
                 </>
               ) : (
-                <Difference plan={plan} />
+                <Difference world={world} plan={plan} />
               )}
               {forecast?.(plan)}
               {(!pending.outcome || !pending.outcome.first) && (
@@ -601,7 +590,7 @@ export function RelationWorkshop({
                   )
                 }
               >
-                {c.label}
+                {candidateName(world, c.id, pending.input.op === "patch")}
               </Button>
             ))}
           <div className="desk-row">
@@ -628,7 +617,8 @@ export function RelationWorkshop({
             <button
               aria-pressed={!text}
               onClick={() => {
-                reset();
+                modify(undefined);
+                say("");
                 mode(false);
               }}
             >
@@ -637,7 +627,8 @@ export function RelationWorkshop({
             <button
               aria-pressed={text}
               onClick={() => {
-                reset();
+                modify(undefined);
+                say("");
                 mode(true);
               }}
             >
@@ -649,7 +640,7 @@ export function RelationWorkshop({
               {message}
             </p>
           )}
-          {text ? (
+          <div hidden={!text}>
             <form
               className="relation-form"
               onSubmit={(e) => {
@@ -661,6 +652,19 @@ export function RelationWorkshop({
                 }
               }}
             >
+              <textarea
+                required
+                maxLength={150}
+                aria-label="法则短句"
+                placeholder="想让小岛发生什么？"
+                rows={2}
+                value={phrase}
+                onChange={(e) => {
+                  say("");
+                  type(e.target.value);
+                }}
+              />
+              {phrase.trim() && !message && <Reading value={phrase} world={world} until={until} />}
               <PhraseHelp
                 world={world}
                 local={!!project}
@@ -670,37 +674,15 @@ export function RelationWorkshop({
                   type(value);
                 }}
               />
-              <textarea
-                required
-                maxLength={150}
-                aria-label="法则短句"
-                placeholder="点选上面的例句，或自己写一句"
-                value={phrase}
-                onChange={(e) => {
-                  say("");
-                  type(e.target.value);
-                }}
-              />
-              {phrase.trim() && !message && <Reading value={phrase} world={world} until={until} />}
-              <details>
-                <summary>支持的短句格式</summary>
-                <p>入夜后开灯到 19:09。下句可以说「改到 19:06」。</p>
-                <p>Keep food cold unless someone is outside after dark.</p>
-                <p>Only for the next two nights.</p>
-                <p>
-                  优先冷藏到 19:04，优先级 10。可选 0 到 10，默认 5。单独改一项可写「优先级改为 8」。
-                </p>
-                <p>Keep food cold until 19:04, priority 10.</p>
-              </details>
               <Button type="submit" wide disabled={!phrase.trim()}>
                 预览法则 <ChevronRight size={16} />
               </Button>
             </form>
-          ) : (
+          </div>
+          <div hidden={text}>
             <Manual key={edit ?? "add"} edit={edit} world={world} preview={preview} guided={guided} />
-          )}
-          <div className="desk-row">
-            <h3>现有法则 · {list.length}</h3>
+          </div>
+          <div className="desk-row law-undo">
             {undo && (
               <Button
                 variant="pale"
@@ -719,39 +701,45 @@ export function RelationWorkshop({
               </Button>
             )}
           </div>
-          {list.map((p) => (
-            <div className="desk-row active-relation" key={p.id}>
-              <div>
-                <b>
-                  {p.name} · {p.id}
-                </b>
-                <small>
-                  {p.result ?? (p.on ? "等待下一步" : "已停用")} · {deadline(p.spec)}
-                </small>
+          <details className="existing-laws" open={!project || undefined}>
+            <summary>
+              现有法则 · {list.length}
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            {!list.length && <p>还没有照明或冷藏法则。</p>}
+            {list.map((p) => (
+              <div className="desk-row active-relation" key={p.id}>
+                <div>
+                  <b>{programName(world, p)}</b>
+                  <small>
+                    {p.on ? clauseText(world, p.spec) : "已停用"}
+                    {p.spec.until != null && " · " + deadline(p.spec)}
+                  </small>
+                </div>
+                <div>
+                  <Button
+                    variant="pale"
+                    onClick={() => {
+                      reset();
+                      mode(false);
+                      modify(p.id);
+                      dialog.current?.scrollTo(0, 0);
+                    }}
+                  >
+                    修改
+                  </Button>
+                  <Button
+                    variant="pale"
+                    onClick={() =>
+                      preview({ version: 1, op: "patch", id: p.id, patch: { enabled: !p.on } })
+                    }
+                  >
+                    {p.on ? "停用" : "启用"}
+                  </Button>
+                </div>
               </div>
-              <div>
-                <Button
-                  variant="pale"
-                  onClick={() => {
-                    reset();
-                    mode(false);
-                    modify(p.id);
-                    dialog.current?.scrollTo(0, 0);
-                  }}
-                >
-                  修改
-                </Button>
-                <Button
-                  variant="pale"
-                  onClick={() =>
-                    preview({ version: 1, op: "patch", id: p.id, patch: { enabled: !p.on } })
-                  }
-                >
-                  {p.on ? "停用" : "启用"}
-                </Button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </details>
         </>
       )}
     </dialog>

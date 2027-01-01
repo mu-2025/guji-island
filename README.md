@@ -37,7 +37,7 @@
 | --- | --- | --- | --- |
 | [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，把同一款[可编辑翼片](docs/world-service.md#可编辑翼片)装到屋前转轴和两只动物身上 | P3 可组合 |
 | [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 让照明和冷藏[共享有限库存](docs/world-service.md#造物能力与库存)，用井水和月光[跨日种植](docs/world-service.md#跨日种植)，或用[风轮带动升降台](docs/world-service.md#风轮与升降台) | P3 可组合 |
-| [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时内的目标](docs/world-service.md#在岛上预演法则)，对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
+| [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | [说或写一句法则](docs/world-service.md#用一句话定法则)，可区分某位居民和所有居民，核对后保存。高级设置可用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时内的目标](docs/world-service.md#在岛上预演法则)，对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
 | [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问不改岛，换题不带旧问答](docs/world-service.md#连续对话)。[追问五次后可选择继续](docs/world-service.md#另开一段)。核对改色结果后能[接着调亮屋顶](docs/world-service.md#接着改屋顶)，[跟进行动](docs/world-service.md#跟进行动)时看实际位置与库存。可主动[保存、纠正或忘掉本岛记忆](docs/world-service.md#咕叽记住的事)。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，在[资源分析](docs/world-service.md#游戏内资源分析)里查看[本机记录](docs/world-service.md#本机资源记录)与直接原因，试改冷藏时长并核对目标，按需接入单次分析。[给小岛定目标](docs/world-service.md#给小岛定目标)，预演[传动对三项目标的影响](docs/world-service.md#最后两份电)，从同一起点重试并比较两次结果 | P2 可执行 |

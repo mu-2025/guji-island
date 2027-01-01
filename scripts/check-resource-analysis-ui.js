@@ -119,11 +119,14 @@ async (page) => {
     await page.goto(root + "?profile=ui-reads-" + Date.now() + "#play");
     await page.locator("canvas[data-painted=yes]").waitFor();
     await b("法则").click();
+    const settings = page.locator(".law-advanced > summary");
+    await settings.click();
     await page.getByRole("button", { name: /^跨岛玩法包/ }).click();
     await b("新建示范岛 · 星灯港").click();
     await page.getByText("星灯港", { exact: true }).first().waitFor();
     if (await page.getByRole("dialog", { name: "跨岛玩法包" }).isVisible())
       await page.keyboard.press("Escape");
+    if (!(await page.locator(".law-advanced").evaluate((el) => el.open))) await settings.click();
     await b("给小岛定目标").click();
     await b("10 分钟", goal).click();
     await goal.getByLabel("菇篮 · 鲜度目标值").fill("94");

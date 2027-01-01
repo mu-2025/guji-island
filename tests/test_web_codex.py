@@ -77,8 +77,22 @@ class PairTest(unittest.TestCase):
             self.assertIsNone(audio)
         self.run_provider.assert_not_called()
 
+    def test_paired_rules_use_text_only_and_keep_origin(self):
+        _, info = self.request("/pair", self.server.code, {}, PRIMARY)
+        token = info["session"]
+        data = {"rule": json.dumps({"text":"Lights on after dark", "now":"17:30",
+               "conditions":["after dark"], "effects":["turn on the lamp"], "rules":[]})}
+        self.assertEqual(self.request("/law",token,data,OTHER)[0],403)
+        self.assertEqual(self.request("/law","wrong",data,PRIMARY)[0],403)
+        self.assertEqual(self.request("/law",token,dict(data,audio="extra"),PRIMARY)[0],400)
+        self.run_provider.assert_not_called()
+        self.run_provider.return_value = [{"done":True,"final":"result"}]
+        self.assertEqual(self.request("/law",token,data,PRIMARY),(200,{"output":"result"}))
+        self.assertTrue(self.run_provider.call_args.kwargs["law"])
+        self.assertIsNone(self.run_provider.call_args.args[1])
+
     def test_other_origin_cannot_use_pairing_code(self):
-        for path in ("/pair", "/create", "/study"):
+        for path in ("/pair", "/create", "/study", "/law"):
             for method in ("OPTIONS", "POST"):
                 with self.subTest(path=path, method=method):
                     self.assertEqual(self.request(path, self.server.code, {}, OTHER, method)[0], 403)
@@ -87,7 +101,7 @@ class PairTest(unittest.TestCase):
 
     def test_text_only_pairing(self):
         code = self.server.code
-        for path in ("/pair", "/create", "/study"):
+        for path in ("/pair", "/create", "/study", "/law"):
             self.assertEqual(self.request(path, "", {}, PRIMARY, "OPTIONS")[0], 200)
         self.assertEqual(self.request("/pair", "wrong", {}, PRIMARY)[0], 403)
         status, data = self.request("/pair", code, {}, PRIMARY)

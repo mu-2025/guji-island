@@ -18,7 +18,11 @@ try {
   const { dusk, length } = await load("examples/habitat/windmill/scenario");
   const { previewRelation, verifyRelation } = await load("src/engine/relations");
   const { relationPhrase } = await load("src/engine/phrases");
+  const { localRule, ruleRequest } = await load("src/ui/law-draft");
+  const { relayWorld } = await load("src/engine/living/relay-world");
   const { score } = await load("examples/habitat/windmill/objectives");
+  const { objectName, programName, candidateName, describeRule, visibleTrace, forecastText, testName } =
+    await load("src/ui/law-text");
   const { one, attr, isNight } = await load("src/engine/types");
   const { advance } = await load("src/engine/rules");
   const { native } = await load("src/engine/library");
@@ -41,6 +45,60 @@ try {
     network++;
     throw Error("Offline");
   };
+  {
+    const w = relayWorld(false);
+    const saved = structuredClone(w);
+    const local = localRule(w, "天黑后，如果小橙还没回家，就点亮星灯。");
+    assert.equal(local.kind, "ready");
+    assert.equal(local.confirm(w).control.to, "guide.lit");
+    assert.equal(local.confirm(w).control.when[1].read, "runner.outsideShelter");
+    assert.equal(localRule(w, "下雨时，点亮星灯，再删除小屋"), undefined);
+    const editId = w.programs[0].id;
+    assert.equal(localRule(w, "只用两晚", editId).confirm(w).id, editId);
+    const req = ruleRequest(w, "我想让这座岛下雨的时候亮起来");
+    const input = JSON.parse(req.body);
+    assert.deepEqual(Object.keys(input).sort(), ["conditions", "effects", "now", "rules", "text"]);
+    assert.doesNotMatch(
+      req.body,
+      /command\d|guide\.lit|sky\.night|runner|basket|\.outsideShelter|audio|archive|history/,
+    );
+    const when = input.conditions.indexOf("下雨") + 1;
+    const effect = input.effects.indexOf("点亮星灯") + 1;
+    assert(when > 0 && effect > 0);
+    const plan = { op: "add", when, effect };
+    const read = (d) => req.read(JSON.stringify(d));
+    assert.equal(read(plan).confirm(w).control.to, "guide.lit");
+    const other = input.effects.findIndex((s) => s.includes("小橙") && s.includes("跳舞")) + 1;
+    assert(other > 0);
+    const motion = read({ ...plan, effect: other, duration: { kind: "minutes", count: 8 } });
+    const op = motion.confirm(w);
+    assert.equal(op.control.to, "runner.action");
+    assert.equal(op.control.until, w.minute + 8);
+    const turn = ruleRequest(w, "把它改成只生效两晚", editId);
+    assert.throws(() => turn.read(JSON.stringify(plan)));
+    const change = turn.read(
+      JSON.stringify({ op: "edit", rule: 1, patch: { duration: { kind: "nights", count: 2 } } }),
+    );
+    assert.equal(change.confirm(w).id, editId);
+    assert.equal(read({ op: "ask", need: "target" }).kind, "clarify");
+    for (const bad of [
+      { ...plan, code: "ignored" },
+      { ...plan, effect: 0 },
+      { ...plan, when: -1 },
+      { ...plan, priority: 100 },
+      { ...plan, when: "1" },
+      { ...plan, unless: when },
+      { ...plan, duration: { kind: "open", extra: true } },
+      { op: "edit", rule: 1, patch: { enabled: true, priority: 4 } },
+      { op: "remove", id: "guide" },
+    ]) {
+      assert.throws(() => read(bad));
+    }
+    assert.deepEqual(w, saved);
+    const next = structuredClone(w);
+    next.minute++;
+    assert.throws(() => read(plan).confirm(next));
+  }
   const [create, duration] = example("修改一项法则");
   const phrase = relationPhrase("Keep food cold unless someone is outside after dark.");
   const two = relationPhrase("Only for the next two nights.");
@@ -198,6 +256,11 @@ try {
   const chosen = previewRelation(other.night.world, { ...two, id: "command2" });
   assert.equal(chosen.status, "ready");
   assert.equal(chosen.conflicts.length, 1);
+  assert.doesNotMatch(chosen.conflicts.join(" "), /command\d+|\.chilled/);
+  const candidates = pick.candidates.map((c) => candidateName(other.night.world, c.id, true));
+  assert.equal(new Set(candidates).size, 2);
+  assert.doesNotMatch(candidates.join(" "), /command\d+|\.chilled/);
+  assert.match(candidates[1], /停止冷藏/);
   assert.equal(chosen.next.spec.value, false);
   assert.equal(chosen.next.spec.priority, 8);
   const stale = structuredClone(other.night.world);
@@ -226,6 +289,101 @@ try {
   assert.equal(previewRelation(scene, on).status, "choose");
   const fixed = previewRelation(scene, { ...on, target: a.id, when: "nightOutside", subject: "guest" });
   const any = previewRelation(scene, { ...on, target: b.id, when: "nightOutside" });
+  {
+    const w = structuredClone(scene);
+    one(w, "guest").name = "小橙";
+    one(w, "east").name = one(w, "west").name = "星灯";
+    const original = structuredClone(w);
+    const ids = previewRelation(w, on).candidates.map((c) => c.id);
+    assert.deepEqual(ids, ["east", "west"]);
+    assert.deepEqual(
+      ids.map((id) => objectName(w, id)),
+      ["星灯（1）", "星灯（2）"],
+    );
+    assert.equal(forecastText(w, "星灯 · west · 照明"), "星灯（2） · 照明");
+    const plan = previewRelation(w, { ...on, target: ids[1], when: "nightOutside", subject: "guest" });
+    assert.equal(describeRule(w, plan.next.spec), "天黑后，小橙没回家就点亮星灯（2）。");
+    assert.equal(verifyRelation(w, plan).operation.control.to, "west.lit");
+    const t = {
+      no: 5,
+      time: 1140,
+      parents: [],
+      title: "用电请求 · east.lit",
+      en: "Power request for east.lit.",
+      why: "sky.night = true，guest.outsideShelter = true",
+      source: "law",
+      actors: ["east"],
+      facts: ["请求运行"],
+    };
+    assert.equal(visibleTrace(w, t).why, "天黑，小橙还在外面。");
+    assert.equal(t.title, "用电请求 · east.lit");
+    const stock = visibleTrace(w, {
+      ...t,
+      title: "小橙取电",
+      why: "取用",
+      source: "system",
+      en: "The exchange completed.",
+      facts: ["guest.battery 0 → 1 piece"],
+    });
+    assert.deepEqual(stock.facts, ["小橙 · 电量 0 → 1"]);
+    assert.doesNotMatch(
+      testName(w, { read: "guest.custom_mood", op: "gte", value: 3 }),
+      /guest|custom|gte/,
+    );
+    assert.doesNotMatch(
+      programName(w, { name: "command6", id: "command6", spec: plan.next.spec }),
+      /command6/,
+    );
+    assert.deepEqual(w, original);
+  }
+  // A named resident is already home, but a second resident is still out.
+  {
+    const w = structuredClone(scene);
+    act(w, fixed.operation);
+    const id = w.programs[0].id;
+    const edit = (world, key, label) => {
+      const request = ruleRequest(world, label, id);
+      const index = JSON.parse(request.body).conditions.indexOf(label) + 1;
+      assert(index > 0);
+      return request.read(JSON.stringify({ op: "edit", rule: 1, patch: { [key]: index } }));
+    };
+    const before = structuredClone(w);
+    const everyone = edit(w, "when", "没有人在外");
+    assert.equal(everyone.kind, "ready");
+    const change = everyone.confirm(w);
+    assert.deepEqual(change.control.when, [{ read: "sky.residentsOutside", op: "eq", value: false }]);
+    assert.match(everyone.sentence, /没有人在外/);
+    assert.deepEqual(w, before);
+    act(w, change);
+    const named = edit(w, "when", "兔子已回家");
+    const second = edit(w, "when", "天黑且小熊还在外面");
+    assert.equal(second.confirm(w).control.when[1].read, "other.outsideShelter");
+    const single = structuredClone(w);
+    act(single, named.confirm(single));
+    const withException = edit(single, "unless", "有人在外").confirm(single);
+    assert.equal(withException.control.when[0].read, "guest.outsideShelter");
+    assert.equal(withException.control.unless[0].read, "sky.residentsOutside");
+    const guarded = structuredClone(single);
+    act(guarded, withException);
+    const swapped = edit(guarded, "unless", "小熊还在外面").confirm(guarded);
+    assert.deepEqual(swapped.control.when, withException.control.when);
+    assert.equal(swapped.control.unless[0].read, "other.outsideShelter");
+    for (const [world, lit] of [[w, false], [single, true], [guarded, false]]) {
+      advance(world, native, [], undefined, grid);
+      assert.equal(attr(one(world, "east"), "lit"), lit);
+    }
+    assert.throws(() => second.confirm(w));
+    const patch = (when) => previewRelation(before, { op: "patch", version: 1, id, patch: { when } });
+    assert.equal(patch("home").next.spec.when[0].read, "guest.outsideShelter");
+    for (const invalid of [
+      { signal: "home", subject: "ghost" },
+      { signal: "home", subject: "east" },
+      { signal: "home" },
+      { signal: "home", subject: null, code: "skip" },
+      { signal: "rain", subject: "guest" },
+    ])
+      assert.equal(patch(invalid).status, "reject");
+  }
   act(scene, fixed.operation, any.operation);
   advance(scene, native, [], undefined, grid);
   assert.equal(attr(a, "lit"), false);
