@@ -119,6 +119,31 @@ async function check(mode, site = false) {
     assert.equal(dialogue(g.replyTo).earlier.length, 2);
     await checkIntent(load, connectionId, scenes, (fn) => { respond = fn; }, site);
     respond = undefined;
+    if (!lite) {
+      const { studioStatus, requestRaw } = await load("bridge/protocol");
+      assert.equal(typeof studioStatus, "function", "Bind follow-ups to this process");
+      const controller = new AbortController();
+      let instance = "a".repeat(32);
+      let posts = 0;
+      globalThis.fetch = async (url, init) => {
+        if (url === "/status") {
+          assert(!init.body);
+          return Response.json({creationInstance:instance});
+        }
+        assert.equal(url,"/imagine");
+        assert.equal(init.headers["X-Guji-Instance"],"a".repeat(32));
+        assert(!init.body.includes(instance));
+        posts++;
+        return new Response("",{status:409});
+      };
+      await studioStatus();
+      const sendQuote = () => requestRaw(w,native,"Why?",undefined,undefined,controller.signal,()=>{},[],undefined,quote);
+      await assert.rejects(sendQuote,/重新打开/);
+      assert.equal(posts,1);
+      instance="b".repeat(32);
+      await assert.rejects(sendQuote,/重新打开/);
+      assert.equal(posts,1);
+    }
     if (lite) {
       const count = scenes.length;
       await ai.configure("https://example.invalid/v1", "other", "", false);

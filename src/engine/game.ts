@@ -99,6 +99,7 @@ export class Game {
     if (this.selection === id) return;
     this.selection = id;
     this.selectionVersion++;
+    this.follow.clear();
     if (this.replyTo && this.replyTo.selected !== id) this.cancelReply();
   }
   tab?: Tab;
@@ -1112,6 +1113,7 @@ export class Game {
   cancelReply = () => {
     if (!this.replyTo || (this.recording && !this.atHome)) return;
     this.work.clearOffer();
+    this.follow.clear();
     if (this.failed?.replyTo === this.replyTo) this.failed = undefined;
     setDialogue(this.replyTo, false);
     this.replyTo = undefined;
@@ -1142,6 +1144,7 @@ export class Game {
   draftText = (text: string) => {
     const session = dialogue(this.replyTo);
     if (session?.choice && session.choice.text !== text.trim()) session.choice = undefined;
+    if (this.follow.houses.length && this.draft !== text) this.follow.cancelHouse();
     this.draft = text;
     if (!text && !this.active && !this.queue.length) this.retain("");
     this.notify();
@@ -1151,6 +1154,7 @@ export class Game {
     const prior = this.w;
     const snapshot = structuredClone(prior);
     const affected = editSnapshot(snapshot, lib, work, requestText);
+    this.follow.clear();
     const recording = work.origin === "voice" ? this.newRecording(pcm) : undefined;
     if (work.origin === "voice" && snapshot.archive.length)
       snapshot.archive.at(-1)!.recording = recording?.key ?? soundId;
@@ -1239,6 +1243,7 @@ export class Game {
   };
 
   private work = new CreationQueue(this);
+  follow = this.work.follow;
   chooseTopic = this.work.chooseTopic;
   leaveReplies = this.work.leaveReplies;
   canReplace = this.work.canReplace;

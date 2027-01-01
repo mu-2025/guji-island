@@ -76,6 +76,35 @@ html[data-layout] .rehearsal.reply-context > div {
 .topic-choice > div {
   margin-top: 6px;
 }
+.follow-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 4px 8px 4px 15px;
+  border-radius: 22px;
+  font-size: 13px;
+}
+.follow-line > span {
+  display: grid;
+  min-width: 0;
+}
+.follow-line b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.follow-line small {
+  color: var(--teal);
+  font-size: 12px;
+}
+.follow-line .action {
+  flex: none;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  font-size: 13px;
+}
 .compose .send:disabled {
   opacity: 0.5;
   cursor: default;

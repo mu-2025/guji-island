@@ -45,7 +45,24 @@ export function paintIssue(e: Entity | undefined, value: string) {
     return e.name + (cottage(e) ? " 的屋顶" : "") + "已经是这个颜色了。";
 }
 
-export function paintResult(e: Entity | undefined, value: string) {
+// Interpolate each sRGB channel one fifth of the way to white.
+export function lighter(base: unknown) {
+  if (typeof base !== "string" || !/^#[a-f0-9]{6}$/i.test(base)) return;
+  return base.replace(/[a-f0-9]{2}/gi, (s) => {
+    const n = parseInt(s, 16);
+    return Math.round(n + (255 - n) / 5)
+      .toString(16)
+      .padStart(2, "0");
+  });
+}
+
+export function paintResult(e: Entity | undefined, value: string, brighter = false) {
+  if (brighter && e && cottage(e) && e.data.color === value && plainColor(e))
+    return {
+      status: "completed" as const,
+      en: e.name + "'s roof is brighter now.",
+      cn: e.name + " 的屋顶变亮了一点。",
+    };
   const word = Object.keys(colors).find((k) => colors[k] && colors[k] === value.toLowerCase());
   if (!e || !word || e.data.color !== value || !plainColor(e))
     throw Error("无法确认颜色，保留了原来的样子。");

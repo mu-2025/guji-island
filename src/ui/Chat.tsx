@@ -23,6 +23,7 @@ import type { Draft } from "../repair/types";
 import { stamp } from "../engine/types";
 import { Capacity, gotoInput } from "./Atlas";
 import { Btn, labels } from "./controls";
+import { Button } from "./primitives/functional";
 import { Highlight } from "./primitives/Highlight";
 import { Suggestion } from "./Learning";
 import { Listen } from "./Reader";
@@ -113,6 +114,8 @@ function Turn({
   const study = canStudy(item);
   const voice = item.origin === "voice";
   const reply = study && item.replyOnly && connected;
+  const link = useConnection();
+  const pending = item.turn && g.w.orders?.find(o=>o.turn===item.turn);
   return (
     <article ref={turn} className="chat-turn" data-archive>
       <div
@@ -183,6 +186,12 @@ function Turn({
         </div>
         <Listen g={g} text={item.answer} label={"朗读回复 " + (index + 1)} />
       </div>
+      {pending && (
+        <div className="chat-reply">
+          <Button variant="pale" disabled={g.recording || !!g.active || !!g.queue.length}
+            onClick={()=>g.follow.watch(pending.turn,link?.id)}>跟进这次行动</Button>
+        </div>
+      )}
       {reply && (
         <div className="chat-reply">
           <button

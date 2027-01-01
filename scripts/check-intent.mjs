@@ -3,6 +3,9 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { checkColors } from "./check-colors.mjs";
+import { checkSegments } from "./check-segments.mjs";
+import { checkProgress } from "./check-progress.mjs";
+import { checkFollow } from "./check-follow.mjs";
 import { checkTopics } from "./check-topics.mjs";
 
 const first = "My favorite color is purple.";
@@ -38,6 +41,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       w,
       selected: "house",
       selectionVersion: 0,
+      say(en, cn) { this.words = {en,cn}; },
       library: native,
       recipes: [],
       queue: [],
@@ -125,6 +129,9 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
 
   await checkColors({ fixture, reply, scenes, dialogue, setDialogue, connectionId, make, native, site });
   await checkTopics({ load, fixture, reply, scenes, dialogue, setDialogue, connectionId, site });
+  await checkFollow({fixture,reply,make,native,dialogue,connectionId});
+  await checkProgress({fixture,make,native,load,reply});
+  await checkSegments({fixture,reply,scenes,connectionId,dialogue,site});
 
   async function blocked(mode, text, output, options = {}) {
     const { g, send, commits, repairs, prompts, notices } = fixture(mode);
