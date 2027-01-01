@@ -2,14 +2,10 @@ name: Guji Island
 
 on:
   pull_request:
+    types: [opened, reopened, synchronize, edited]
     branches: [main]
   push:
     branches: [main]
-
-# Supersede old PR builds, never a main artifact build.
-concurrency:
-  group: island-ci-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -20,7 +16,6 @@ env:
 
 jobs:
   description:
-    # Match pr.yml's required check name and serialize against body edits.
     name: island-pr
     if: github.event_name == 'pull_request'
     concurrency:
@@ -37,8 +32,12 @@ jobs:
         run: python3 scripts/check_pr.py
 
   verify:
-    # The main ruleset requires this exact check name from GitHub Actions.
-    name: island-ci
+    # An edit must never report a skipped success under the required build name.
+    name: ${{ github.event.action == 'edited' && 'no-build-on-edit' || 'island-ci' }}
+    if: github.event.action != 'edited'
+    concurrency:
+      group: island-ci-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
