@@ -55,7 +55,20 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
   useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
-    const p = (ctrl.current = new Player(canvas.current!, g, line, tone, set));
+    let p: Player;
+    try {
+      p = new Player(canvas.current!, g, line, tone, set);
+    } catch {
+      // AudioContext can be unavailable before Player.init handles load errors.
+      set((s) => ({
+        ...s,
+        loaded: false,
+        playing: false,
+        error: "回放启动失败。请重新载入，或返回对话。",
+      }));
+      return () => el.close();
+    }
+    ctrl.current = p;
     set(p.state);
     void p.init();
     const hidden = () => {
