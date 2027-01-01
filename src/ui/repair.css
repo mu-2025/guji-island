@@ -188,3 +188,16 @@ dialog.repair .action.danger:hover:not(:disabled) {
     width: min(670px, calc(100vw - var(--left) - var(--right) - 36px));
   }
 }
+
+.world-removal b {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.world-removal p:first-child b {
+  color: #a44125;
+}
+dialog.repair:has(.world-removal) {
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 24px);
+  overflow-wrap: anywhere;
+}

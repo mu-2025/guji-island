@@ -242,6 +242,7 @@ function DeleteWorld({
       className="repair"
       ref={dialog}
       aria-labelledby="delete-world-title"
+      aria-describedby="world-removal-scope"
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) close();
@@ -256,14 +257,18 @@ function DeleteWorld({
       <div className="repair-heading">
         <h2 id="delete-world-title">删除「{world.title}」？</h2>
       </div>
-      <div className="repair-content">
-        <p>这个世界的存档、时间线、快照、书签和咕叽记住的事会一起删除，无法恢复。</p>
-        <p>只被这个世界使用的回放和录音也会清理；仍被其他世界或快照使用的媒体会保留。</p>
+      <div className="repair-content world-removal" id="world-removal-scope">
+        <p><b>一起删除，无法恢复</b>存档、时间线、快照、书签、咕叽记住的事，以及仅这座岛使用的回放和录音。</p>
+        <p><b>仍会保留</b>其他世界、造物库、法则库，以及其他世界或快照还在使用的回放和录音。</p>
         <p>
-          造物库、法则库和其他世界不受影响。世界备份不含「咕叽记住的事」。
+          <b>删除后</b>
           {world.current
-            ? "删除前建议先在「世界备份」里导出。这是当前世界，删除后会打开最近保存的其他世界；没有其他世界时会新建一座小岛。"
-            : "如需保留，请先切换到该世界，在「世界备份」导出后再删除。"}
+            ? "打开最近保存的其他世界。如果没有，就新建一座岛。"
+            : "继续留在当前世界。"}
+          {world.current
+            ? "建议先从「世界备份」导出。"
+            : "如需备份，先切换到要删除的世界，从「世界备份」导出。"}
+          备份不含录音和咕叽记住的事。
         </p>
       </div>
       <div className="repair-actions">

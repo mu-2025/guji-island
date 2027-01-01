@@ -550,3 +550,19 @@ html[data-layout="landscape"] .movie.tall .screen {
     max-height: none;
   }
 }
+
+.movie .film-audio-scope {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+@media (max-width: 440px) {
+  .movie .movie-foot:has(.film-audio-scope) {
+    flex-wrap: wrap;
+  }
+  html[data-layout="portrait"] .movie .movie-foot .action {
+    min-width: auto;
+    padding-inline: 10px;
+  }
+}
