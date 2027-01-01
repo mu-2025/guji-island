@@ -85,49 +85,24 @@ AI 默认关闭。可以从首页「AI 配置」、游戏输入框旁的星光�
 
 ## 发布到 Cloudflare
 
-官方站点通过 [Deploy Cloudflare](https://github.com/mu-2025/guji-island/actions/workflows/deploy.yml) 手动发布。推送到 main 只触发构建。部署工作流在 GitHub 托管的运行器上直接使用已保存的轻量版 ZIP，无需在本机下载、编译或登录 Cloudflare。
+官网前端与官方 API 已分别部署。公开仓只构建静态官网产物；生产 API 服务和部署凭据由维护者独立管理。官网的 `/api/*` 请求由同源网关转发，玩家无需改变访问地址。
 
-### 首次配置
+### 官方站点自动更新
 
-在 GitHub 仓库 Settings → Environments 创建 `cloudflare-production`，将 Deployment branches and tags 设为 Selected branches and tags，只添加分支 `main`。不设置 Required reviewers，保留 main 限制和禁止管理员绕过的设置。所有者身份由正式发布任务核验。仅在该环境的 Environment secrets 中配置两项。
+1. 从 main 创建开发分支，提交 PR；等待 `island-ci` 与 `island-pr` 通过，解决评审讨论。
+2. 具有合并权限的项目成员可自行 Squash 合入；不再逐版本要求所有者批准。
+3. main CI 完成后，受信任发布通道核对提交、CI 及 `guji-web-运行号-完整提交号` 静态产物，只更新官网前端。若主线推进则以最新成功的当前 main 为准，失败不发布。
+4. 在 [官网](https://guji-island.online/) 验证页面、进入小岛、造物、刷新及存档兼容性。详细规则见[构建与发布](releases.md)。旧组合发布工作流已停用，不要再用它覆盖官方 API。
 
-- `CLOUDFLARE_ACCOUNT_ID` 为现有 Worker `guji-island` 所属的账户 ID。
-- `CLOUDFLARE_API_TOKEN` 为该账户的专用令牌。按 [Cloudflare CI 指南](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 限定目标账户，为现有静态 Worker 授予 Workers Scripts 编辑权限。域名绑定由控制台维护。
-
-不要将令牌放在工作流输入、源码、日志或聊天中。仅正式发布步骤引用这两个环境密钥。常规构建和 PR 无需 Cloudflare 凭据。
-
-如需云端语音，在同一环境的 **Environment variables** 中一次性设置 `GUJI_SPEECH_PLAN=workers-free`，仅适用于 Workers Free 账户。只在此环境设置该变量，避免仓库或组织的同名变量影响取值。正式发布只接受精确值 `workers-free`，其余值或未设置时传入 `SPEECH_PLAN=disabled`，保留内置音频与浏览器语音。详见[云端语音与费用](#云端语音与费用)。
+公开仓不持有 Cloudflare 生产部署凭据。官方 API、服务配置、真实模型调用、配额、域名和安全设置的变更仍由所有者管理，不随前端版本自动改变。
 
 ### 官网访问统计
 
-官网使用 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) 统计页面访问和加载性能。启用后，浏览器会加载 Cloudflare 的第三方脚本，向 `https://cloudflareinsights.com/cdn-cgi/rum` 上报统计数据。游戏只向脚本传入公开的站点标识。脚本与游戏在同一页面运行，[手动安装不支持固定版本或完整性摘要](https://developers.cloudflare.com/web-analytics/faq/)。不要在页面网址里放入密钥或个人信息。
-
-1. 在 Cloudflare 的 Web Analytics 中管理官网域名，选择「启用并安装 JS 片段」并更新。保持自动注入关闭，避免重复统计。
-2. 在 GitHub 的 `cloudflare-production` 环境变量 `GUJI_WEB_ANALYTICS_TOKEN` 中填写片段里 32 位小写十六进制的站点标识。此值会公开出现在网页中，切勿填写 API 令牌。
-3. 正式发布任务校验 ZIP 后、Wrangler 预检前，在临时目录的 `index.html` 中加入一份模块脚本，仅为脚本元素额外允许 `https://static.cloudflareinsights.com/beacon.min.js`。下载包、本地构建、独立预检和没有占位符的旧版本保持原样。
-4. 发布后检查页面只加载一次脚本，访问统计请求未被内容安全策略拦截。要停用，可先在 Cloudflare 禁用统计，再移除环境变量并按发布流程重新发布，以移除页面脚本和对应的策略例外。
-
-### 手动发布
-
-打开 Deploy Cloudflare → Run workflow，选择 `main`。提交号留空时锁定触发时的最新提交。
-
-- **正式发布**仅限仓库所有者 `mu-2025` 发起。先确认版本和选项，点击 Run workflow 即授权发布，不再二次审批。若必须锁定已验收的版本，先填写完整提交号。
-- **仅预检**可由有写入权限的成员发起。除所有者外，其他成员即使保持默认值也只运行预检，该任务不引用生产环境和凭据。
-
-正式发布会执行与预检相同的检查，全部通过才部署。如果[主线构建](https://github.com/mu-2025/guji-island/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)还在运行，工作流会等待最多约 20 分钟。构建失败、超时或缺少有效产物都会停止发布，不会改用较早的成功版本。
-
-| 可选项 | 何时使用 |
-| --- | --- |
-| 提交号 `publish_sha` | 指定已确认的版本或回滚时填写完整 40 位提交号。无需查找运行 ID |
-| 仅预检 `dry_run` | 勾选后只验证产物并运行 Wrangler 预检。可从 Summary 复制提交号，正式发布时填入以锁定同一版本 |
-
-发布后查看运行摘要与 Wrangler 输出，按[发布清单](releases.md#单独发布-cloudflare)核对线上版本和存档。重试或回滚时，重新确认目标并发起新的运行。Re-run 不会再次部署。
-
-[工作流](../.github/workflows/deploy.yml)只在官方仓库 main 上接受手动触发。[发布脚本](../scripts/deploy_lite.py)要求构建来自成功的主线推送且提交属于当前主线历史，校验 GitHub 摘要、版本记录、轻量版 ZIP 的 SHA256、静态资源和响应头。只在临时目录解出轻量版，使用对应提交的 Wrangler 配置。产物保留 30 天，过期或校验失败会中止发布。要发布历史版本，请根据运行摘要中的实际构建提交核对版本。
+访问统计属于官网部署配置，不由公开仓 CI 注入；自托管可自行评估 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) 的隐私及安全要求。不要在页面网址放入密钥或个人信息。
 
 ### 自行托管
 
-自行托管可按上方本机验证步骤构建，在 [Wrangler 配置](../wrangler.jsonc) 中改用自己的项目名和账户，核对 `dist-lite/` 后使用 Wrangler 预检和部署。官方[自定义域名](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 在 Cloudflare 控制台绑定，仓库配置不包含域名。
+自行托管可按上方本机验证步骤构建。在 [Wrangler 配置](../wrangler.jsonc) 中改用自己的项目名和账户，核对 `dist-lite/` 后使用 Wrangler 预检和部署。使用自己独立的 Worker 名称、域名和凭据，不要发布到官方服务。
 
 ## 世界备份
 
