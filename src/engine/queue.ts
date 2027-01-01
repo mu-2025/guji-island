@@ -1,17 +1,27 @@
 import { conditionsOf } from "./living/programs";
 import { canPropose, requestProposal } from "../bridge/creation";
-import { continueDialogue, dialogue } from "./dialogue";
+import { continueDialogue, dialogue, recallColor } from "./dialogue";
 import { lite } from "../edition";
 import { dropDrafts, preloadArt } from "../art/figures";
 import { rigChecks } from "./living/blueprint";
 import { prepare } from "./revisions";
 import { designs, installDesigns } from "../collection";
-import { capacity } from "./library";
+import {
+  acceptRemoval,
+  checkAnswer,
+  checkWrites,
+  destructive,
+  intent,
+  needsSpace,
+  Refused,
+  roofRequest,
+  type Intent,
+} from "./intent";
 import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
 import { bindOrder, staleConfirmation } from "./outcomes";
-import { chatReply, mealCommand, quick } from "../bridge/fast";
+import { command, mealCommand, quick } from "../bridge/fast";
 import { hear } from "../bridge/protocol";
 import { blank, parse } from "./proposal";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
@@ -19,9 +29,27 @@ import { message, type FailedFrame } from "../repair/types";
 import { edit, inspectWork } from "./changes";
 import { reuse } from "./recipes";
 import { compileLaws } from "../bridge/runner";
-import { type Entity, type ReplyTo, type Work, type World, one, visual } from "./types";
+import {
+  type Change,
+  type Entity,
+  type ReplyTo,
+  type Work,
+  type World,
+  one,
+  visible,
+  visual,
+} from "./types";
 
 import type { Game } from "./game";
+type Offer = {
+  item: World["archive"][number];
+  quote?: ReplyTo;
+  target: Entity;
+  addition: Change;
+  name: string;
+  selectionVersion: number;
+  connectionId?: number;
+};
 export type Task = {
   text: string;
   connectionId?: number;
@@ -29,6 +57,9 @@ export type Task = {
   voice: boolean;
   keepClip?: boolean;
   selected?: string;
+  selectionVersion?: number;
+  selection?: Entity;
+  replace?: Offer;
   direct?: boolean;
   heard?: string;
   length: number;
@@ -42,6 +73,36 @@ export type Task = {
 };
 export class CreationQueue {
   constructor(private game: Game) {}
+  // One live capacity question, bound to the committed entry and its first
+  // quote. No token in backups, the wire format or a retry draft.
+  private offer?: Offer;
+  clearOffer() {
+    this.offer = undefined;
+  }
+  bindOffer(item: Offer["item"], quote: ReplyTo) {
+    if (this.offer?.item === item) this.offer.quote ??= quote;
+  }
+  private current(offer: Offer) {
+    const g = this.game;
+    return (
+      g.w.archive.at(-1) === offer.item &&
+      g.selectionVersion === offer.selectionVersion &&
+      one(g.w, offer.target.id) === offer.target &&
+      offer.target.name === offer.name &&
+      needsSpace(g.w, offer.target, offer.addition) &&
+      canPropose(offer.connectionId)
+    );
+  }
+  canReplace = (quote: ReplyTo, connectionId?: number) => {
+    const offer = this.offer;
+    return (
+      !!offer &&
+      offer.quote === quote &&
+      this.game.replyTo === quote &&
+      connectionId === offer.connectionId &&
+      this.current(offer)
+    );
+  };
   // Only a fresh, unrepaired turn can spend its single follow-up on a live
   // animation failure. A commit, undo, import or reload replaces the world.
   private recent = new WeakMap<World, { expires: number; connectionId?: number; ids: string[] }>();
@@ -184,6 +245,30 @@ export class CreationQueue {
       this.game.toast("正在切换世界。");
       return;
     }
+    if (!work && !audio && roofRequest(text) && (!session || this.game.replyTo !== replyTo)) {
+      this.game.warn("请先在连续对话里说一种颜色，或选中小屋后直接说 Paint it teal.");
+      return;
+    }
+    // A quoted playback control is local. "Continue." still refers to the
+    // conversation, as it did before the playback shortcuts were added.
+    if (
+      replyTo &&
+      !work &&
+      !audio &&
+      /^(?:pause|resume)(?: time)?$/i.test(command(text)) &&
+      !/[?？]/.test(text)
+    ) {
+      if (/^pause/i.test(command(text))) this.game.pause();
+      else this.game.play();
+      if (!source?.dictated) this.game.draftText("");
+      return;
+    }
+    const approved = !work && !audio && text.toLowerCase() === acceptRemoval.toLowerCase();
+    if (approved && (!replyTo || !this.canReplace(replyTo, source?.connectionId))) {
+      this.clearOffer();
+      this.game.toast("移除确认已失效。请重新指定要做的事。");
+      return;
+    }
     this.game.error = "";
     this.game.failed = undefined;
     if (!work && !audio && !source?.dictated) this.game.retain("");
@@ -196,12 +281,16 @@ export class CreationQueue {
       direct,
       work,
       replyTo,
+      replace: approved ? this.offer : undefined,
+      selectionVersion: this.game.selectionVersion,
+      selection: one(this.game.w, this.game.selected),
       selected: replyTo ? replyTo.selected : this.game.selected,
       start: 0,
       length: 0,
       label: "排队中",
       abort: new AbortController(),
     };
+    this.clearOffer();
     try {
       if ((!direct || replyTo) && !work && !audio && this.shortcuts(text, job)) {
         if (replyTo && this.game.replyTo === replyTo) {
@@ -238,7 +327,7 @@ export class CreationQueue {
       }
       void this.drain();
     } catch (e) {
-      this.game.warn(String(e));
+      this.game.warn(e instanceof Error ? e.message : String(e));
     }
   };
   retry = (editOnly = false) => {
@@ -257,7 +346,6 @@ export class CreationQueue {
     });
   };
   private async confirmRemoval(job: Task, source: World, work: Work) {
-    if (!job.replyTo) return;
     const names: string[] = [];
     for (const op of work.ops) {
       if (op.op === "remove") {
@@ -277,18 +365,6 @@ export class CreationQueue {
       }
     }
     if (!names.length) return;
-    const slots = capacity(source);
-    const freeingSpace =
-      /\b(room|space|slots?|full|limit|capacity)\b/i.test(job.replyTo.answer) ||
-      ((slots.total === slots.maxTotal || slots.custom === slots.maxCustom) &&
-        !/\b(remove|delete|forget)\b/i.test(job.replyTo.original));
-    if (
-      freeingSpace &&
-      !work.laws.length &&
-      !work.ops.some((op) => op.op === "create" || op.op === "revise")
-    )
-      throw Error("咕叽还没准备好新造物，旧的已保留。请重试或补充说明。");
-
     const signal = job.abort.signal;
     await new Promise<void>((resolve, reject) => {
       const abort = () => reject(signal.reason);
@@ -306,6 +382,17 @@ export class CreationQueue {
     });
     signal.throwIfAborted();
   }
+  private sameSelection(j: Task) {
+    const g = this.game;
+    return g.selected === j.selected && g.selectionVersion === j.selectionVersion;
+  }
+  private restore(j: Task) {
+    const g = this.game;
+    if (g.replyTo || g.atHome || g.switching || j.work || j.recovery) return;
+    if (this.sameSelection(j) && one(g.w, j.selected) === j.selection && canPropose(j.connectionId))
+      g.replyTo = j.replyTo;
+    if (!g.draft && !j.audio && !j.replace) g.draftText(j.text);
+  }
   private async drain() {
     if (this.game.active || !this.game.queue.length) return;
     const j = (this.game.active = this.game.queue.shift()!);
@@ -318,6 +405,8 @@ export class CreationQueue {
     let failure = "";
     let raw = "";
     let source: World | undefined;
+    let scope: Intent | undefined;
+    let offerId: string | undefined;
     try {
       if (j.recovery) {
         const { world, ids, error, frame } = j.recovery;
@@ -347,8 +436,16 @@ export class CreationQueue {
         (!j.direct &&
           (!j.audio || j.heard) &&
           quick(this.game.w, this.game.library, j.heard || j.text, j.selected));
+      // IDs and birth minutes can be reused. A clone checks field changes,
+      // while these references detect replacement during an awaited step.
+      const world = this.game.w;
+      const live = new Set([...world.entities, ...world.laws, ...(world.programs ?? [])]);
       const snapshot = structuredClone(this.game.w);
       const modeling = !work || typeof work === "string";
+      const readIntent = (text: string): Intent =>
+        j.replace
+          ? { kind: "replace", id: j.replace.target.id, addition: j.replace.addition }
+          : intent(snapshot, this.game.library, text, j.selected, j.audio ? undefined : j.replyTo);
       if (!work || typeof work === "string") {
         if (!canPropose(j.connectionId)) {
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
@@ -358,8 +455,11 @@ export class CreationQueue {
           } else this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
           return;
         }
-        if (!j.voice) this.game.retain(j.text, dialogue(j.replyTo) ? undefined : j.replyTo);
+        if (!j.voice && !j.replace)
+          this.game.retain(j.text, dialogue(j.replyTo) ? undefined : j.replyTo);
         source = snapshot;
+        if (!j.audio || j.heard) scope = readIntent(j.heard || j.text);
+        if (j.replace && !this.current(j.replace)) throw new Refused();
         const marks: [number, number][] = [];
         raw = await requestProposal({
           connectionId: j.connectionId,
@@ -376,18 +476,24 @@ export class CreationQueue {
             const stamp = Math.round(performance.now() - j.start);
             if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
             if (marks.length > 144) marks.splice(1, 1);
-            if (h) j.heard = h;
-            status(p ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
+            if (j.audio && h && !j.heard) j.heard = h;
+            status(p && scope?.kind !== "chat" ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
           },
         });
         signal.throwIfAborted();
-        work = parse(raw);
-        if (lite) work.heard = undefined;
+        try {
+          work = parse(raw);
+        } catch (error) {
+          if (scope?.kind === "chat" || scope?.kind === "single" || j.replace || (j.audio && !scope))
+            throw new Refused("这次没收到完整的回答，小岛没有改动。");
+          throw error;
+        }
+        if (!j.audio || lite) work.heard = undefined;
         work.progress = marks;
       }
 
-      j.heard = work.heard || j.heard;
-      const title = (j.audio ? work.heard || j.heard : j.text) || "语音创作";
+      j.heard ||= work.heard;
+      const title = (j.audio ? j.heard : j.text) || "语音创作";
       if (!j.work && hasChinese(title)) {
         this.game.retain("");
         this.game.replyTo = j.replyTo;
@@ -403,13 +509,19 @@ export class CreationQueue {
           work = meal;
         } else if (staleConfirmation(snapshot, title, j.replyTo?.original)) {
           work = blank("Please name the actor and target again.", "未执行，请重新指定行动者和目标。");
-        } else if (work.ops.some((op) => op.op === "hunt")) {
-          throw Error("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
+        } else {
+          scope ??= readIntent(title);
+          checkWrites(scope, work);
+          offerId = checkAnswer(snapshot, scope, work);
+          if (scope.kind === "chat") recallColor(snapshot, j.replyTo, title, work);
+          if (scope.kind === "single" && scope.change.data?.color && work.ops.length) work.paint = true;
+          if (work.ops.some((op) => op.op === "hunt"))
+            throw new Refused("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
         }
       }
       if (work.proposal) {
         work.proposal.selected = j.selected;
-        work.proposal.chatReply = !!dialogue(j.replyTo) && chatReply(title);
+        work.proposal.chatReply = scope?.kind === "chat" || !!offerId;
       }
       const binding = work.proposal && bindOrder(snapshot, this.game.library, title, j.selected);
       work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
@@ -417,26 +529,66 @@ export class CreationQueue {
         await installDesigns(work, this.game.library, snapshot);
         signal.throwIfAborted();
       }
-      prepare(snapshot, this.game.library, work, j.selected, j.replyTo?.original || title);
+      prepare(snapshot, this.game.library, work, j.selected, j.replace?.item.request || title);
       if (j.recovery) {
         // One immutable replacement for all siblings produced by this same command.
         const kind = work.ops[0].kind;
         for (const id of j.recovery.ids.slice(1)) work.ops.push({ op: "revise", id, kind });
       }
       reuse(this.game.w, work, this.game.recipes);
+      if (scope && work.proposal) checkWrites(scope, work);
       signal.throwIfAborted();
       let lib = inspectWork(work, this.game.library);
       if (!work.coach && !modeling && !j.work) work.coach = shortForm(work, this.game.w, lib, title);
       status("检查新世界");
       const preview = structuredClone(this.game.w);
       const ids = edit(preview, lib, work, title);
+      // For an exact local request the preview distinguishes a real follow-up
+      // question from an empty, failed proposal. Keep the latter retryable.
+      if (
+        (scope?.kind === "single" || scope?.kind === "create") &&
+        !work.ops.length &&
+        preview.archive.at(-1)?.status === "failed"
+      )
+        throw new Refused("没有收到可执行的改动，小岛保持原样。可改写后再发。");
       const types = work.laws.map((l) => l.id);
       const checkedLaws = types.concat(
         work.ops.flatMap((op) => (op.op === "forget" && op.id ? [op.id] : [])),
       );
       const same = (a?: Entity, b?: Entity) =>
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
+      const subject = scope?.kind === "creative" ? scope.subject : undefined;
       const validate = () => {
+        const change = scope?.kind === "single" ? scope.change : undefined;
+        if ((change && change.op !== "env") || subject || j.replace || offerId) {
+          const id = change?.id ?? subject ?? j.replace?.target.id ?? offerId;
+          const op = change?.op;
+          const w = this.game.w;
+          const target =
+            op === "forget"
+              ? w.laws.find((l) => l.id === id)
+              : op === "cancel"
+                ? w.programs?.find((p) => p.id === id)
+                : one(w, id);
+          if (
+            !this.sameSelection(j) ||
+            !target ||
+            !live.has(target) ||
+            (id === j.selected && target !== j.selection) ||
+            ("data" in target && !visible(target)) ||
+            (j.replace && !this.current(j.replace)) ||
+            !canPropose(j.connectionId)
+          )
+            throw new Refused("对象或连接已变动。这次没改动小岛，请重新确认。");
+          if (change || subject) {
+            const now = intent(w, this.game.library, title, j.selected, j.audio ? undefined : j.replyTo);
+            const matches = change
+              ? now.kind === "single" && now.change.id === id && now.change.op === op
+              : now.kind === "creative" && now.subject === subject;
+            if (!matches) throw new Refused("对象已变动，请重新指定。");
+            checkWrites(now, work);
+          }
+        }
         if (binding && !("status" in binding)) {
           const now = bindOrder(this.game.w, this.game.library, title, j.selected);
           if (
@@ -503,10 +655,7 @@ export class CreationQueue {
           throw Error("同一条法则刚被改过。请再说一次。");
       };
       validate();
-      if (
-        j.replyTo &&
-        work.ops.some((op) => op.op === "remove" || op.op === "forget" || op.op === "cancel")
-      ) {
+      if (modeling && work.ops.some(destructive)) {
         await this.confirmRemoval(j, snapshot, work);
         validate();
         status("检查新世界");
@@ -558,6 +707,22 @@ export class CreationQueue {
       // replace a different reply or target selected while the request ran.
       const g = this.game;
       const last = g.w.archive.at(-1);
+      const target = offerId && one(g.w, offerId);
+      if (
+        target &&
+        scope?.kind === "create" &&
+        last?.status === "chat" &&
+        this.sameSelection(j) &&
+        !g.queue.length
+      )
+        this.offer = {
+          item: last,
+          target,
+          addition: scope.addition,
+          name: target.name,
+          selectionVersion: g.selectionVersion,
+          connectionId: j.connectionId,
+        };
       if (
         work.replyOnly &&
         j.replyTo &&
@@ -566,7 +731,7 @@ export class CreationQueue {
         !g.atHome &&
         !g.recording &&
         !g.queue.length &&
-        g.selected === j.selected &&
+        this.sameSelection(j) &&
         last?.status === "chat"
       ) {
         const next = g.quote(last);
@@ -591,6 +756,12 @@ export class CreationQueue {
     } catch (e) {
       dropDrafts();
       if (!signal.aborted) {
+        if (e instanceof Refused || j.replace || (raw && scope?.kind === "single")) {
+          this.game.retain("");
+          this.restore(j);
+          this.game.warn(e instanceof Refused ? e.message : "没能核对这次改动，小岛保持原样。");
+          return;
+        }
         if (j.recovery) {
           const { ids, error, frame } = j.recovery;
           if (this.game.w === j.recovery.world) this.game.repair.artFailure(ids[0], error, frame);
@@ -607,10 +778,7 @@ export class CreationQueue {
         if (!j.voice) this.game.retain(j.text, dialogue(j.replyTo) ? undefined : j.replyTo);
         const reason = failure ? "这次造型没能完成，原来的世界已保留。" : message(e);
         const words = (j.audio ? j.heard : j.text)?.trim();
-        if (lite && !j.work && !j.voice && !this.game.draft) {
-          this.game.draftText(j.text);
-          this.game.replyTo = j.replyTo;
-        }
+        if (lite || j.replyTo || !raw) this.restore(j);
         if (!lite && !j.replyTo && raw && words && !hasChinese(words))
           this.game.repair.keep(
             raw,
@@ -632,12 +800,13 @@ export class CreationQueue {
   }
   cancel = (j: Task) => {
     if (this.game.active === j && !j.recovery) this.game.retain("");
-    if (j.removal && !this.game.draft && !this.game.replyTo) this.game.replyTo = j.replyTo;
+    this.restore(j);
     j.abort.abort();
     this.game.queue = this.game.queue.filter((i) => i !== j);
     this.game.toast(j.recovery ? "已取消动画修复。" : "已取消这次创作。");
   };
   abortAll = () => {
+    this.clearOffer();
     this.recent.delete(this.game.w);
     this.game.active?.abort.abort();
     this.game.queue.forEach((j) => j.abort.abort());

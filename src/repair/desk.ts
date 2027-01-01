@@ -1,4 +1,5 @@
 import { lite } from "../edition";
+import { destructive, intent, Refused } from "../engine/intent";
 import { notice } from "./explain";
 import type { Game } from "../engine/game";
 import { hash, one, visual, type Law, type World } from "../engine/types";
@@ -63,6 +64,16 @@ export class RepairDesk {
     this.g.book.unfinished = [d, ...this.others(request, selected)].slice(0, 3);
     this.g.persist({ recording });
     this.show(d, summary);
+  }
+  canRepair(request: string, selected?: string) {
+    try {
+      const scope = intent(this.g.w, this.g.library, request, selected);
+      return scope.kind !== "chat" && !(scope.kind === "single" && destructive(scope.change));
+    } catch (error) {
+      // A law may have changed the target since the last clarification.
+      if (error instanceof Refused) return false;
+      throw error;
+    }
   }
   absent(item: World["archive"][number]) {
     if (!item.replyOnly || this.g.w.archive.at(-1) !== item) return;
@@ -156,6 +167,8 @@ export class RepairDesk {
   }
   open = (issue?: Issue) => {
     if (!issue || this.running) return;
+    if (issue.kind === "draft" && !this.canRepair(issue.request, issue.selected))
+      return this.g.toast("请重新说清楚要做的事，小岛没有改动。");
 
     if (this.g.recording) return this.g.toast("请先结束录音。");
     if (this.g.active || this.g.queue.length || this.g.switching)

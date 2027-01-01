@@ -1,4 +1,5 @@
 import { parse } from "../engine/proposal";
+import { checkAnswer, checkWrites, destructive, intent, Refused } from "../engine/intent";
 import { edit, inspectWork } from "../engine/changes";
 import { prepare } from "../engine/revisions";
 import { reuse } from "../engine/recipes";
@@ -105,10 +106,17 @@ export function candidate(g: Game, issue: Issue, work: Work, original?: Work) {
   if (issue.kind !== "draft") scope(g, issue, work, original);
   const w = g.w;
   const selected = issue.kind === "draft" ? issue.selected : issue.kind === "art" ? issue.id : undefined;
-  if(work.proposal) work.proposal.selected = selected;
+  if (work.proposal) work.proposal.selected = selected;
+  const request = issue.kind === "draft" && intent(w, g.library, issue.request, selected);
+  if (request) {
+    checkWrites(request, work);
+    if (work.ops.some(destructive)) throw new Refused("请重新指定并确认要移除的对象。");
+    checkAnswer(w, request, work);
+  }
   prepare(w, g.library, work, selected, issue.request);
   if (issue.kind === "draft") scope(g, issue, work, original);
   reuse(w, work, g.recipes);
+  if (request) checkWrites(request, work);
   const library = inspectWork(work, g.library);
   if (!work.ops.length && !work.laws.length) throw Error("这次没有收到能应用的修改。");
   const world = structuredClone(w);

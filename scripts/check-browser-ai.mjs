@@ -328,6 +328,13 @@ try {
   const coach = await revise(entry, signal, active);
   assert.equal(coach.chunks.length, 1);
   assert.deepEqual(body.input, { request: entry.request, reply: entry.answer });
+  for (const unsafe of [
+    { natural: "I changed the tree." },
+    { natural: "Why that color?", chunks: [{ text: "color", meaning: "我已删除了小树。" }] },
+  ]) {
+    reply = JSON.stringify(unsafe);
+    await assert.rejects(revise(entry, signal, active));
+  }
   for (const invalid of ["not JSON", "null", '{"natural":"中文"}', "@@world\n[]"]) {
     reply = invalid;
     await assert.rejects(translate("下雨", signal, active));
