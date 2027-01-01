@@ -76,6 +76,7 @@ export type Law = {
 export type Source = "player" | "nature" | "law" | "guji" | "system";
 export type Operation = "move" | "height" | "lock" | "size" | "paint" | "visibility" | "other";
 export interface Trace {
+  cropEvent?: true;
   portEvent?: import("../contracts/ports").PortEvent;
   basis?: "observed" | "unknown";
   status?: import("./outcomes").Status;
@@ -111,6 +112,7 @@ export interface World {
   entities: Entity[];
   laws: Law[];
   history: Trace[];
+  mornings?: import("./living/cultivation").Morning[];
   operations?: Trace[];
   orders?: import("./outcomes").Order[];
   archive: {

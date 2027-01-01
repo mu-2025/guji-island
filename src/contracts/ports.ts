@@ -3,6 +3,23 @@
 export type Resource = { key: string; unit: string; capacity: number };
 export type Amount = { owner: "actor" | "provider"; key: string; unit: string; amount: number };
 export type Instance = { id: string; binding: string };
+export type CropRecipe = {
+  version: 1;
+  input: Instance & { key: string; unit: string };
+  cost: number;
+  yield: number;
+  minutes: number;
+  when: Recipe["when"];
+  policy: "gather" | "seed" | "carry";
+};
+// The tree's own fruit, seeds and growth remain the only balances.
+export type Plot = {
+  recipe: CropRecipe;
+  ticks: number;
+  last?: number;
+  blocked?: "missing" | "empty" | "full";
+  log: { time: number; no: number; title: string; why: string }[];
+};
 export type Recipe = {
   id: string;
   capability: string;
@@ -41,6 +58,7 @@ export type Ability = {
   harvest?: Resource;
 };
 export type PortState = {
+  plot?: Plot;
   trip?: { action: string; start: number; last: number; walking: number };
   recollections?: Experience[];
   binding: string;
@@ -50,6 +68,9 @@ export type PortState = {
   portElapsed?: number;
 };
 export type AbilityEdit =
+  | { kind: "cultivate"; recipe: CropRecipe }
+  | { kind: "tend"; binding: string; recipe: CropRecipe }
+  | { kind: "harvest"; binding: string; policy: CropRecipe["policy"] }
   | { kind: "forget"; binding: string }
   | { kind: "install"; profile: Ability }
   | { kind: "supply"; binding: string; key: string; amount: number }

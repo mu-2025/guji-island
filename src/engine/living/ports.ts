@@ -1,4 +1,5 @@
 import { portEvent } from "./experience";
+import { afterMeal } from "./cultivation";
 import { intentName } from "./mission-labels";
 import type {
   ActionReceipt,
@@ -327,6 +328,10 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
         reject("unseen");
         continue;
       }
+      if (target.port?.plot && a.give.some((g) => g.owner === "provider" && g.key === "fruit")) {
+        reject("ineligible");
+        continue;
+      }
       if (
         (target.port && !target.port.profile.provides.includes(a.capability)) ||
         !offers(target, a.capability)
@@ -561,6 +566,12 @@ export function usePort(
         c.unit,
     ),
   }).no;
+  if (
+    actor.port?.profile.mission?.nutrition &&
+    receipt.changes.some((c) => c.owner === target.id && c.key === "fruit" && c.after < c.before) &&
+    receipt.changes.some((c) => c.owner === actor.id && c.key === "hunger" && c.after < c.before)
+  )
+    afterMeal(w, actor, target);
   return finish("completed");
 }
 

@@ -137,7 +137,7 @@ export function context(
     })),
     // Resident observations are local. Do not backfill older history when
     // a settlement event is excluded from the current creation context.
-    recent: w.history.slice(-16).filter((t) => !t.portEvent),
+    recent: w.history.slice(-16).filter((t) => !t.portEvent && !t.cropEvent),
     conversation: w.archive
       .filter((i) => i.origin !== "control")
       .slice(-5)

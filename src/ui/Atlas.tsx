@@ -1,6 +1,7 @@
 import { Button, Switch } from "./primitives/functional";
 import { ModelHealth } from "./ModelHealth";
 import { AbilityEditor } from "./AbilityEditor";
+import { Orchard } from "./Orchard";
 import { ResidentGoal } from "./ResidentGoal";
 import { semanticView } from "../engine/living/semantics";
 import { refit, refitOffer } from "../engine/living/refit";
@@ -365,6 +366,7 @@ export function Detail({ g }: { g: Game }) {
       </Button>
       {s.source && <ModelHealth g={g} id={e.id} />}
       {e.port?.profile.mission && <ResidentGoal g={g} e={e} />}
+      {e.port?.plot && <Orchard key={e.port.binding} g={g} e={e} />}
       {offer && (
         <div className="paper">
           <b>{offer.plan === "fins" ? "这批小鱼用了陆地动物的身体" : "这批飞鸟用了陆地动物的身体"}</b>
@@ -574,7 +576,7 @@ export function Detail({ g }: { g: Game }) {
           )
           .map(([k, v]) => (
             <div key={k}>
-              <dt>{prop[k] || k}</dt>
+              <dt>{k === "seeds" && e.port?.plot ? "待发芽的种子" : prop[k] || k}</dt>
               <dd className={e.fx[k] !== undefined ? "active-text" : ""}>
                 {k === "lastFlower" ? one(g.w, String(v))?.name || v : display(k, v)}
               </dd>
