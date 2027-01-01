@@ -121,6 +121,7 @@ async (page) => {
   await b("收起侧栏").click();
   await b("法则").click();
   await b("从起点重试", card).click();
+  await see("「咕叽记住的事」只留在原岛");
   await b("取消", card).click();
   await see("未全部达成");
   await b("从起点重试", card).click();

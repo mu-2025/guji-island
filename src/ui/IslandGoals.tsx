@@ -292,7 +292,7 @@ function Scorecard({ g, goal }: Props & { goal: IslandGoal }) {
         <div className="goal-confirm">
           <p>
             {intent === "retry"
-              ? "从同一起点创建独立分支。原岛和本轮进度都保留，可以回到原岛。"
+              ? "从同一起点另开分支。你可以回到原岛继续这一轮。「咕叽记住的事」只留在原岛。"
               : "移除本岛的目标和对比，保留当前世界与起点快照。"}
           </p>
           <div className="goal-row">

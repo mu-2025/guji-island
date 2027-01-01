@@ -149,6 +149,7 @@ function App() {
     !g.tab &&
     !g.repair.issue &&
     !g.replyTo &&
+    !g.notes.selected &&
     !g.recording;
   useLayoutEffect(() => {
     if (!canEdit) setEditing(false);
@@ -177,6 +178,7 @@ function App() {
         if (g.error) g.dismiss();
         else if (g.tab || g.moving) g.panel();
         else if (editing) setEditing(false);
+        else if (g.notes.selected) g.notes.exit();
         else if (g.replyTo) g.cancelReply();
         else if (g.follow.active || g.follow.offer) g.follow.exit();
         else g.select();

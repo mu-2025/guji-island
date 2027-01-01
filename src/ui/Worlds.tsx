@@ -11,6 +11,7 @@ import { lite } from "../edition";
 import {
   BookMarked,
   BatteryCharging,
+  NotebookPen,
   Archive,
   Pencil,
   House,
@@ -61,7 +62,7 @@ export function Time({ g }: { g: Game }) {
           </b>
           <p>{active.world.history.at(-1)?.title || "最初的世界"}</p>
         </div>
-        <p>从此刻分出一个世界。居民的状态、法则、记忆和天气都会一起保留。原来的世界可以随时再回去。</p>
+        <p>从此刻分出一个世界。居民的状态和记忆、法则、天气会一起保留。「咕叽记住的事」只留在原来的世界，随时可以回去查看。</p>
         <Button wide variant="pale" onClick={() => g.openOverview(active)}>
           <Scan size={17} />
           俯视这个时刻
@@ -137,7 +138,7 @@ async function saveCopy(g: Game) {
         delete item.take;
         delete item.recording;
         if (take) {
-          const { key, ...shot } = take;
+          const { key, roofOn, ...shot } = take;
           return { ...shot, index };
         }
       }),
@@ -214,7 +215,7 @@ function Backup({ g }: { g: Game }) {
         </SettingsButton>
       </div>
       <p>
-        备份包含当前世界、最近对话、回放画面和本机自创物种，不含录音和其他世界的时间线。请只导入自己的备份。
+        备份包含当前世界、最近对话、回放画面和本机自创物种，不含录音、咕叽记住的事和其他世界的时间线。请只导入自己的备份。
       </p>
     </details>
   );
@@ -256,10 +257,10 @@ function DeleteWorld({
         <h2 id="delete-world-title">删除「{world.title}」？</h2>
       </div>
       <div className="repair-content">
-        <p>这个世界的存档、时间线、快照和书签会一起删除，无法恢复。</p>
+        <p>这个世界的存档、时间线、快照、书签和咕叽记住的事会一起删除，无法恢复。</p>
         <p>只被这个世界使用的回放和录音也会清理；仍被其他世界或快照使用的媒体会保留。</p>
         <p>
-          造物库、法则库和其他世界不受影响。
+          造物库、法则库和其他世界不受影响。世界备份不含「咕叽记住的事」。
           {world.current
             ? "删除前建议先在「世界备份」里导出。这是当前世界，删除后会打开最近保存的其他世界；没有其他世界时会新建一座小岛。"
             : "如需保留，请先切换到该世界，在「世界备份」导出后再删除。"}
@@ -649,6 +650,13 @@ export function Worlds({ g }: { g: Game }) {
               <h3 id="settings-chat">对话与创作</h3>
             </div>
             <div className="setting-card">
+              <SettingsButton className="storage-open" aria-label="咕叽记住的事" onClick={() => g.notes.open()}>
+                <NotebookPen size={18} aria-hidden />
+                <span className="setting-main">
+                  <b>咕叽记住的事</b>
+                  <small>只保存在本机这座岛，可更正、暂停或忘掉</small>
+                </span>
+              </SettingsButton>
               <DictationSetting disabled={g.recording} />
               {lite && <AISettings g={g} panel />}
               <div className="setting-row setting-toggle">

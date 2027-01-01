@@ -21,6 +21,7 @@ const rows = [
   ["creations", "造物与法则库"],
   ["replays", "回放画面"],
   ["voices", "原声与补录"],
+  ["notes", "咕叽记住的事"],
 ] as const;
 
 function StoragePanel({ g, close }: { g: Game; close: () => void }) {
@@ -71,14 +72,14 @@ function StoragePanel({ g, close }: { g: Game; close: () => void }) {
           <>
             <div className="storage-bar" aria-hidden>
               {rows.map(([key]) => (
-                <i key={key} style={{ flexGrow: usage[key] }} />
+                <i key={key} style={{ flexGrow: usage[key] ?? 0 }} />
               ))}
             </div>
             <dl className="storage-list">
               {rows.map(([key, label]) => (
                 <div key={key}>
                   <dt>{label}</dt>
-                  <dd>{bytes(usage[key])}</dd>
+                  <dd>{bytes(usage[key] ?? 0)}</dd>
                 </div>
               ))}
             </dl>
@@ -86,7 +87,7 @@ function StoragePanel({ g, close }: { g: Game; close: () => void }) {
               {site
                 ? "整个网站已用约 " + bytes(site.usage) + "，浏览器配额约 " + bytes(site.quota) + "。"
                 : "此浏览器未提供网站配额。"}
-              档案按未压缩内容估算，不含偏好和密钥，可能与实际占用不同。
+              档案按未压缩内容估算，不含应用设置和密钥，可能与实际占用不同。
             </p>
             {site?.high && (
               <p className="sheet-error" role="alert">
@@ -96,7 +97,7 @@ function StoragePanel({ g, close }: { g: Game; close: () => void }) {
             <section className="storage-clean">
               <strong>可清理约 {bytes(usage.unused)}</strong>
               <p>
-                游戏会定期清理无引用的回放、录音和补录。手动清理前会再次核对所有世界和快照，保留书签、造物、法则和设置。
+                游戏会定期清理无引用的回放、录音、补录和已删岛屿的记忆。手动清理前会再次核对所有世界和快照，保留书签、造物、法则和设置。
               </p>
               <button
                 className="sheet-action"

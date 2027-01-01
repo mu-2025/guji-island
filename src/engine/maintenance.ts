@@ -7,6 +7,7 @@ export type Usage = {
   creations: number;
   replays: number;
   voices: number;
+  notes?: number;
   unused: number;
   count: number;
 };
@@ -61,6 +62,7 @@ export function scanProfile(db: IDBDatabase, mode: Scan, roots: (Book | Snapshot
     count: 0,
   };
   const live = new Set<string>();
+  const worlds = new Set<string>();
   const detailed = mode !== "auto";
   const stores = ["worlds", "states", ...(detailed ? ["library", "recipes"] : []), "active"];
   return new Promise<Usage>((resolve, reject) => {
@@ -79,6 +81,16 @@ export function scanProfile(db: IDBDatabase, mode: Scan, roots: (Book | Snapshot
         try {
           if (name === "active") {
             const key = cursor.primaryKey;
+            if (typeof key==="string" && key.startsWith("memory/v1/")) {
+              const id=key.slice("memory/v1/".length);
+              const bytes=detailed ? size((cursor as IDBCursorWithValue).value) : 0;
+              usage.notes=(usage.notes ?? 0)+bytes;
+              if (generatedId.test(id) && !worlds.has(id)) {
+                usage.unused+=bytes;
+                usage.count++;
+                if(mode!=="inspect") store.delete(key);
+              }
+            }
             const media =
               typeof key === "string" && /^(take|sound\/(?:mic|dub|quote))\/([^/]+)$/.exec(key);
             if (media) {
@@ -92,6 +104,7 @@ export function scanProfile(db: IDBDatabase, mode: Scan, roots: (Book | Snapshot
             }
           } else {
             const value = (cursor as IDBCursorWithValue).value;
+            if (name === "worlds") worlds.add(value.id);
             if (name === "worlds" || name === "states") mark(live, value);
             if (detailed)
               usage[name === "worlds" ? "worlds" : name === "states" ? "snapshots" : "creations"] +=

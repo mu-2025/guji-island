@@ -1,5 +1,6 @@
 import { studioStatus } from "../bridge/protocol";
 import { Chat, ChatPortrait } from "./Chat";
+import { Memories, NoteUse } from "./Memories";
 import { AISettings } from "./AISettings";
 import { useDictation } from "../bridge/dictation";
 import { Dictation } from "./Dictation";
@@ -287,6 +288,7 @@ export function Composer({ g }: { g: Game }) {
     }
   };
   const reply = g.replyTo;
+  const memory = g.notes.selected;
   const follow = g.follow.active;
   const offer = g.follow.offer;
   const goal = follow ?? offer;
@@ -327,12 +329,13 @@ export function Composer({ g }: { g: Game }) {
   };
   const latest = g.w.archive.at(-1);
   useLayoutEffect(() => {
+    if (memory && memory.connectionId !== connection?.id) g.notes.revoke();
     if (goal && goal.connectionId !== connection?.id) g.follow.exit();
     if (session && session.connectionId !== connection?.id) {
       g.cancelReply();
       g.toast("AI 已切换，连续对话已结束。");
     }
-  }, [g, session, goal, connection?.id]);
+  }, [g, session, goal, memory, connection?.id]);
   const target = one(g.w, rec ? speakingTo.current : reply ? reply.selected : g.selected);
   const removalQuestion = reply && g.canReplace(reply, connection?.id);
   const suggest = (text: string) => {
@@ -350,6 +353,7 @@ export function Composer({ g }: { g: Game }) {
           </div>
         )}
       </div>
+      <Memories g={g} />
       {g.tab === "log" && <Chat g={g} key={g.book.id} />}
       {g.moving ? (
         <div className="moving shell">
@@ -502,8 +506,9 @@ export function Composer({ g }: { g: Game }) {
           )}
         </div>
       ) : rec ? null : (
-        g.showHint && <Answers g={g} />
+        !memory && g.showHint && <Answers g={g} />
       )}
+      {memory && !rec && !g.tab && <NoteUse g={g} />}
       {offer && !rec && !g.tab && !g.moving && !reply && !g.active && (
         <div className="follow-line shell" role="group" aria-label="本段已结束">
           <span>
@@ -558,10 +563,10 @@ export function Composer({ g }: { g: Game }) {
       <div className={"compose shell" + (rec ? " recording" : "")}>
         {!rec && (
           <>
-            <div className="voice-field" onPointerDown={voice.onPointerDown}>
+            <div className="voice-field" onPointerDown={memory ? undefined : voice.onPointerDown}>
               <textarea
-                onFocus={voice.onFocus}
-                onBlur={voice.onBlur}
+                onFocus={memory ? undefined : voice.onFocus}
+                onBlur={memory ? undefined : voice.onBlur}
                 rows={1}
                 ref={ref}
                 aria-label={lite ? "英语指令" : "创造指令或问题"}
@@ -574,7 +579,7 @@ export function Composer({ g }: { g: Game }) {
                   }
                 }}
                 placeholder={
-                  voice.placeholder ||
+                  memory ? g.notes.prompt(memory.note) : voice.placeholder ||
                   (follow ? follow.target.kind==="roof" ? "Make it brighter." : follow.target.kind==="action" ? "Are we there yet?" : "What color did I choose?" : reply
                       ? quote ? "用英语回复…" : "用英语聊点别的…"
                     : target
@@ -589,7 +594,7 @@ export function Composer({ g }: { g: Game }) {
                 }
               />
             </div>
-            <div className="compose-tools" role="group" aria-label="输入辅助">
+            {!memory && <div className="compose-tools" role="group" aria-label="输入辅助">
               <button
                 className="tool open-helper"
                 aria-label="英语助手"
@@ -623,14 +628,14 @@ export function Composer({ g }: { g: Game }) {
                   }}
                 />
               )}
-            </div>
+            </div>}
           </>
         )}
         {!rec && g.draft.trim() ? (
           <button className="send" data-tip="发送" aria-label="发送" disabled={!!choosing || !!houses.length} onClick={send}>
             <ArrowUp size={23} />
           </button>
-        ) : lite || dictation ? (
+        ) : memory ? null : lite || dictation ? (
           <Dictation
             input={voice}
             g={g}

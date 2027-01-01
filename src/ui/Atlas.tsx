@@ -70,6 +70,8 @@ export const section = (s: string, rest?: ReactNode) => (
   </div>
 );
 export const gotoInput = (g: Game, draft: string, item?: World["archive"][number]) => {
+  if (g.notes.selected && draft === g.draft) draft = "";
+  g.notes.reset();
   g.follow.clear();
   if (item && g.replyTo) {
     g.cancelReply();

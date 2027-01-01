@@ -98,6 +98,7 @@ export class CreationQueue {
   // Going home unmounts the composer but keeps the same Game instance.
   // End pending replies without cancelling unrelated creations.
   leaveReplies = () => {
+    this.game.notes?.reset();
     this.follow.clear();
     const g = this.game;
     this.clearOffer();
@@ -272,6 +273,11 @@ export class CreationQueue {
     replyTo?: Reply,
     source?: { connectionId?: number; dictated?: boolean },
   ) => {
+    if (this.game.notes?.selected) {
+      if (audio || work || replyTo || source?.dictated)
+        return this.game.toast("请先点「这次不用」退出本机记忆。");
+      return this.game.notes.respond(text, source?.connectionId);
+    }
     // Keep replies on the original connection except for self-contained meal orders and stale confirmations.
     if (replyTo) direct = true;
     const session = dialogue(replyTo);

@@ -215,6 +215,7 @@ export class FollowUp {
   }
   watch(turn: number, connectionId?: number) {
     const g = this.g;
+    if (g.notes?.selected) return g.toast("请先点「这次不用」退出本机记忆。");
     if (g.active || g.recording || g.switching || g.queue.length) return;
     const target = observeAction(g.w, turn);
     if (!target) return g.toast("这次行动已结束，请查看最新回执。");

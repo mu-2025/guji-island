@@ -33,6 +33,7 @@ import { wingWorld } from "./living/wing-world";
 import { liftWorld } from "./living/lift-world";
 import { sharedBatteryWorld } from "./shared-battery";
 import { CreationQueue, type Task } from "./queue";
+import { IslandMemories } from "./memories";
 import { dialogue, setDialogue, type Reply } from "./dialogue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
@@ -494,6 +495,7 @@ export class Game {
         }
         this.withPin(birth, assets, undefined, undefined, imported);
       } else this.persist({ recipes: this.recipes });
+      void this.notes.load();
       const last = this.w.history.findLast((t) => !t.operation);
       if (fresh && !book.from)
         this.say(
@@ -1145,6 +1147,10 @@ export class Game {
     const session = dialogue(this.replyTo);
     if (session?.choice && session.choice.text !== text.trim()) session.choice = undefined;
     if (this.follow.houses.length && this.draft !== text) this.follow.cancelHouse();
+    if (this.notes.selected?.paint && text !== this.draft) {
+      this.notes.selected.paint = undefined;
+      this.notes.selected.text = "指令变了，确认前请重新发送。";
+    }
     this.draft = text;
     if (!text && !this.active && !this.queue.length) this.retain("");
     this.notify();
@@ -1155,6 +1161,7 @@ export class Game {
     const snapshot = structuredClone(prior);
     const affected = editSnapshot(snapshot, lib, work, requestText);
     this.follow.clear();
+    this.notes.clear();
     const recording = work.origin === "voice" ? this.newRecording(pcm) : undefined;
     if (work.origin === "voice" && snapshot.archive.length)
       snapshot.archive.at(-1)!.recording = recording?.key ?? soundId;
@@ -1180,7 +1187,7 @@ export class Game {
       this.withPin(
         pin,
         work.species.map((s) => lib[s.kind]),
-        remember(prior, snapshot, work, affected),
+        remember(prior, snapshot, work, affected, this.book.id),
         recording,
       );
     } else this.persist({ assets: work.species.map((s) => lib[s.kind]), recording });
@@ -1242,6 +1249,7 @@ export class Game {
     this.notify();
   };
 
+  notes = new IslandMemories(this);
   private work = new CreationQueue(this);
   follow = this.work.follow;
   chooseTopic = this.work.chooseTopic;
@@ -1254,6 +1262,7 @@ export class Game {
   abortAll = () => {
     this.replyTo = undefined;
     this.reel = undefined;
+    this.notes.reset();
     this.work.abortAll();
     this.repair.reset();
   };

@@ -19,6 +19,7 @@ import { useConnection } from "../bridge/browserAI";
 import { canStudy, type Entry } from "../bridge/english";
 import { available } from "../cinema/memory";
 import type { Game, Task } from "../engine/game";
+import { fromChat } from "../engine/memories";
 import type { Draft } from "../repair/types";
 import { stamp } from "../engine/types";
 import { Capacity, gotoInput } from "./Atlas";
@@ -100,6 +101,10 @@ function Turn({
   connected: boolean;
   needle: string;
 }) {
+  const shade = g.notes.enabled && fromChat(item);
+  const experience = g.notes.enabled && item.origin==="typed" && item.take && item.turn &&
+    item.status==="completed" && /'s roof is now [a-z ]+\.$/i.test(item.answer) &&
+    !g.notes.page?.items.some(n=>n.kind==="paint" && n.take===item.take);
   const [expanded, expand] = useState(false);
   const [original, showOriginal] = useState(false);
   const turn = useRef<HTMLElement>(null);
@@ -151,6 +156,16 @@ function Turn({
             <Volume2 size={14} />
             原声
           </button>
+        )}
+        {experience && (
+          <Button variant="pale" disabled={g.recording} onClick={() => void g.notes.inspect(item)}>
+            记住这次经历
+          </Button>
+        )}
+        {shade && (
+          <Button variant="pale" disabled={g.recording} onClick={() => g.notes.choose(shade, "chat")}>
+            让咕叽记住
+          </Button>
         )}
         {study && (
           <button disabled={g.recording} onClick={() => gotoInput(g, item.request)}>
