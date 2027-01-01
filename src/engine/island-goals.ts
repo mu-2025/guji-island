@@ -57,6 +57,14 @@ const identity = (e: Entity) => [e.id, e.kind, e.born].join("/");
 const named = (w: World, e: Entity) =>
   w.entities.some((q) => q !== e && q.name === e.name) ? e.name + " · " + e.id : e.name;
 
+// Use a full serving of the stored food. A temporary effect on a display
+// attribute cannot fill an empty basket or push it across a goal threshold.
+export function storedFreshness(e: Entity) {
+  if (!(Number(e.data.servings) >= 1 || Number(e.data.fruit) >= 1)) return "empty";
+  const value = Number(e.data.fresh ?? 100);
+  return Number.isFinite(value) ? floor2(value) : "changed";
+}
+
 export function goalOptions(w: World, only?: Set<string>): GoalOption[] {
   const options: GoalOption[] = [];
   if (plots(w).length) {
@@ -133,8 +141,7 @@ export function goalOptions(w: World, only?: Set<string>): GoalOption[] {
     if (e.role === "walker" || e.role === "companion")
       add("hunger", "", "饥饿", "", Math.ceil(Number(e.data.hunger)), 0, 100, 1, 50);
     if (num(e, "decay") > 0 || e.data.fresh !== undefined || e.port?.profile.wire === "chilled") {
-      const food = Number(e.data.servings) > 0 || Number(e.data.fruit) > 0;
-      add("fresh", "", "鲜度", "%", food ? floor2(Number(e.data.fresh ?? 100)) : "empty", 1, 100, 1, 74);
+      add("fresh", "", "鲜度", "%", storedFreshness(e), 1, 100, 1, 74);
     }
     if (e.hoist) {
       const limit = floor2(e.hoist.control.limit);

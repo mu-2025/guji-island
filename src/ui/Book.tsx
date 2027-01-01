@@ -76,7 +76,7 @@ export function Laws({ g }: { g: Game }) {
       <IslandGoalPanel g={g} />
       <RelationEditor
         world={g.w}
-        project={(plan) => projectRelation(g.w, g.library, plan)}
+        project={(plan) => projectRelation(g.w, g.library, plan, () => g.book.goal)}
         pause={() => g.pause()}
         submit={(label, op) => {
           const prior = g.w;

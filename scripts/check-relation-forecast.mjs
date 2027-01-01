@@ -17,7 +17,18 @@ try {
   const { advance, attach } = await get("rules");
   const { restoreCopy } = await get("backup");
   const { edit } = await get("changes");
-  const { previewConsequences, futureClock, windowMinutes } = await get("relation-forecast");
+  const { previewConsequences, previewGoal, futureClock, windowMinutes } =
+    await get("relation-forecast");
+  const {
+    goalOptions,
+    initialGoal,
+    defineGoal,
+    afterGoalEdit,
+    afterGoalMinute,
+    goalRows,
+    readValue,
+    shortfall,
+  } = await get("island-goals");
   const { outside } = await get("living/programs");
   const { withPriority } = await get("phrases");
   const { applyAbility } = await get("living/abilities");
@@ -208,6 +219,146 @@ try {
   }
   assert.deepEqual(outcomes[0], outcomes[1]);
   assert.deepEqual(outcomes[1], outcomes[2]);
+  // The table must not round a near miss into an apparent success.
+  {
+    const w = copy(common);
+    one(w, "basket").data.fresh = 73.999;
+    const goal = defineGoal(w, { ...initialGoal(w), minutes: 1 }, "start");
+    const project = () => previewConsequences(w, native, ready(w, aim), () => goal).first;
+    const first = project();
+    assert.equal(first.goals[1].afterMet, false);
+    assert.equal(first.goals[1].gap, "还差 0.01 个百分点");
+    assert.equal(field(first, "菇篮 · 鲜度").after, first.goals[1].after);
+    one(w, "basket").data.servings = 0.5;
+    one(w, "basket").data.fresh = 100;
+    const empty = project();
+    assert.equal(empty.goals[1].after, "没有存货");
+    assert(!empty.goals[1].afterMet);
+  }
+  // Compare both sides with actually playing to the deadline. A 10-minute
+  // deadline must not inherit the 30-minute readings or first arrival.
+  for (const [minutes, already] of [
+    [1, 0],
+    [2, 0],
+    [10, 0],
+    [29, 0],
+    [30, 0],
+    [30, 3],
+    [30, 27],
+    [30, 29],
+    [31, 1],
+  ]) {
+    const w = copy(common);
+    const draft = initialGoal(w);
+    draft.minutes = minutes;
+    const source = goalOptions(w).find((o) => o.kind === "stock" && o.id === "blossom");
+    draft.choices.push({ key: source.key, target: 80 });
+    draft.choices[1].target = 94;
+    const goal = defineGoal(w, draft, "snapshot-key");
+    for (let i = 0; i < already; i++) {
+      next(w);
+      afterGoalMinute(goal, w);
+    }
+    goal.previous = [0, 50, 50];
+    const saved = copy({ w, goal });
+    const plan = ready(w, already ? relationPhrase("优先冷藏，优先级 10") : aim);
+    const view = previewConsequences(w, native, plan, () => goal);
+    const later = finish(view);
+    assert.equal(view.due, goal.due);
+    const scored = [view.first, later.atGoal, later].filter((p) => p?.goals);
+    assert.equal(scored.length, 1);
+    const [checkpoint] = scored;
+    assert.equal(checkpoint.until, goal.due);
+    assert.equal(checkpoint.from, w.minute);
+    assert.equal(checkpoint.goals.length, 3);
+    assert.equal(later.until, w.minute + windowMinutes);
+    if (minutes === 10) {
+      assert.deepEqual(
+        checkpoint.goals.map((g) => g.beforeMet),
+        [false, false, true],
+      );
+      assert.deepEqual(
+        checkpoint.goals.map((g) => g.afterMet),
+        [false, true, true],
+      );
+      assert.equal(field(checkpoint, "菇篮 · 鲜度").after, "94%");
+      assert.equal(field(checkpoint, "小橙 · 到家").after, "尚未到家");
+      assert.equal(field(later, "菇篮 · 鲜度").after, "74%");
+      assert.equal(field(later, "小橙 · 到家").after, "19:30");
+    }
+    if (already >= 27) assert.equal(checkpoint.goals[0].after, "19:27 已到家");
+    for (const side of ["before", "after"]) {
+      const island = copy(w),
+        active = copy(goal);
+      if (side === "after") {
+        const final = view.verify(w);
+        record(island, final);
+        afterGoalEdit(active, island, w.minute, [final.operation]);
+      }
+      do {
+        next(island);
+      } while (!afterGoalMinute(active, island));
+      goalRows(island, active).forEach(({ item, value, met }, i) => {
+        const row = checkpoint.goals[i];
+        assert.equal(row[side], readValue(item, value, goal.start));
+        assert.equal(row[side + "Met"], met);
+        if (side === "after") assert.equal(row.gap, shortfall(item, value));
+      });
+    }
+    assert.deepEqual({ w, goal }, saved);
+    assert(!JSON.stringify(previewGoal(goal)).includes("snapshot-key"));
+    assert(!("previous" in previewGoal(goal)));
+  }
+  {
+    const w = copy(common);
+    const create = (minutes) => defineGoal(w, { ...initialGoal(w), minutes }, "start");
+    let goal = create(31);
+    const preview = () => previewConsequences(w, native, ready(w, aim), () => goal);
+    const distant = preview();
+    assert.equal(distant.due, w.minute + 31);
+    assert.equal(distant.first.goals, undefined);
+    assert.equal(finish(distant).goals, undefined);
+    for (const change of [
+      () => {
+        goal = undefined;
+      },
+      () => {
+        goal = create(10);
+      },
+      () => {
+        goal.criteria[1].target = 99;
+      },
+      () => {
+        goal.lost = ["basket"];
+      },
+      () => {
+        goal.stopped = "clock";
+      },
+    ]) {
+      goal = create(30);
+      const prior = preview();
+      change();
+      assert.throws(() => prior.verify(w), /目标已改变/);
+      assert.throws(() => finish(prior), /目标已改变/);
+    }
+    assert.equal(preview().due, undefined);
+    goal = create(1);
+    goal.lost = ["basket"];
+    assert.equal(preview().first.goals[1].after, "原对象已移除");
+    next(w);
+    afterGoalMinute(goal, w);
+    assert.equal(preview().due, undefined);
+    assert.equal(finish(preview()).goals, undefined);
+  }
+  {
+    const w = copy(common);
+    w.minute = 1435;
+    const goal = defineGoal(w, { ...initialGoal(w), minutes: 10 }, "start");
+    const view = previewConsequences(w, native, ready(w, relationPhrase("优先冷藏")), () => goal);
+    const checkpoint = finish(view).atGoal;
+    assert.equal(futureClock(w.minute, checkpoint.until), "次日 00:05");
+    assert.equal(checkpoint.goals.length, 2);
+  }
   // Check settled minutes, actual arrivals and freshness, including equal
   // priority rotation and expiry. No expectations are read from suggestions.
   for (let priority = 0; priority <= 10; priority++) {
@@ -355,6 +506,10 @@ try {
     assert.equal(view.first, undefined);
     assert.equal(view.later, undefined);
     assert.match(view.reason, /自定义脚本/);
+    const goal = defineGoal(w, initialGoal(w), "start");
+    const observed = previewConsequences(w, native, ready(w, aim), () => goal);
+    assert.equal(observed.first, undefined);
+    assert.equal(observed.later, undefined);
     assert(view.verify(w));
     assert.deepEqual(original, w);
   }
@@ -372,7 +527,7 @@ try {
     assert.equal(one(w, "old").data.lit, false);
   }
   console.log(
-    "Rule comparisons: shared budgets, 55 alternatives, real arrivals, 30-minute forecasts, cancellation, stale edits and offline parity passed.",
+    "Rule comparisons: shared budgets, 55 alternatives, arrivals, exact goal deadlines, 30-minute forecasts, cancellation, stale edits and offline parity passed.",
   );
 } finally {
   globalThis.fetch = original;
