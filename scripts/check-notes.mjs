@@ -221,6 +221,69 @@ export async function checkNotes({ server, store, db, keys, read, id, world, sca
   });
   await store.removeWorld(other.id);
   assert(!(await keys()).includes(alien));
+  // A failed deletion may be retried only against the entry the player saw.
+  const retryBook = { id: id(), world: world() };
+  await store.write(retryBook);
+  const game = { ...g, book: retryBook, w: retryBook.world };
+  const retry = new IslandMemories(game);
+  const rejected = async () => {
+    const note = retry.page.items[0];
+    retry.open({ kind: "forget", note });
+    const pending = retry.forget(note);
+    game.switching = true; // fail the guard inside the transaction
+    await pending;
+    game.switching = false;
+    assert.match(retry.failure, /删除没有完成/);
+    assert.equal(retry.panel?.note, note, "keep the original target until retry or cancel");
+    assert.deepEqual((await store.readNotes(retryBook.id)).items, [note]);
+  };
+  const update = (revision, word) =>
+    store.writeNotes(retryBook.id, revision, { items: [{ ...color, word }], paused: true }, () => true);
+  await update(0, "blue");
+  await retry.load();
+  await rejected();
+  await retry.cancelForget();
+  assert.equal(retry.page.items[0].word, "blue");
+  assert.equal(retry.failure, "");
+  await rejected();
+  const changed = await update(retry.page.revision, "purple");
+  await retry.retryForget();
+  assert.deepEqual(await store.readNotes(retryBook.id), changed, "never delete a newer preference");
+  assert.deepEqual(retry.page, changed);
+  assert.match(retry.message, /重新确认/);
+  await rejected();
+  game.book = other;
+  await retry.retryForget();
+  assert.deepEqual(await store.readNotes(retryBook.id), changed);
+  game.book = retryBook;
+  await retry.load();
+  await rejected();
+  const pendingRetry = retry.retryForget();
+  retry.close();
+  await pendingRetry;
+  assert.deepEqual(
+    await store.readNotes(retryBook.id),
+    changed,
+    "closing during the read cancels retry",
+  );
+  await rejected();
+  const replaced = { ...changed, items: [{ ...color, word: "blue" }] };
+  await dbPut(replaced, "memory/v1/" + retryBook.id);
+  await retry.retryForget();
+  assert.deepEqual(
+    await store.readNotes(retryBook.id),
+    replaced,
+    "same key and revision, different content",
+  );
+  assert.match(retry.message, /重新确认/);
+  await rejected();
+  await retry.retryForget();
+  const remaining = await store.readNotes(retryBook.id);
+  assert.deepEqual(remaining.items, []);
+  assert(remaining.paused, "retry must not resume memory");
+  assert.equal(remaining.revision, changed.revision + 1);
+  await store.removeWorld(retryBook.id);
+
   await checkShared({ server, store, id });
   release();
   await lock;

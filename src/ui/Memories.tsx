@@ -1,6 +1,19 @@
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Bookmark, CirclePause, NotebookPen } from "lucide-react";
+import {
+  ArrowRight,
+  Bookmark,
+  Check,
+  CircleAlert,
+  CirclePause,
+  CirclePlay,
+  House,
+  NotebookPen,
+  Paintbrush,
+  Palette,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { useConnection } from "../bridge/browserAI";
 import { colorName, colors, cottage } from "../engine/colors";
 import type { Game } from "../engine/game";
@@ -15,25 +28,31 @@ import "./memories.css";
 
 function Summary({ g, note }: { g: Game; note: Note }) {
   const house = note.kind === "color" ? undefined : stillHere(g.w, note);
+  const Icon = note.kind === "color" ? Palette : note.kind === "visit" ? House : Paintbrush;
   return (
-    <div className="note-summary">
-      {note.kind === "color" ? (
-        <i aria-hidden style={{ background: colors[note.word] }} />
-      ) : (
-        <Bookmark size={20} aria-hidden />
-      )}
+    <div className={"note-summary note-" + note.kind}>
+      <span className="note-icon" aria-hidden="true">
+        <Icon size={24} />
+        {note.kind === "color" && <i style={{ background: colors[note.word] }} />}
+      </span>
       <div>
+        <span className="note-kind">
+          {note.kind === "color" ? "颜色偏好" : note.kind === "visit" ? "小屋约定" : "共同经历"}
+        </span>
         <strong>
           {note.kind === "color"
             ? "我喜欢" + colorName(note.word)
             : note.kind === "visit"
-              ? (note.done ? "已完成 · " : "下次一起看看 ") +
-                (house ? houseLabel(g.w, house) : "小屋")
+              ? (note.done ? "已完成 · " : "下次一起看看 ") + (house ? houseLabel(g.w, house) : "小屋")
               : eventLabel(note)}
         </strong>
-        <small>{sourceOf(note)}</small>
-        {note.kind === "visit" && !house && <small>小屋要重新选</small>}
-        {note.kind === "paint" && <small>{paintingText(g.w, note)}</small>}
+        <small className="note-source">{sourceOf(note)}</small>
+        {note.kind === "visit" && !house && (
+          <small className="note-warning">现在无法核对原来的小屋，请重新选择。</small>
+        )}
+        {note.kind === "paint" && (
+          <small className={house ? undefined : "note-warning"}>{paintingText(g.w, note)}</small>
+        )}
       </div>
     </div>
   );
@@ -45,9 +64,13 @@ export function Memories({ g }: { g: Game }) {
   const connection = useConnection();
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const body = root.current?.parentElement;
-    if (body) body.scrollTop = 0;
-  }, [panel, message]);
+    const node = root.current;
+    if (!node?.parentElement) return;
+    node.parentElement.scrollTop = 0;
+    // Moving between steps replaces the focused button. Keep Tab inside the sheet.
+    if (node.closest("dialog[open]") && !node.contains(document.activeElement))
+      node.focus({ preventScroll: true });
+  }, [panel, message, failure]);
   if (!panel) return null;
   const back = () => notes.open();
   const note = panel.kind === "save" ? panel.note : undefined;
@@ -58,12 +81,38 @@ export function Memories({ g }: { g: Game }) {
   const useBlocked = notes.occupied || !!g.draft.trim();
   return createPortal(
     <Sheet title="咕叽记住的事" close={notes.close}>
-      <div className="island-notes" ref={root} aria-busy={busy}>
+      <div
+        className="island-notes"
+        ref={root}
+        role="group"
+        aria-label="本岛记忆管理"
+        aria-busy={busy}
+        tabIndex={-1}
+      >
         <div className="note-place">
-          <NotebookPen size={17} aria-hidden />
-          {g.w.name} · 仅限本机
+          <NotebookPen size={18} aria-hidden />
+          <span>{g.w.name} · 仅限本机</span>
+          {page && panel.kind === "list" && !failure && <small>{page.items.length} 条记忆</small>}
         </div>
-        {failure ? (
+        {failure && panel.kind === "retryForget" ? (
+          <section>
+            <h3>还要忘掉这一条吗？</h3>
+            <Summary g={g} note={panel.note} />
+            <p role="alert">
+              <CircleAlert size={19} aria-hidden />
+              删除没有完成。重试会先核对这条记忆，内容有变化时会请你重新确认。
+            </p>
+            <div className="note-actions">
+              <SettingsButton variant="pale" onClick={() => void notes.cancelForget()}>
+                取消
+              </SettingsButton>
+              <SettingsButton variant="danger" onClick={() => void notes.retryForget()}>
+                <RotateCcw size={16} aria-hidden />
+                重试删除
+              </SettingsButton>
+            </div>
+          </section>
+        ) : failure ? (
           <>
             <p role="alert">{failure}</p>
             <SettingsButton onClick={() => void notes.load()}>重新读取</SettingsButton>
@@ -84,6 +133,7 @@ export function Memories({ g }: { g: Game }) {
                     取消
                   </SettingsButton>
                   <SettingsButton variant="danger" onClick={() => void notes.forget(panel.note)}>
+                    <Trash2 size={16} aria-hidden />
                     确认忘掉
                   </SettingsButton>
                 </div>
@@ -91,16 +141,41 @@ export function Memories({ g }: { g: Game }) {
             ) : note ? (
               <section>
                 <h3>{saveLabel === "确认更正" ? "更新记住的颜色？" : "要记住这件事吗？"}</h3>
-                <Summary g={g} note={note} />
-                {note.kind === "color" && preference && (
-                  <p>会替换原来记住的{colorName(preference.word)}。不会改变小岛。</p>
+                {note.kind === "color" && preference ? (
+                  <>
+                    <div className="note-change">
+                      <div>
+                        <small>原来</small>
+                        <i aria-hidden style={{ background: colors[preference.word] }} />
+                        {colorName(preference.word)}
+                      </div>
+                      <ArrowRight size={20} aria-hidden />
+                      <div>
+                        <small>更正后</small>
+                        <i aria-hidden style={{ background: colors[note.word] }} />
+                        {colorName(note.word)}
+                      </div>
+                    </div>
+                    <p>
+                      {note.word === preference.word
+                        ? "和原来一样，无需更正。"
+                        : "只更正喜欢的颜色，不会给小屋改色。"}
+                    </p>
+                  </>
+                ) : (
+                  <Summary g={g} note={note} />
                 )}
                 <p>只保存在这个浏览器的这座岛，同用这里的人也能看到。不发给 AI。普通对话照常保留。</p>
                 <div className="note-actions">
                   <SettingsButton variant="pale" onClick={back}>
                     算了
                   </SettingsButton>
-                  <SettingsButton onClick={() => void notes.confirm(note)}>{saveLabel}</SettingsButton>
+                  <SettingsButton
+                    onClick={() => void notes.confirm(note)}
+                    disabled={note.kind === "color" && note.word === preference?.word}
+                  >
+                    {saveLabel}
+                  </SettingsButton>
                 </div>
               </section>
             ) : panel.kind === "checking" ? (
@@ -139,10 +214,12 @@ export function Memories({ g }: { g: Game }) {
                       <SettingsButton
                         variant="pale"
                         key={word}
+                        aria-pressed={word === preference?.word}
                         onClick={() => notes.choose(word, "picker")}
                       >
                         <i aria-hidden style={{ background: colors[word] }} />
                         {colorName(word)}
+                        {word === preference?.word && <Check size={15} aria-hidden />}
                       </SettingsButton>
                     ))}
                 </div>
@@ -152,17 +229,17 @@ export function Memories({ g }: { g: Game }) {
               </>
             ) : (
               <>
-                <p>
-                  只在这个浏览器的这座岛保留，同用这里的人也能看到。选用后才在本机回答，不发给
+                <p className="note-privacy">
+                  仅保存在此浏览器的这座岛，同用的人也能看到。主动选用后才在本机回答，不发给
                   AI，不随备份或分支复制。
                 </p>
                 {!busy && !notes.editable && (
                   <p role="alert">当前只能查看。请在持有小岛写入权限的窗口管理记忆。</p>
                 )}
                 {page.paused && (
-                  <p className="note-paused">
-                    <CirclePause size={18} />
-                    已暂停。恢复后仍需主动选用。
+                  <p className="note-paused" role="status">
+                    <CirclePause size={18} aria-hidden />
+                    已暂停，可查看和删除。恢复后仍需主动选用。
                   </p>
                 )}
                 {message && <p role="status">{message}</p>}
@@ -186,6 +263,11 @@ export function Memories({ g }: { g: Game }) {
                       variant="pale"
                       onClick={() => void notes.save(page.items, !page.paused)}
                     >
+                      {page.paused ? (
+                        <CirclePlay size={16} aria-hidden />
+                      ) : (
+                        <CirclePause size={16} aria-hidden />
+                      )}
                       {page.paused ? "恢复记忆" : "暂停记忆"}
                     </SettingsButton>
                   </div>
@@ -194,7 +276,11 @@ export function Memories({ g }: { g: Game }) {
                   <section className="note-empty">
                     <Bookmark size={24} aria-hidden />
                     <strong>还没有记住的事</strong>
-                    <small>选一种颜色、约好下次见，或在对话里确认一次刷屋顶的经历。</small>
+                    <small>
+                      {page.paused
+                        ? "恢复记忆后，可以添加新的偏好或约定。"
+                        : "选一种颜色、约好下次见，或在对话里确认一次刷屋顶的经历。"}
+                    </small>
                   </section>
                 ) : (
                   <>
@@ -241,8 +327,10 @@ export function Memories({ g }: { g: Game }) {
                           {notes.editable && (
                             <SettingsButton
                               variant="pale"
+                              className="note-remove"
                               onClick={() => notes.open({ kind: "forget", note: n })}
                             >
+                              <Trash2 size={15} aria-hidden />
                               {n.kind === "visit" ? "取消约定" : "忘掉这条"}
                             </SettingsButton>
                           )}
