@@ -1,5 +1,6 @@
 import { causes } from "./causes";
 import { sockets, stateName, wingState } from "./living/fittings";
+import { levelOf, motionLabels, currentMotor, reach } from "./living/hoist";
 import { edge, inland, mood, walkEdge, isletRadius } from "./library";
 import { elevation, worldY } from "./position";
 import { island, index, radius, terrain, sees, sightLimit } from "./living/perception";
@@ -7,6 +8,7 @@ import { resourceName } from "./living/equipment";
 import { shadeRadius, stageName, stageOf } from "./living/cultivation";
 import {
   attr,
+  distance,
   heading,
   isNight,
   num,
@@ -61,7 +63,13 @@ export function readObject(w: World, e: Entity, lib: Library) {
   const x = e.x,
     z = e.z;
   const intent = e.mind?.intent;
-  const target = one(w, e.focus ?? e.mind?.target);
+  const control = e.hoist?.control;
+  const motor = control?.engaged ? currentMotor(w, control.source) : undefined;
+  const target = control
+    ? motor && distance(motor, e) <= reach
+      ? motor
+      : undefined
+    : one(w, e.focus ?? e.mind?.target);
   const goal = target && visible(target) ? target.id : undefined;
   if (hunger !== undefined) {
     facts.push("饥饿 " + hunger, "精力 " + Math.round(num(e, "energy")));
@@ -103,7 +111,17 @@ export function readObject(w: World, e: Entity, lib: Library) {
         unit,
     );
   }
-  const last = field ? meter : e.cause;
+  const stroke = e.hoist?.last;
+  if (e.hoist) {
+    facts.push("升降台 " + levelOf(e).toFixed(2) + " m", num(e, "mass", 1) + " kg");
+    if (stroke) {
+      const label = motionLabels[stroke.result];
+      if (["rising", "lowering", "hold", "top", "base"].includes(stroke.result)) facts.push(label);
+      else issue.push(label);
+      facts.push("耗能 " + stroke.used.toFixed(3) + " J");
+    }
+  }
+  const last = stroke?.event ?? (field ? meter : e.cause);
   for (const p of e.mounts?.parts ?? [])
     facts.push(sockets[p.socket] + " · " + stateName[wingState(w, e, p)]);
   const evidence =
@@ -120,6 +138,7 @@ export function readObject(w: World, e: Entity, lib: Library) {
   return {
     id: e.id,
     name: e.name,
+    hoist: !!e.hoist,
     role: e.role,
     kind: e.kind,
     visual: visual(e),

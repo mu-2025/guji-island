@@ -377,10 +377,21 @@ export class FilmScene {
         const dist = row?.travel[e.id] ?? 0;
         const travel = view.index < 0 ? 0 : mix(dist, next?.travel[e.id] ?? dist, view.index - i);
         const velocity = (next?.travel[e.id] ?? dist) - (this.path.frames[i - 1]?.travel[e.id] ?? dist);
-        a.step(w, e, t, 1 / 30, t, n, sky(w).wind, t, {
-          walk: view.index < 0 ? 0 : cap(velocity * 17, 0, 1),
-          travel,
-        });
+        a.step(
+          w,
+          e,
+          t,
+          1 / 30,
+          t,
+          n,
+          sky(w).wind,
+          t,
+          {
+            walk: view.index < 0 ? 0 : cap(velocity * 17, 0, 1),
+            travel,
+          },
+          this.lib,
+        );
         const old = one(this.take.before, e.id);
         if (view.index >= 0 && (!old || visual(old) !== visual(e))) {
           const emerge = 1 - (1 - view.show) ** 3 + 0.083 * Math.sin(view.show * Math.PI);

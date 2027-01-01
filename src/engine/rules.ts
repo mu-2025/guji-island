@@ -2,6 +2,7 @@ import { invalidatePower } from "./living/meter-events";
 import { renewAbilities } from "./living/abilities";
 import { fieldKey, morning } from "./living/cultivation";
 import { tickFittings } from "./living/fittings";
+import { driveLifts } from "./living/transmission";
 import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
@@ -241,6 +242,7 @@ export function applyReports(
               throw Error("状态过多");
             if (p.op !== "show" && w.circuit) invalidatePower(w, e.id, d);
             Object.assign(p.op === "show" ? e.fx : e.data, d);
+            if (e.hoist && (d.y !== undefined || d.altitude !== undefined)) assist.add(e.id);
             if (p.op === "show") layers.push({ id: e.id, values: d });
             if (d.still || d.sleeping) assist.add(e.id);
           }
@@ -343,6 +345,7 @@ export function advance(
   const observations: Observations | undefined = w.orders?.length ? new Map() : undefined;
   const assisted = applyReports(w, lib, reports, false, failed, observations);
   settle(w, pending);
+  const vertical = w.contacts?.filter((t) => t.ny);
   physics(w, lib, assisted, habitat);
   renewAbilities(w);
   if (w.circuit) {
@@ -350,6 +353,7 @@ export function advance(
     bills?.push(bill);
   }
   tickFittings(w);
+  driveLifts(w, lib, assisted, vertical);
   const hunters: Entity[] = [];
   for (const h of w.entities) {
     if (!h.hunt) continue;

@@ -1,4 +1,5 @@
 import {
+  type Entity,
   type Library,
   type World,
   attr,
@@ -19,6 +20,7 @@ export interface Contact {
   b: string;
   nx: number;
   nz: number;
+  ny?: -1 | 1;
   speed: number;
   start: number;
 }
@@ -28,8 +30,17 @@ export function contact(w: World, id: string) {
 // One simulated minute is four ticks per real second at normal speed. Integrate
 // in simulation time, never requestAnimationFrame time. Caps bound travel in each
 // substep below the smallest proxy radius, even for opposite moving bodies.
-const dt = 0.25,
-  substeps = 24;
+export const stepSeconds = 0.25,
+  substeps = 24,
+  gravity = 9.8;
+export const bodyRadius = (e: Entity, lib: Library) => cap(radius(e, lib), 0.1, 4);
+export const bodyHeight = (e: Entity, lib: Library) => lib[visual(e)].height * size(e);
+export const solidBody = (e: Entity) =>
+  visible(e) &&
+  e.kind !== "isle" &&
+  (attr(e, "body") === "dynamic" ||
+    attr(e, "solid") === true ||
+    (attr(e, "solid") !== false && ["object", "shelter", "plant"].includes(e.role)));
 const speed = (v: number) => cap(v, -4, 4);
 export function physics(w: World, lib: Library, assisted: Set<string>, habitat?: Habitat) {
   for (const e of w.entities)
@@ -53,14 +64,7 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
   if (!old.length && !w.entities.some((e) => attr(e, "body") === "dynamic")) return;
   const hits = new Map<string, Contact>();
   const bodies = w.entities
-    .filter(
-      (e) =>
-        visible(e) &&
-        e.kind !== "isle" &&
-        (attr(e, "body") === "dynamic" ||
-          attr(e, "solid") === true ||
-          (attr(e, "solid") !== false && ["object", "shelter", "plant"].includes(e.role))),
-    )
+    .filter(solidBody)
     .sort((a, b) => (a.id < b.id ? -1 : 1))
     .map((e) => {
       const active =
@@ -74,8 +78,8 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
       return {
         e,
         inverse: active ? 1 / mass : 0,
-        r: cap(radius(e, lib), 0.1, 4),
-        top: lib[visual(e)].height * size(e),
+        r: bodyRadius(e, lib),
+        top: bodyHeight(e, lib),
         y: worldY(w, e),
         vx: active ? speed(num(e, "vx")) : 0,
         vy: active ? speed(num(e, "vy")) : 0,
@@ -84,7 +88,7 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
       };
     });
   const moving = bodies.filter((b) => b.inverse);
-  const d = dt / substeps;
+  const d = stepSeconds / substeps;
   for (let t = 0; t < substeps; t++) {
     for (const b of moving) {
       const e = b.e,
@@ -98,7 +102,7 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
       e.z += b.vz * d;
       const ground = floorAt(w, e);
       const floating = ground === 0 && attr(e, "floats");
-      b.vy = speed(b.vy + (floating ? (0.12 - b.y) * 20 - b.vy * 5 : -9.8) * d);
+      b.vy = speed(b.vy + (floating ? (0.12 - b.y) * 20 - b.vy * 5 : -gravity) * d);
       b.y += b.vy * d;
       if (b.y <= ground) {
         b.y = ground;
@@ -139,7 +143,7 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
         }
         const id = a.e.id + "/" + b.e.id;
         if (hits.size < 128 && !hits.has(id)) {
-          const prev = old.find((q) => q.a === a.e.id && q.b === b.e.id);
+          const prev = old.find((q) => !q.ny && q.a === a.e.id && q.b === b.e.id);
           hits.set(id, {
             a: a.e.id,
             b: b.e.id,
@@ -168,8 +172,15 @@ export function physics(w: World, lib: Library, assisted: Set<string>, habitat?:
     assisted.add(b.e.id);
   }
   w.contacts = [...hits.values()];
+  reportContacts(
+    w,
+    old.filter((c) => !c.ny),
+    hits,
+  );
+}
+export function reportContacts(w: World, old: Contact[], hits: Map<string, Contact>) {
   for (const c of [
-    ...w.contacts.filter((q) => q.start === w.minute),
+    ...[...hits.values()].filter((q) => q.start === w.minute),
     ...old.filter((q) => !hits.has(q.a + "/" + q.b)),
   ]) {
     const on = hits.has(c.a + "/" + c.b);

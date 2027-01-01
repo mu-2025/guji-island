@@ -18,6 +18,7 @@ import { sharedMarket } from "./living/shared-market";
 import { orchardWorld } from "./living/orchard-world";
 import { relayWorld } from "./living/relay-world";
 import { wingWorld } from "./living/wing-world";
+import { liftWorld } from "./living/lift-world";
 import { CreationQueue, type Task } from "./queue";
 import { recipe } from "./recipes";
 import { advance, attach } from "./rules";
@@ -495,7 +496,10 @@ export class Game {
       this.toast("已另存分支，原来的世界还在。");
     }
   }
-  async createGarden(name: string, scene: "garden" | "market" | "orchard" | "wings" = "garden") {
+  async createGarden(
+    name: string,
+    scene: "garden" | "market" | "orchard" | "wings" | "lift" = "garden",
+  ) {
     if (this.maintenanceBlocked) {
       this.toast("请先结束创作、回放或修复。");
       return;
@@ -508,11 +512,12 @@ export class Game {
         market: [sharedMarket, "最后一份果实", "b"],
         orchard: [orchardWorld, "明天还有果子吗", "peach"],
         wings: [wingWorld, "会动的翼片", "mill"],
+        lift: [liftWorld, "风车吊矿", "ore"],
       } as const
     )[scene];
     const world = factory(title || suggested);
     await this.openBook({ id: store.uuid(), world, paused: true }, true);
-    this.select(focus, scene !== "wings");
+    this.select(focus, scene !== "wings" && scene !== "lift");
   }
   async createRelay(receiver: boolean) {
     if (this.maintenanceBlocked) {

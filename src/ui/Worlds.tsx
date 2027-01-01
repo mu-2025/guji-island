@@ -25,6 +25,7 @@ import {
   Cherry,
   Trees,
   Feather,
+  Cog,
   MapPinned,
   Scan,
   MessageCircle,
@@ -150,7 +151,13 @@ async function saveCopy(g: Game) {
               w.programs?.length ||
               w.entities.some(
                 (e) =>
-                  e.port || e.mounts || e.hunt || e.mind || e.data.autonomy || e.data.body === "dynamic",
+                  e.port ||
+                  e.mounts ||
+                  e.hoist ||
+                  e.hunt ||
+                  e.mind ||
+                  e.data.autonomy ||
+                  e.data.body === "dynamic",
               ),
           )
             ? 2
@@ -555,6 +562,20 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>会动的翼片</b>
           <small>同一片翼，装在两只动物和一座小屋上。断电后怎么让它再转起来？</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "lift")}
+      >
+        <i className="emblem grove">
+          <Cog />
+        </i>
+        <div>
+          <b>风车吊矿</b>
+          <small>3 千克的矿石太重了。怎样把它抬高 2 米，还能省下电池？</small>
         </div>
         <Plus />
       </button>

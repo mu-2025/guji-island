@@ -29,6 +29,7 @@ export interface Point {
   z: number;
 }
 export interface Entity extends Point {
+  hoist?: import("../contracts/mechanics").Hoist;
   mounts?: import("../contracts/fittings").Mounts;
   port?: import("../contracts/ports").PortState;
   hunt?: import("./living/hunt").Hunt;
@@ -160,6 +161,7 @@ export type Snapshot = {
 };
 export type Change = {
   op:
+    | "hoist"
     | "fit"
     | "ability"
     | "task"
@@ -186,6 +188,7 @@ export type Change = {
   placement?: "fixed";
   ability?: import("../contracts/ports").AbilityEdit;
   fit?: import("../contracts/fittings").FitEdit;
+  hoist?: import("../contracts/mechanics").HoistEdit;
   control?: import("./living/programs").Control;
   kind?: string;
   name?: string;
