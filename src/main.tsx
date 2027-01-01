@@ -120,6 +120,22 @@ function ConfirmRemoval({ job }: { job: Task }) {
 }
 function App() {
   useSyncExternalStore(g.subscribe, g.value);
+  // The narrow layout hides its launcher while an aside is open. Restore focus
+  // only after it becomes visible again, without stealing focus from the composer.
+  const panelTrigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (g.tab) {
+      const launcher = document.querySelector<HTMLButtonElement>(`.playfield [data-panel="${g.tab}"]`);
+      if (launcher || ["log", "overview", "map"].includes(g.tab)) panelTrigger.current = launcher;
+      return;
+    }
+    const launcher = panelTrigger.current;
+    panelTrigger.current = null;
+    if (launcher?.isConnected && !launcher.disabled && document.activeElement === document.body &&
+        !g.hidden && !g.moving && !g.reel && !g.switching) {
+      launcher.focus({ preventScroll: true });
+    }
+  }, [g.tab]);
   const [editing, setEditing] = useState(false);
   const [capture, setCapture] = useState<{
     source: HTMLCanvasElement;

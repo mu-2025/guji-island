@@ -26,6 +26,19 @@ controls:
     controlled: true
     required: { label: string, checked: boolean, onCheckedChange: "(next: boolean) => void" }
     optional: { disabled: boolean, aria-describedby: string }
+  toolbar:
+    source: src/ui/primitives/Btn.tsx
+    required: [icon, label, fire]
+    optional: [pressed, off, tip, panel, cls, size, children]
+    example: src/ui/controls.tsx
+  delete_confirmation:
+    source: src/ui/primitives/ConfirmDelete.tsx
+    required: [title, children, cancelLabel, confirmLabel, failure, onConfirm, onClose]
+    optional: [confirmName]
+    example: src/ui/VoiceTracks.tsx
+    initial_focus: cancel
+    pending: block_duplicate_and_dismiss
+    on_failure: keep_open_and_allow_retry
 preserve:
   icon_toolbar: { module: src/ui/controls, export: Btn }
   native: [download_link, sheet_action, segmented_control, tab, checkbox]
@@ -41,6 +54,15 @@ checks:
     exclude_ports: [4397]
     run:
       - playwright-cli run-code --filename=scripts/check-ui-primitives.js
+      - playwright-cli run-code --filename=scripts/check-panel-controls.js
+      - playwright-cli run-code --filename=scripts/check-voice-confirm.js
+  preview:
+    run:
+      - node docs/ui/offline.mjs
+      - playwright-cli -s=guji-preview open "file://$PWD/checks/ui-preview.html"
+      - playwright-cli -s=guji-preview run-code --filename=docs/ui/check.js
+    cleanup:
+      - playwright-cli -s=guji-preview close
   form:
     run:
       - pnpm exec esbuild scripts/ui-primitives.fixture.tsx --bundle --jsx=automatic --outfile=checks/ui-primitives.fixture.js

@@ -439,7 +439,13 @@ header > * {
   stroke-width: 2.2;
   transition: transform 0.2s;
 }
-.rail button:hover svg {
+.rail button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+.rail button:disabled svg {
+  opacity: .52;
+}
+.rail button:hover:not(:disabled) svg {
   transform: translateY(-2px) rotate(-7deg);
 }
 .rail .objects svg {

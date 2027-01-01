@@ -72,6 +72,9 @@
   color: var(--dim);
 }
 .pane-head .fold {
+  width: 40px;
+  height: 40px;
+  flex: none;
   background: #edf4ee;
   color: var(--teal);
 }
@@ -461,32 +464,63 @@ input[hidden] {
 .built-in p {
   font-size: 13px;
 }
-.shelf .switch {
-  width: 39px;
-  height: 23px;
-  border-radius: 25px;
-  background: #c8d5cc;
-  display: flex;
-  justify-content: start;
+/* Keep the track compact while giving the button its own independent hit area. */
+button.switch,
+button.switch:hover:not(:disabled) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 40px;
+  background: transparent;
+  border-radius: 12px;
+  padding: 0;
+}
+.switch > span {
+  width: 40px;
+  height: 24px;
   padding: 3px;
-  position: relative;
+  display: flex;
+  border-radius: 20px;
+  background: #b9cbc2;
+  transition: background-color .18s;
+}
+.switch:hover:not(:disabled) > span {
+  background: #9ab3a8;
+}
+.switch[aria-checked="true"] > span {
+  background: var(--teal);
+}
+.switch[aria-checked="true"]:hover:not(:disabled) > span {
+  background: #105d54;
+}
+.switch:disabled > span {
+  opacity: .52;
 }
 .switch i {
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   background: white;
   border-radius: 50%;
   box-shadow: 0 1px 3px #1b424033;
-  transition: transform 0.18s;
-}
-.shelf .switch:hover {
-  background: #9eb7ab;
-}
-.shelf .switch[aria-checked="true"] {
-  background: #269874;
+  transition: transform .18s;
 }
 .switch[aria-checked="true"] i {
   transform: translateX(16px);
+}
+.switch[aria-checked="true"] i::after {
+  content: "";
+  display: block;
+  width: 9px;
+  height: 5px;
+  border: solid var(--teal);
+  border-width: 0 0 2px 2px;
+  transform: translate(4px, 5px) rotate(-45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch i, .switch > span {
+    transition: none;
+  }
 }
 .answer .lines .report-cta {
   color: var(--teal);
@@ -877,7 +911,7 @@ pre {
   color: var(--dim);
 }
 .setting-row .switch {
-  margin-top: 1px;
+  margin-block: -6px;
 }
 .help-groups {
   display: grid;
