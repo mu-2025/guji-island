@@ -36,7 +36,7 @@
 | 协议 | 它回答什么问题？ | 雨天的小岛 | 成熟度 |
 | --- | --- | --- | --- |
 | [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，在门前放一盏灯 | P3 可组合 |
-| [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 给花装上白天供能，让夜灯和冷藏箱[共享有限库存](docs/world-service.md#造物能力与库存) | P3 可组合 |
+| [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 让照明和冷藏[共享有限库存](docs/world-service.md#造物能力与库存)，或用井水和月光[跨日种植](docs/world-service.md#跨日种植) | P3 可组合 |
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 可用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，先看理解和预演，再确认 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |

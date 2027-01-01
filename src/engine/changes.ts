@@ -1,5 +1,6 @@
 import { invalidatePower, powerWrite } from "./living/meter-events";
 import { applyAbility } from "./living/abilities";
+import { fieldKey } from "./living/cultivation";
 import { bindOrder, interrupt, receipt } from "./outcomes";
 import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
@@ -235,6 +236,8 @@ export function applyOp(w: World, lib: Library, op: Change, placement?: Placemen
   const e = one(w, op.id);
   if (!e) throw Error("这个实体已经不在当前世界里了。");
   checkChange(e, op, d);
+  if (e.port?.plot && ((op.role && op.role !== "plant") || Object.keys(d).some((k) => fieldKey(e, k))))
+    throw Error("要直接改动果实、种子、生长或生态角色，请先移除种植能力。");
   if (op.op === "remove") interrupt(w, e.id, "removed");
   else if (
     op.op === "place" ||
@@ -476,7 +479,7 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
         for (const layer of law.layers || []) {
           if (layer.id) {
             const e = one(w, layer.id);
-            if (e) Object.assign(e.fx, layer.values);
+            if (e) for (const [k, v] of Object.entries(layer.values)) if (!fieldKey(e, k)) e.fx[k] = v;
           } else Object.assign(w.envFx, layer.values);
         }
   }

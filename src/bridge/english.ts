@@ -105,7 +105,10 @@ export async function ideas(
     selected: chosen.map((q) => [q.name, lib[q.visual ?? q.kind].en, q.action]),
     time: clock(w.minute),
     weather: sky(w).weather,
-    recent: lite || w.history.at(-1)?.portEvent ? undefined : w.history.at(-1)?.en,
+    recent:
+      lite || w.history.at(-1)?.portEvent || w.history.at(-1)?.cropEvent
+        ? undefined
+        : w.history.at(-1)?.en,
   };
   const res = await ask("ideas", "", JSON.stringify(note), signal, connectionId);
   const arr = Array.isArray(res.ideas)

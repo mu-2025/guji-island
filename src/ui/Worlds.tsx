@@ -23,6 +23,7 @@ import {
   Leaf,
   Sprout,
   Cherry,
+  Trees,
   MapPinned,
   MessageCircle,
   Monitor,
@@ -507,7 +508,7 @@ function NewWorld({ g }: { g: Game }) {
       <button
         className="start-world"
         disabled={g.switching}
-        onClick={() => void g.createGarden(newTitle, true)}
+        onClick={() => void g.createGarden(newTitle, "market")}
       >
         <i className="emblem petals">
           <Cherry />
@@ -515,6 +516,20 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>最后一份果实</b>
           <small>走 1 分钟，再给小果摊补 1 份，看看谁会换地方</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "orchard")}
+      >
+        <i className="emblem grove">
+          <Trees />
+        </i>
+        <div>
+          <b>明天还有果子吗</b>
+          <small>给咕叽和团团留够吃的，也让两株小苗长起来</small>
         </div>
         <Plus />
       </button>

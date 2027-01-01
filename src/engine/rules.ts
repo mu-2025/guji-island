@@ -1,5 +1,6 @@
 import { invalidatePower } from "./living/meter-events";
 import { renewAbilities } from "./living/abilities";
+import { fieldKey, morning } from "./living/cultivation";
 import { updateAnswer, observeRule, resolveOrders, type Observations } from "./outcomes";
 import { huntStep } from "./living/hunt";
 import { semanticView } from "./living/semantics";
@@ -104,6 +105,8 @@ function safeEffects(items: Effect[], w: World, lib: Library): Effect[] {
     }
     p.data = p.op === "env" ? climate(data(item.data)) : data(item.data);
     if (p.op === "show" || p.op === "set") {
+      if (subject && Object.keys(p.data).some((k) => fieldKey(subject, k)))
+        throw Error("种植地的果实、种子和生长由种植配方结算。");
       delete p.data.movable;
       if (subject && !movable(subject)) {
         for (const k of positionFields) delete p.data[k];
@@ -388,5 +391,6 @@ export function advance(
   if (!outcome && w.serial !== before)
     outcome = w.history.findLast((t) => t.no > before && t.status === "failed");
   w.minute++;
+  morning(w);
   return outcome;
 }

@@ -13,6 +13,8 @@ import {
   resourceName,
 } from "../engine/living/equipment";
 import { FacilitySetup, GoalSetup } from "./ResidentGoal";
+import { CropSetup } from "./Orchard";
+import { shadedBy } from "../engine/living/cultivation";
 import { Button, Switch } from "./primitives/functional";
 import "./ability.css";
 
@@ -21,6 +23,7 @@ const modeNames = {
   lit: "照明",
   chilled: "冷藏",
   orchard: "果园设施",
+  plot: "跨日种植",
   battery: "提供电量",
   moonlight: "提供月光",
   station: "提供自定资源",
@@ -127,7 +130,7 @@ function Setup({ g, e, apply }: { apply: (op: AbilityEdit, label: string) => voi
         }}
       >
         {Object.entries(modeNames)
-          .filter(([k]) => k !== "goal" || e.role === "walker")
+          .filter(([k]) => (k !== "goal" || e.role === "walker") && (k !== "plot" || e.role === "plant"))
           .map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -148,6 +151,13 @@ function Setup({ g, e, apply }: { apply: (op: AbilityEdit, label: string) => voi
       <>
         {menu}
         <FacilitySetup install={install} />
+      </>
+    );
+  if (mode === "plot")
+    return (
+      <>
+        {menu}
+        <CropSetup g={g} e={e} />
       </>
     );
   const profile =
@@ -275,20 +285,24 @@ export function AbilityEditor({ g, e }: Controls) {
     confirm(false);
   };
   const wire = describeWire(g.w, e);
+  const shade = p?.wire === "source" && p.renew && p.when === "day" && shadedBy(g.w, e);
   const ration = { food: "fruit", servings: 1, fresh: 100, decay: 1, edible: true };
   const hasRoom = Object.keys({ ...e.data, ...ration }).length <= 56;
   return (
     <details className="paper ability-editor">
-      <summary>能力与库存{p ? " · " + abilityName(p) : ""}</summary>
+      <summary>能力与库存{state?.plot ? " · 跨日种植" : p ? " · " + abilityName(p) : ""}</summary>
       {p && state ? (
         <>
           <p>
-            {p.mission
-              ? "目标只在自主决策开启时执行。"
-              : wire || phaseName[p.when] + "提供，单位和库存须与需求匹配。"}
+            {state.plot
+              ? "停用后恢复自然生长，保留树上的果实与种子。"
+              : p.mission
+                ? "目标只在自主决策开启时执行。"
+                : wire || phaseName[p.when] + "提供，单位和库存须与需求匹配。"}
             {p.harvest ? "树上还有 " + num(e, "fruit") + " 颗果实。" : ""}
             {p.descendants ? "新芽也会继承，初始库存为零。" : ""}
           </p>
+          {shade && <p>受到{shade.name}遮荫，白天只在偶数次补充时蓄能。移到树荫外可恢复。</p>}
           {p.stock.map((s) => (
             <div key={s.key} className="stock-box">
               <b>
@@ -377,7 +391,11 @@ export function AbilityEditor({ g, e }: Controls) {
           )}
           {pending ? (
             <>
-              <p>移除后清空这项能力的库存，可用撤销恢复。</p>
+              <p>
+                {state.plot
+                  ? "移除后清空种植配方、进度和种植记录，可用撤销恢复。"
+                  : "移除后清空这项能力的库存，可用撤销恢复。"}
+              </p>
               <div className="split">
                 <Button variant="pale" onClick={() => confirm(false)}>
                   取消
