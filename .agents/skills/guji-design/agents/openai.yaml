@@ -1,0 +1,4 @@
+interface:
+  display_name: "咕叽岛界面设计"
+  short_description: "从玩家操作出发，复用咕叽岛控件，实测面板与游戏画面的交互"
+  default_prompt: "用 $guji-design 评审当前咕叽岛界面，沿真实入口核对小屏、焦点和退出路径，展示实测结果。"
