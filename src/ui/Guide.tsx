@@ -8,52 +8,35 @@ function groups(full: boolean): Group[] {
   const list: Group[] = [
     {
       id: "help-start",
-      title: "开始玩",
+      title: "开始玩 · 不用配置 AI",
       hint: "输入第一句、选中物体、转动视角",
       items: [
         {
-          title: "输入与例句",
-          body: (
-            <>
-              回车或点箭头发送，Shift + 回车换行；点输入框上方的例句可直接填入，例如{" "}
-              <em>Make it bigger.</em>
-            </>
+          title: "叫来星空鲸",
+          body: full ? (
+            <>输入 <em>Add a sky whale.</em> 再点箭头发送。也可在「英语助手 → 灵感」选句型补全。</>
+          ) : (
+            <>在「英语助手 → 灵感」点 <em>Add a sky whale.</em> 填入，再点箭头发送。</>
           ),
         },
         {
-          title: "按住说话",
-          body: "首次按住麦克风时选择听写方式并允许使用麦克风，听写可能联网；就绪后按住说英语，松开发送，拖到垃圾桶取消。输入文字后麦克风会变成发送按钮。",
+          title: "让树长大",
+          body: <>点树，核对名字。输入 <em>Make it bigger.</em> 再发送。点名字看详情，再点树可轻触。</>,
         },
         {
-          title: "选中",
-          body: (
-            <>
-              点一下植物、动物、房子或浮洲，确认输入框上方的名字后再说话；点另一个切换目标，点空白处或 × 取消。
-            </>
-          ),
-        },
-        {
-          title: "详情与轻触",
-          body: "点名字看详情，再点一次物体触发轻触互动。",
-        },
-        {
-          title: "视角与工具",
-          body: "拖动空白处旋转，滚轮或双指缩放；底部可撤销、重做、放大缩小和回到全景。点沉浸模式隐藏界面，再点原处或按 Esc 返回。",
+          title: "看看四周",
+          body: "点空白处取消选择，拖动转视角，双指或滚轮缩放。沉浸模式点原处退出。",
         },
       ],
     },
     {
       id: "help-build",
-      title: "造物与生态",
-      hint: "造物库、组合、生态、能力与果园",
+      title: "造物与编辑",
+      hint: "造物库、组合、移动与能力",
       items: [
         {
           title: "造物库与组合",
           body: "万物 → 从造物库添加：「内置」选单件，「组合」让几个造物一起行动，都能离线使用。",
-        },
-        {
-          title: "基础生态",
-          body: "万物 → 基础生态可开关季节特性，岛上的植物和动物会随之变化。",
         },
         {
           title: "移动与锁定",
@@ -72,11 +55,15 @@ function groups(full: boolean): Group[] {
     {
       id: "help-rules",
       title: "法则与目标",
-      hint: "规则、口令、本岛目标与玩法包",
+      hint: "口令、基础生态、目标与玩法包",
       items: [
         {
           title: "法则",
           body: "在「法则」里打字或听写一句话，先看看会发生什么，再确认记下。点开记录可改写或移除。手动编辑在「高级设置」里。",
+        },
+        {
+          title: "基础生态",
+          body: "在「法则 → 高级设置 → 基础生态」选择是否让天气变化、草木生长。",
         },
         {
           title: "口令",
@@ -139,7 +126,9 @@ function groups(full: boolean): Group[] {
         },
         {
           title: "原声",
-          body: "开启「保留对话原声」或「保留听写原声」后，可在回放中试听、补录或选择声音。",
+          body: full
+            ? "没有原声也能点「补录这句」。如需留存，在「我的世界 → 设置」按录音方式开启「保留对话原声」或「保留听写原声」。浏览器听写只返回文字。"
+            : "没有原声也能点「补录这句」。想留住以后的听写录音，在「我的世界 → 设置」开启「保留听写原声」。浏览器听写只返回文字。",
         },
         {
           title: "拍照与短片",
@@ -156,6 +145,10 @@ function groups(full: boolean): Group[] {
       title: "英语助手",
       hint: "听读、跟说、朗读与表达建议",
       items: [
+        {
+          title: "用英语说一句",
+          body: "按住麦克风说英语，松开发送，拖到垃圾桶取消。首次使用先确认录音权限和听写方式，听写可能联网。",
+        },
         {
           title: "听读与跟说",
           body: "打开英语助手，点耳机练习听读；点「跟着说」显示提词，等你自己开口。",
@@ -182,7 +175,7 @@ function groups(full: boolean): Group[] {
         {
           title: "起步",
           body: full
-            ? "不配置 AI 也能玩内置短句、造物库和法则。点星光让下一句直接交给 AI，或到「AI 配置」接入自己的模型。"
+            ? "不配置 AI 也能玩内置短句、造物库和法则。本机已接入模型时，点星光可让下一句直接交给 AI。"
             : "不配置 AI 也能玩内置短句、造物库和法则。到「AI 配置」接入自己的模型后，就能用自己的句子自由创作。",
         },
         {
@@ -191,7 +184,9 @@ function groups(full: boolean): Group[] {
         },
         {
           title: "语音与费用",
-          body: "仅开启语音接入后才发送原声，单次录音最多 120 秒；自由创作可能产生费用。",
+          body: full
+            ? "听写限 30 秒，超时不会发送。原有录音方式最长 120 秒，开启语音接入后创作服务可收到原声。自由创作可能计费。"
+            : "听写限 30 秒，超时不会发送。所选听写服务可能收到录音，创作 AI 可能收到文字。自由创作可能计费。",
         },
         {
           title: "连续对话",
@@ -247,8 +242,8 @@ function groups(full: boolean): Group[] {
     hint: "切换新建、备份、存储与设置",
     items: [
       {
-        title: "切换与新建",
-        body: "点左上角打开「我的世界」，切换或新建世界（可从空白或预设小岛开始）；删除前会先让你确认名称。",
+        title: "切换与新建世界",
+        body: "点左上角打开「我的世界」，切换或新建世界（可从空白或预设小岛开始）；删除前请核对世界名称。",
       },
       {
         title: "备份",
@@ -272,10 +267,7 @@ export function GuideBook({ full }: { full: boolean }) {
   const [open, setOpen] = useState<string | null>(sections[0]?.id ?? null);
   return (
     <div className="help-groups">
-      <p className="help-lead">
-        输入 <em>Add a sky whale.</em>，抬头看看夜空中多了什么；再输入 <em>Make it night.</em>{" "}
-        让小岛入夜。
-      </p>
+
       {sections.map((group) => {
         const isOpen = open === group.id;
         const panelId = group.id + "-panel";

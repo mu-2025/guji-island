@@ -870,10 +870,11 @@ pre {
   gap: 9px;
   padding-top: 2px;
 }
-.help-groups > .help-lead {
-  margin: 0 2px 5px;
-  font-size: 14px;
-  line-height: 1.6;
+.help-item em {
+  display: inline-block;
+  color: var(--jade);
+  font-style: normal;
+  font-weight: 680;
 }
 .help-group {
   background: #fffefa;
