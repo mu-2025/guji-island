@@ -234,8 +234,11 @@ export function ruleRequest(w: World, text: string, editing?: string) {
       for (const key of ["when", "unless"]) {
         if (!(key in patch) || (key === "unless" && patch[key] === null)) continue;
         const t = at(triggers, patch[key]);
-        if (!t.signal || t.subject) fail();
-        patch[key] = t.signal;
+        if (!t.signal) fail();
+        patch[key] =
+          t.signal === "outside" || t.signal === "nightOutside" || t.signal === "home"
+            ? { signal: t.signal, subject: t.subject ?? null }
+            : t.signal;
       }
       const plan = { version: 1, op: "patch", id: selected.id, patch } as RelationDraft;
       return preview(w, plan);

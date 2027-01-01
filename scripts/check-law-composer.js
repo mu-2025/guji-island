@@ -172,6 +172,20 @@ async (page) => {
       (await card.count()) === 4 && (await card.first().innerText()).includes("19:11"),
       "rule update lost on reload",
     );
+    // Export the confirmed world and reload a distinct copy without a model request.
+    await b("我的世界").click();
+    await test.locator(".world-backup > summary").click();
+    const pending = test.waitForEvent("download");
+    await b("导出", test.locator(".world-backup")).click();
+    const copy = await pending;
+    await test.locator(".world-backup input[type=file]").setInputFiles(await copy.path());
+    await test.getByText(/副本已打开/).waitFor();
+    await b("法则").click();
+    await card.first().waitFor();
+    check(
+      (await card.count()) === 4 && (await card.first().innerText()).includes("19:11"),
+      "rule update lost on import",
+    );
     check(
       calls.length === 6 && !errors.length && !leaks.length,
       JSON.stringify({ errors, leaks, count: calls.length }),

@@ -336,6 +336,54 @@ try {
     );
     assert.deepEqual(w, original);
   }
+  // A named resident is already home, but a second resident is still out.
+  {
+    const w = structuredClone(scene);
+    act(w, fixed.operation);
+    const id = w.programs[0].id;
+    const edit = (world, key, label) => {
+      const request = ruleRequest(world, label, id);
+      const index = JSON.parse(request.body).conditions.indexOf(label) + 1;
+      assert(index > 0);
+      return request.read(JSON.stringify({ op: "edit", rule: 1, patch: { [key]: index } }));
+    };
+    const before = structuredClone(w);
+    const everyone = edit(w, "when", "没有人在外");
+    assert.equal(everyone.kind, "ready");
+    const change = everyone.confirm(w);
+    assert.deepEqual(change.control.when, [{ read: "sky.residentsOutside", op: "eq", value: false }]);
+    assert.match(everyone.sentence, /没有人在外/);
+    assert.deepEqual(w, before);
+    act(w, change);
+    const named = edit(w, "when", "兔子已回家");
+    const second = edit(w, "when", "天黑且小熊还在外面");
+    assert.equal(second.confirm(w).control.when[1].read, "other.outsideShelter");
+    const single = structuredClone(w);
+    act(single, named.confirm(single));
+    const withException = edit(single, "unless", "有人在外").confirm(single);
+    assert.equal(withException.control.when[0].read, "guest.outsideShelter");
+    assert.equal(withException.control.unless[0].read, "sky.residentsOutside");
+    const guarded = structuredClone(single);
+    act(guarded, withException);
+    const swapped = edit(guarded, "unless", "小熊还在外面").confirm(guarded);
+    assert.deepEqual(swapped.control.when, withException.control.when);
+    assert.equal(swapped.control.unless[0].read, "other.outsideShelter");
+    for (const [world, lit] of [[w, false], [single, true], [guarded, false]]) {
+      advance(world, native, [], undefined, grid);
+      assert.equal(attr(one(world, "east"), "lit"), lit);
+    }
+    assert.throws(() => second.confirm(w));
+    const patch = (when) => previewRelation(before, { op: "patch", version: 1, id, patch: { when } });
+    assert.equal(patch("home").next.spec.when[0].read, "guest.outsideShelter");
+    for (const invalid of [
+      { signal: "home", subject: "ghost" },
+      { signal: "home", subject: "east" },
+      { signal: "home" },
+      { signal: "home", subject: null, code: "skip" },
+      { signal: "rain", subject: "guest" },
+    ])
+      assert.equal(patch(invalid).status, "reject");
+  }
   act(scene, fixed.operation, any.operation);
   advance(scene, native, [], undefined, grid);
   assert.equal(attr(a, "lit"), false);
