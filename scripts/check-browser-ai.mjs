@@ -233,6 +233,24 @@ try {
     };
     assert.deepEqual(await listModels(provider.endpoint, "synthetic-key"), ["zeta", "alpha"]);
   }
+  const pages = [];
+  globalThis.fetch = async (url) => {
+    pages.push(url);
+    return Response.json({ has_more: true, last_id: "page-two", next: "https://unsafe.invalid/",
+      data: pages.length === 1 ? [{id:"old", created: 12}] : [{id:"new", created: 1800000000000}] });
+  };
+  assert.deepEqual(await listModels(providers[1].endpoint, "synthetic", "", undefined,
+    new Map([["extra", Date.parse("2026-01-01")], ["old",0]])), ["new","extra","old"]);
+  assert.deepEqual(pages, [urls[1],urls[1]+"?after_id=page-two"]);
+  const { readFile } = await import("node:fs/promises");
+  const directory = JSON.parse(await readFile("public/ai-models.json", "utf8"));
+  assert.deepEqual(Object.keys(directory), providers.map(p=>p.name));
+  for (const p of providers) {
+    assert(p.models.every(id=>directory[p.name][id]));
+    const dates = Object.values(directory[p.name]);
+    assert.deepEqual(dates, [...dates].sort().reverse());
+    assert(dates.every(date => Number.isFinite(Date.parse(date))));
+  }
   globalThis.fetch = mock;
   const validCalls = calls;
   for (const address of [

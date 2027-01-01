@@ -55,8 +55,7 @@ async (page) => {
   const dialog = page.getByRole("dialog");
   await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-only");
-  await dialog.locator("[name=remember]").uncheck();
-  await dialog.locator("input[type=checkbox][required]").check();
+  if (await dialog.getByRole("checkbox").count()) throw Error("Unexpected key settings checkbox");
   await dialog.locator(".ai-details summary").click();
   for (const [width, height] of [
     [844, 390],
@@ -65,10 +64,12 @@ async (page) => {
   ]) {
     await page.setViewportSize({ width, height });
     await dialog.getByText(/自动修复一次/).scrollIntoViewIfNeeded();
-    await b("启用 AI").scrollIntoViewIfNeeded();
+    await b("保存并启用").scrollIntoViewIfNeeded();
     if (await dialog.evaluate((el) => el.scrollWidth > el.clientWidth)) throw Error("AI sheet overflow");
   }
-  await b("启用 AI").click();
+  await b("保存并启用").click();
+  await b("暂停 AI").waitFor();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
   const input = page.locator(".compose textarea");
   const create = async (n) => {
     await input.fill("Design toy number " + n);
