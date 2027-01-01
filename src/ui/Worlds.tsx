@@ -10,6 +10,7 @@ import { QUALITY_LABELS } from "./qualityLabels";
 import { lite } from "../edition";
 import {
   BookMarked,
+  BatteryCharging,
   Archive,
   Pencil,
   House,
@@ -577,6 +578,20 @@ function NewWorld({ g }: { g: Game }) {
         <div>
           <b>风车吊矿</b>
           <small>3 千克的矿石太重了。怎样把它抬高 2 米，还能省下电池？</small>
+        </div>
+        <Plus />
+      </button>
+      <button
+        className="start-world"
+        disabled={g.switching}
+        onClick={() => void g.createGarden(newTitle, "charge")}
+      >
+        <i className="emblem law">
+          <BatteryCharging />
+        </i>
+        <div>
+          <b>最后两份电</b>
+          <small>树结果、芋圆充电各要一份。怎样在 27 分钟内让矿石也升到顶？</small>
         </div>
         <Plus />
       </button>

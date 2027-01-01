@@ -1,7 +1,7 @@
 import { Button } from "./primitives/functional";
 import { semanticView } from "../engine/living/semantics";
 import { endpoints, type Ready } from "../engine/relations";
-import type { Comparison } from "./project-relation";
+import type { Comparison } from "./project-edit";
 import { RelationWorkshop } from "./RelationWorkshop";
 import { useState } from "react";
 import { visible, type World, type Change, type Scalar } from "../engine/types";

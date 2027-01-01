@@ -1,7 +1,7 @@
 import { Button, Switch } from "./primitives/functional";
 import { RelationEditor } from "./RelationEditor";
 import { IslandGoalPanel } from "./IslandGoals";
-import { projectRelation } from "./project-relation";
+import { projectRelation } from "./project-edit";
 import { Programs } from "./Programs";
 import { PlaysetButton } from "./Playset";
 import { lite } from "../edition";

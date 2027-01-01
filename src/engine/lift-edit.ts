@@ -1,6 +1,13 @@
 import type { DriveSetup, Motor } from "../contracts/mechanics";
 import type { ActionReceipt, Instance } from "../contracts/ports";
-import { advance, editSnapshot } from "./rules";
+import {
+  compareGoals,
+  stepTrial,
+  watchPreview,
+  type CurrentGoal,
+  type GoalReport,
+  type Trial,
+} from "./edit-forecast";
 import { one, type World, type Change, type Entity, type Library } from "./types";
 import { decimal } from "./living/transmission";
 import { currentMotor, motionLabels, rigSetup } from "./living/hoist";
@@ -20,10 +27,10 @@ export function liftChange(e: Entity, setup?: DriveSetup): Change {
 export function driveCommand(e: Entity, change: Partial<DriveSetup>) {
   return liftChange(e, { ...rigSetup(e), ...change });
 }
-function step(w: World, lib: Library) {
+function step(trial: Trial, lib: Library) {
   const actions: ActionReceipt[] = [];
-  advance(w, lib, [], undefined, undefined, { actions });
-  return { w, actions };
+  stepTrial(trial, lib, { actions });
+  return { w: trial.world, actions };
 }
 
 function labelOf(w: World, e: Entity) {
@@ -91,18 +98,20 @@ function sharing(
   return changes;
 }
 
-function forecast(w: World, lib: Library, e: Entity, setup: DriveSetup, operation: Change) {
-  const before = structuredClone(w),
-    after = structuredClone(w);
+function forecast(
+  w: World,
+  lib: Library,
+  e: Entity,
+  setup: DriveSetup,
+  operation: Change,
+  watch: ReturnType<typeof watchPreview>,
+) {
   const label = e.name + " · " + (e.hoist ? "改变传动" : "安装升降台");
-  editSnapshot(
-    after,
-    lib,
-    { ops: [operation], origin: "control", cn: label, en: "", species: [], laws: [] },
-    label,
-  );
-  const baseline = step(before, lib);
-  const trial = step(after, lib);
+  const { a, b } = watch.pair(lib, label, operation);
+  const baseline = step(a, lib);
+  const trial = step(b, lib);
+  const before = a.world,
+    after = b.world;
   const current = one(after, e.id)?.hoist?.last;
   if (!current) throw Error("无法核对升降结果。");
   const source = one(w, setup.source.id);
@@ -150,25 +159,48 @@ function forecast(w: World, lib: Library, e: Entity, setup: DriveSetup, operatio
   }
   if (w.laws.some((l) => l.on)) notes.push("预演未计入自定义脚本。");
   const impacts = sharing(w, refs, baseline, trial);
-  return { notes, label, impacts };
+  return { first: { notes, label, impacts }, a, b };
 }
-export function previewLift(w: World, lib: Library, e: Entity, setup: DriveSetup) {
+export function previewLift(
+  w: World,
+  lib: Library,
+  e: Entity,
+  setup: DriveSetup,
+  currentGoal?: CurrentGoal,
+) {
   const draft = structuredClone(setup);
   const operation = liftChange(e, draft);
-  const preview = forecast(w, lib, e, draft, operation);
-  const evidence = JSON.stringify(preview);
-  const minute = w.minute,
-    serial = w.serial;
+  const watch = watchPreview(w, currentGoal, "重新预演");
+  const { first, a, b } = forecast(w, lib, e, draft, operation, watch);
+  const evidence = JSON.stringify(first);
+  const from = w.minute;
+  const verify = (world: World) => {
+    watch.verify(world);
+    if (one(world, e.id) !== e) throw Error("升降台已改变，请重新预演。");
+  };
+  // Reuse the already settled first minute. Stop at the exact deadline,
+  // even if it falls before the usual half-hour forecast window.
+  function* extend(until: number): Generator<void, GoalReport> {
+    while (a.world.minute < until) {
+      stepTrial(a, lib);
+      stepTrial(b, lib);
+      yield;
+    }
+    verify(w);
+    const goals = compareGoals(a, b);
+    if (!goals) throw Error("无法核对目标时刻。");
+    return { from, until, goals };
+  }
   return {
-    ...preview,
+    ...first,
+    from,
+    due: watch.due,
+    verify,
+    goals: compareGoals(a, b),
+    later: a.goal && a.goal.due > from + 1 ? extend(a.goal.due) : undefined,
     confirm(world: World) {
-      if (
-        w !== world ||
-        w.minute !== minute ||
-        serial !== w.serial ||
-        one(w, e.id) !== e ||
-        JSON.stringify(forecast(w, lib, e, draft, operation)) !== evidence
-      )
+      verify(world);
+      if (JSON.stringify(forecast(w, lib, e, draft, operation, watch).first) !== evidence)
         throw Error("世界已经变化，请重新预演。");
       return structuredClone(operation);
     },
