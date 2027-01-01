@@ -352,7 +352,8 @@ async function browserRead(
         return silence();
       remoteVoiceAllowed = true;
     }
-    const utterance = new SpeechSynthesisUtterance(speakable(remaining));
+    const spoken = speakable(remaining);
+    const utterance = new SpeechSynthesisUtterance(spoken);
     const voice = local || voices[0];
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || "en-US";
@@ -371,7 +372,7 @@ async function browserRead(
         if (started) synth.pause();
         return;
       }
-      timeout = window.setTimeout(() => finish(true), Math.max(15000, text.length * 200));
+      timeout = window.setTimeout(() => finish(true), Math.max(15000, spoken.length * 200));
       if (started) synth.resume();
       else {
         started = true;

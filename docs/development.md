@@ -184,7 +184,7 @@ playwright-cli -s=guji-lifecycle close
 - `pnpm build:lite` 运行 Worker 模拟测试，验证请求来源、总量、每日重置、限流和故障处理。部署时从同一提交取出 `deploy/speech.mjs`，不向前端注入凭据。[云端语音](cloudflare.md#云端语音与费用)说明授权与额度。
 - 在独立端口的轻量版首页，用新临时档案运行 `playwright-cli run-code --filename=scripts/check-whisper.js` 验证合成麦克风、取消、额度回退、草稿和小屏授权。用 Chromium 运行 `scripts/check-voice-input.js` 验证鼠标与触屏长按、拖入垃圾桶取消、拖出恢复、短按打字、权限取消与迟到授权。另用 Chromium 运行 `scripts/check-dictation.js` 验证语音和文字按钮切换、长按、触控取消、对话布局、停顿及核对流程。完整版在独立端口运行 `playwright-cli run-code --filename=scripts/check-voice.js`，用合成音轨验证授权延迟、取消、音轨释放和单次提交。
 - 在独立端口服务 dist-lite，每项测试分别使用新的临时 Chrome 档案打开首页。运行 `playwright-cli run-code --filename=scripts/check-island-audio.js` 检查内置提示、切换天气、静音和重载。运行 `playwright-cli run-code --filename=scripts/check-audio-loading.js` 检查声音失败重试、拒绝授权、只在点击后合成、缓存复用、限额降级和音量持久化。接口使用模拟响应，不消耗云端推理额度。
-- 发送给浏览器、云端或本机 TTS 的文本会先把独立的阿拉伯数字转为英文读法（`src/audio/spoken.ts`），只影响发音，不改字幕、缓存键、界面文本和内置提示的匹配。浏览器安装有音色但没有英语音色时提示先在系统添加，不再静默回退；浏览器不枚举任何音色时仍以 `en-US` 朗读规范化后的文本。云端规范化结果超过单次 225 字符时退回浏览器朗读。
+- 发送给浏览器、云端或本机 TTS（含回放旁白）的文本会先把独立的阿拉伯数字转为英文读法（`src/audio/spoken.ts`），只影响发音，不改字幕、缓存键、界面文本和内置提示的匹配。浏览器安装有音色但没有英语音色时提示先在系统添加，不再静默回退；浏览器不枚举任何音色时仍以 `en-US` 朗读规范化后的文本。云端规范化结果超过单次 225 字符时退回浏览器朗读。
 
 ### 造型、行为和意图
 

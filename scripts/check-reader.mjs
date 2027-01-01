@@ -90,13 +90,23 @@ try {
   voices = [];
   const confirm = window.confirm;
   window.confirm = () => true;
-  const digits = readAloud("There are 34 sheep and 144 birds.", false, (s) => errors.push(s));
+  const delays = [];
+  const timer = window.setTimeout;
+  window.setTimeout = (fn, ms, ...args) => {
+    delays.push(ms);
+    return timer(fn, ms, ...args);
+  };
+  const sample = "There are 34 sheep, 144 birds, 250 frogs and 360 fish.";
+  const expected = "There are thirty-four sheep, one hundred forty-four birds, two hundred fifty frogs and three hundred sixty fish.";
+  const digits = readAloud(sample, false, (s) => errors.push(s));
   synth.dispatchEvent(new Event("voiceschanged"));
   await digits;
   window.confirm = confirm;
+  window.setTimeout = timer;
   assert.equal(spoken.length, 4);
-  assert.equal(spoken.at(-1).text, "There are thirty-four sheep and one hundred forty-four birds.");
+  assert.equal(spoken.at(-1).text, expected);
   assert.equal(spoken.at(-1).lang, "en-US");
+  assert.equal(delays.at(-1), expected.length * 200);
   spoken.at(-1).onend();
   const { levels,volume,toggleSound,setVolume,resetVolumes } = await server.ssrLoadModule("/src/audio/mix.ts");
   assert.deepEqual(levels("clear", 0.9, false, "cove"), {cove:0.15,waves:0.03});
@@ -184,6 +194,16 @@ try {
       assert.equal(calls[0].url, "/speak");
       assert.equal(JSON.parse(calls[0].body).text, "There are thirty-four birds.");
       fullReader.silence();
+      globalThis.OfflineAudioContext = class {
+        decodeAudioData() { return { duration: 1, getChannelData: () => new Float32Array(48000).fill(0.5) }; }
+      };
+      const sound = await full.ssrLoadModule("/src/cinema/sound.ts");
+      calls.length = 0;
+      const cadence = await sound.narrate("Add 34 birds", "light", new AbortController().signal);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, "/speak");
+      assert.equal(JSON.parse(calls[0].body).text, "Add thirty-four birds");
+      assert.deepEqual(cadence.words, ["Add", "34", "birds"]);
     } finally {
       await full.close();
     }
