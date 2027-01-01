@@ -3,27 +3,73 @@ import type { ReplyTo, Work, World } from "./types";
 
 export const followUpLimit = 5;
 type Exchange = Pick<ReplyTo, "request" | "answer">;
-type Dialogue = { connectionId?: number; earlier: Exchange[] };
+// A player can stay in a conversation without quoting an old answer. The
+// start marker exists only on this page and is never a wire or archive entry.
+export type Reply = ReplyTo | { newTopic: true; selected?: never };
+export const quoteOf = (reply?: Reply) => (reply && "request" in reply ? reply : undefined);
+type Dialogue = {
+  connectionId?: number;
+  used: number;
+  isolated: boolean;
+  earlier: Exchange[];
+  choice?: { text: string; keep: boolean };
+};
 
 // Opt-in belongs to this exact quote. It cannot survive serialization, a fresh
 // selection from the archive, or a switch to another world.
-const sessions = new WeakMap<ReplyTo, Dialogue>();
-export const dialogue = (quote?: ReplyTo) => quote && sessions.get(quote);
+const sessions = new WeakMap<Reply, Dialogue>();
+export const dialogue = (quote?: Reply) => quote && sessions.get(quote);
 
-export function setDialogue(quote: ReplyTo, enabled: boolean, connectionId?: number) {
-  if (enabled) sessions.set(quote, { connectionId, earlier: [] });
+export function setDialogue(quote: Reply, enabled: boolean, connectionId?: number) {
+  if (enabled && quoteOf(quote))
+    sessions.set(quote, { connectionId, used: 0, isolated: false, earlier: [] });
   else sessions.delete(quote);
 }
 
-export function continueDialogue(previous: ReplyTo, next: ReplyTo) {
+export function newTopic(previous: Reply): Reply | undefined {
   const session = dialogue(previous);
-  if (!session || session.earlier.length + 1 >= followUpLimit) return false;
-  const { request, answer } = previous;
+  if (!session) return;
+  const next: Reply = { newTopic: true };
+  sessions.delete(previous);
+  sessions.set(next, { connectionId: session.connectionId, used: session.used, isolated: true, earlier: [] });
+  return next;
+}
+
+export function continueDialogue(previous: Reply, next: ReplyTo) {
+  const session = dialogue(previous);
+  if (!session || session.used + 1 >= followUpLimit) return false;
+  const quote = quoteOf(previous);
   sessions.set(next, {
     connectionId: session.connectionId,
-    earlier: [...session.earlier, { request, answer }],
+    used: session.used + 1,
+    isolated: session.isolated,
+    earlier: quote ? [...session.earlier, { request: quote.request, answer: quote.answer }] : [],
   });
   return true;
+}
+
+// Only a short, explicit subject change warrants a choice. Never switch or
+// submit on the strength of this heuristic, or take a suggestion from the AI.
+export function askAboutTopic(reply: Reply, text: string, selectedName?: string) {
+  const quote = quoteOf(reply);
+  const session = dialogue(reply);
+  if (!session || !quote) return false;
+  const question = text.toLowerCase().replace(/\s+/g, " ");
+  const match =
+    /^(?:(?:why|how|where|what|when|who) (?:is|are|was|were|do|does|did|can|will)|tell me about|what about) (?:the |a |an )?([a-z]+)\b/.exec(
+      question,
+    );
+  if (!match) return false;
+  const word = match[1];
+  if (colorWord(word)) return false;
+  if (
+    /^(?:i|we|you|he|she|it|they|this|that|these|those|my|our|your|his|her|their|its|there|one|another|more|now|colou?rs?|roof)$/.test(
+      word,
+    )
+  )
+    return false;
+  const previous = [selectedName, quote.request, ...session.earlier.map((q) => q.request)];
+  return !previous.some((line) => line?.toLowerCase().match(/[a-z]+/g)?.includes(word));
 }
 
 // A correction we cannot resolve clears the choice. An unrelated question
@@ -80,13 +126,15 @@ function otherColor(text: string, choice: string | null) {
     ?.some((s) => !choice || (s !== choice && s !== colorName(choice)));
 }
 
+export const colorQuestion = (text: string) =>
+  /^(?:what (?:is|was) my favou?rite colou?r|what's my favou?rite colou?r|(?:what|which) colou?r (?:is my favou?rite|did i (?:say|choose|pick|like|prefer)))(?: now)?(?:,? and did you (?:paint|repaint) ([a-z][a-z'-]{0,40}))?[?!.]*$/i.exec(
+    text.trim().replace(/’/g, "'").replace(/\s+/g, " "),
+  );
+
 // Called only after both write and completion checks accepted a read-only
 // answer. An active segment has exclusively chat receipts up to this point.
 export function recallColor(w: World, quote: ReplyTo | undefined, text: string, work: Work) {
-  const match =
-    /^(?:what (?:is|was) my favou?rite colou?r|what's my favou?rite colou?r|(?:what|which) colou?r (?:is my favou?rite|did i (?:say|choose|pick|like|prefer)))(?: now)?(?:,? and did you (?:paint|repaint) ([a-z][a-z'-]{0,40}))?[?!.]*$/i.exec(
-      text.trim().replace(/’/g, "'").replace(/\s+/g, " "),
-    );
+  const match = colorQuestion(text);
   const previous = chosenColor(quote);
   if (previous === undefined) return;
   const stated = match ? undefined : colorMention(text);
