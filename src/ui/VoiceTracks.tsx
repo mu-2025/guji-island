@@ -1,3 +1,4 @@
+import { ConfirmDelete } from "./primitives/ConfirmDelete";
 import { SettingsSwitch } from "./primitives/configuration";
 import { Download, Mic, Square, Trash2, Upload, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -73,6 +74,7 @@ export function SavedVoice({ g, id }: { g: Game; id: string }) {
 }
 export function VoicePrivacy({ g }: { g: Game }) {
   const [ask, confirm] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
       {!lite && (
@@ -90,30 +92,38 @@ export function VoicePrivacy({ g }: { g: Game }) {
           <p id="keep-dictation">留在此浏览器，可在对话和回放中听到。同用设备的人也能听到。浏览器听写只返回文字。备份不含录音。</p>
           <div className="setting-actions">
             <button
+              type="button"
+              ref={trigger}
               className="setting-link danger"
-              onClick={async () => {
-                if (!ask) {
-                  confirm(true);
-                  return;
-                }
-                try {
-                  silence();
-                  await removeVoices();
-                  confirm(false);
-                  g.voiceRevision++;
-                  g.toast("本机当前档案下所有世界的原声和补录已清除。");
-                } catch {
-                  g.toast("录音没有删除，请重试。");
-                }
-              }}
+              aria-haspopup="dialog"
+              onClick={() => confirm(true)}
             >
-              <Trash2 size={13} aria-hidden />
-              {ask ? "确认清除所有世界的原声和补录" : "清除本机录音"}
+              <Trash2 size={15} aria-hidden />
+              清除本机录音
             </button>
             {ask && (
-              <button className="setting-link" onClick={() => confirm(false)}>
-                保留
-              </button>
+              <ConfirmDelete
+                title="清除本机录音？"
+                cancelLabel="保留"
+                confirmLabel="确认清除"
+                confirmName="确认清除所有世界的原声和补录"
+                failure="录音没有删除，请重试。"
+                onConfirm={async () => {
+                  silence();
+                  await removeVoices();
+                }}
+                onClose={(completed) => {
+                  confirm(false);
+                  if (completed) {
+                    g.voiceRevision++;
+                    g.toast("本机当前档案下所有世界的原声和补录已清除。");
+                  }
+                  requestAnimationFrame(() => trigger.current?.focus());
+                }}
+              >
+                <p>当前档案下，所有世界的原声和补录都会永久删除。</p>
+                <p>对话文字和回放仍会保留。</p>
+              </ConfirmDelete>
             )}
           </div>
         </div>

@@ -452,6 +452,12 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
 .voice-row button:nth-child(3) {
   color: #b44727;
 }
+.worlds-settings .voice-pref .setting-link.danger {
+  min-height: 40px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
 .voice-pref .switch {
   flex-shrink: 0;
 }

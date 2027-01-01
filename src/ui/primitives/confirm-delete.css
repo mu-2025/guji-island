@@ -1,0 +1,43 @@
+dialog.repair.confirm-delete {
+  width: min(396px, calc(100vw - var(--left) - var(--right) - 28px));
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 24px);
+  padding: clamp(16px, 4vw, 22px);
+  overflow-wrap: anywhere;
+}
+.confirm-delete .delete-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: #a44125;
+  background: #fbeae3;
+  border-radius: 13px;
+}
+.confirm-delete .repair-content {
+  min-height: 0;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+.confirm-delete .repair-content p:first-child {
+  color: var(--ink);
+}
+.confirm-delete .delete-error {
+  margin: 0;
+  font-size: 14px;
+  color: #96391f;
+}
+.confirm-delete .repair-actions .action {
+  min-height: 42px;
+  padding-inline: 10px;
+  font-size: 15px;
+}
+.confirm-delete .repair-actions .action:disabled {
+  opacity: .58;
+}
+@media (max-height: 400px) {
+  dialog.repair.confirm-delete[open] {
+    padding-block: 12px;
+    gap: 10px;
+  }
+}
