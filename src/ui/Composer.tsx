@@ -4,8 +4,8 @@ import { Memories, NoteUse } from "./Memories";
 import { AISettings } from "./AISettings";
 import { useDictation } from "../bridge/dictation";
 import { Dictation } from "./Dictation";
-import { dialogue, followUpLimit, quoteOf, setDialogue } from "../engine/dialogue";
-import { useConnection, usingSite } from "../bridge/browserAI";
+import { dialogue, followUpLimit, quoteOf } from "../engine/dialogue";
+import { useConnection } from "../bridge/browserAI";
 import { lite } from "../edition";
 import {
   ArrowUp,
@@ -395,8 +395,9 @@ export function Composer({ g }: { g: Game }) {
           <div>
             <div className="reply-heading">
               <small>
-                {session ? `连续对话 · 第 ${session.used + 1}/${followUpLimit} 次` : "回复咕叽"}
-                {rec && " · 正在听你说"}
+                {session
+                  ? `连续对话 · 第 ${session.used + 1}/${followUpLimit} 次${rec ? " · 正在听你说" : ""}`
+                  : `回复咕叽 · ${rec ? "正在听你说" : "用英语打字或说话"}`}
               </small>
               {session && quote && !choosing && !rec && (
                 <Button variant="pale" className="new-topic" onClick={() => choose("new")}>
@@ -431,30 +432,6 @@ export function Composer({ g }: { g: Game }) {
             ) : (
               <strong role="status">新话题 · 不带之前的对话</strong>
             ))}
-            {!rec && (lite ? connection : service && !offline) && (
-              <label className="follow-up">
-                <input
-                  type="checkbox"
-                  aria-label="连续对话"
-                  aria-describedby="dialogue-scope"
-                  checked={!!session}
-                  onChange={(e) => {
-                    if (!quote || choosing) return g.cancelReply();
-                    if (houses.length) g.follow.clear();
-                    setDialogue(reply, e.currentTarget.checked, connection?.id);
-                    g.notify();
-                  }}
-                />
-                <span id="dialogue-scope">
-                  {!session && `连续对话 ${followUpLimit} 次 · `}
-                  {!quote
-                    ? "发送新问题和岛况，保留档案"
-                    : usingSite()
-                      ? "向本站 AI 发送原问题和上轮问答"
-                      : "向当前 AI 发送本段问答"}
-                </span>
-              </label>
-            )}
             {removalQuestion && !rec && !g.draft && (
               <div className="reply-suggestions">
                 <button onClick={() => suggest(acceptRemoval)}>同意并继续</button>
