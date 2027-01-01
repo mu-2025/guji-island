@@ -2,6 +2,7 @@ import { Button, Switch } from "./primitives/functional";
 import { RelationEditor } from "./RelationEditor";
 import { IslandGoalPanel } from "./IslandGoals";
 import { projectRelation } from "./project-edit";
+import { LawComposer } from "./LawComposer";
 import { Programs } from "./Programs";
 import { PlaysetButton } from "./Playset";
 import { lite } from "../edition";
@@ -60,153 +61,160 @@ function Rebind({ g, entry: r }: { g: Game; entry: Recipe }) {
 }
 export function Laws({ g }: { g: Game }) {
   const [rm, remove] = useState("");
+  const [selected, focusRule] = useState<{ book: string; id: string }>();
   return (
     <>
-      {lite ? (
-        <Button wide onClick={() => g.panel("species")}>
-          打开造物库 <ArrowRight size={17} />
-        </Button>
-      ) : (
-        <Button wide onClick={() => gotoInput(g, "")}>
-          <Feather size={17} />
-          用英语写下法则
-          <ArrowRight size={17} />
-        </Button>
-      )}
-      <IslandGoalPanel g={g} />
-      <RelationEditor
-        world={g.w}
-        project={(plan) => projectRelation(g.w, g.library, plan, () => g.book.goal)}
-        pause={() => g.pause()}
-        submit={(label, op) => {
-          const prior = g.w;
-          g.apply(label, [op]);
-          return g.w !== prior;
+      <LawComposer
+        key={g.book.id}
+        g={g}
+        editing={selected?.book === g.book.id ? selected.id : undefined}
+        clearEdit={() => focusRule(undefined)}
+      />
+      <Programs
+        g={g}
+        laws
+        edit={(id) => {
+          g.pause();
+          focusRule({ book: g.book.id, id });
         }}
       />
-      <PlaysetButton g={g}/>
-      <Programs g={g} laws />
-      {section("你制定的法则", <small>{g.w.laws.length} 条</small>)}
-      {!g.w.laws.length &&
-        !g.w.programs?.some((p) => p.kind === "relate") &&
-        (lite ? (
-          <p>在造物库切换到「组合」，添加后就能在这里管理它的法则。</p>
-        ) : (
-          <div className="paper">
-            <b>你希望什么事情反复发生？</b>
-            <p>
-              说出条件和变化。可以用 <em>Whenever…</em> 开始，也可以完全按自己的方式说。
-            </p>
-          </div>
-        ))}
-      {g.w.laws
-        .slice()
-        .reverse()
-        .map((l) => (
-          <div className="paper" key={l.id}>
-            <div className="split">
-              <b>{l.title}</b>
-              <Switch
-                label={l.title}
-                checked={l.on}
-                onCheckedChange={(on) =>
-                  g.apply((on ? "启用" : "暂停") + " · " + l.title, [
-                    { op: "enable", id: l.id, on },
-                  ])
-                }
-              />
-            </div>
-            <p lang="en">{l.en}</p>
-            {l.warning && <p className="warn-text">{explain(l.warning)}</p>}
-            <button
-              className="link"
-              onClick={() => {
-                const fired = g.w.history.findLast((x) => x.rule === l.id && x.source === "law");
-                if (fired) g.seen(fired.no);
-                else g.toast("最近还没有触发记录。");
-              }}
-            >
-              {!l.on ? "已暂停" : l.active.length ? "生效中" : "等待条件"} · 触发 {l.count} 次{" "}
-              {l.last != null ? " · " + clock(l.last) : ""}
-            </button>
-            <div className="pills">
-              {l.affected.map((id) => {
-                const e = one(g.w, id);
-                return e ? (
-                  <button key={id} onClick={() => g.select(id, true)}>
-                    {e.name}
-                  </button>
-                ) : null;
-              })}
-            </div>
-            <div className="split">
-              {!lite && (
-                <>
-                  {" "}
-                  <button
-                    className="link"
-                    onClick={() => gotoInput(g, "Change the rule “" + l.en + "” so that ")}
-                  >
-                    <Pencil size={13} />
-                    改写
-                  </button>
-                  <button className="link" onClick={() => g.repair.target("law", l.id)}>
-                    <Wrench size={13} />
-                    {l.warning ? "修复" : "效果不对？"}
-                  </button>
-                </>
-              )}
-              <button
-                className="link danger"
-                onClick={() => {
-                  if (rm !== l.id) remove(l.id);
-                  else {
-                    g.apply("移除法则 · " + l.title, [{ op: "forget", id: l.id }]);
-                    remove("");
-                  }
-                }}
-              >
-                <Trash2 size={13} />
-                {rm === l.id ? "确认移除" : "移除"}
-              </button>
-            </div>
-            <details>
-              <summary>原话与运行逻辑</summary>
-              <p>{l.request}</p>
-              <pre>{l.code}</pre>
-            </details>
-          </div>
-        ))}
-      {g.recipes.length > 0 && (
-        <>
-          {section("已学会的法则", <small>{g.recipes.length} 条</small>)}
-          <p>在这个世界重新指定对象。只要物种匹配，就可以在本地复用。</p>
-          {g.recipes
-            .slice()
-            .reverse()
-            .map((r) => (
-              <Rebind g={g} entry={r} key={r.key} />
-            ))}
-        </>
-      )}
-      {section("基础生态")}
-      {Object.entries(seasons).map(([id, title]) => (
-        <div className="built-in" key={id}>
+      {g.w.laws.map((l) => (
+        <div className="paper law-summary" key={l.id}>
           <div className="split">
-            <b>{title}</b>
+            <b>{l.title}</b>
             <Switch
-              label={title}
-              checked={g.w.traits[id]}
+              label={l.title}
+              checked={l.on}
               onCheckedChange={(on) =>
-                g.apply((on ? "启用" : "暂停") + title, [
-                  { op: "enable", id, on },
-                ])
+                g.apply((on ? "启用" : "暂停") + " · " + l.title, [{ op: "enable", id: l.id, on }])
               }
             />
           </div>
-          <p>{hints[id as keyof typeof hints]}</p>
+          <p lang="en">{l.en}</p>
+          {l.warning && <p className="warn-text">{explain(l.warning)}</p>}
         </div>
       ))}
+      {g.book.goal && <IslandGoalPanel g={g} />}
+      <details className="law-advanced">
+        <summary>高级设置</summary>
+        {lite ? (
+          <Button wide onClick={() => g.panel("species")}>
+            打开造物库 <ArrowRight size={17} />
+          </Button>
+        ) : (
+          <Button wide onClick={() => gotoInput(g, "")}>
+            <Feather size={17} />
+            用英语写下法则
+            <ArrowRight size={17} />
+          </Button>
+        )}
+        {!g.book.goal && <IslandGoalPanel g={g} />}
+        <RelationEditor
+          world={g.w}
+          project={(plan) => projectRelation(g.w, g.library, plan, () => g.book.goal)}
+          pause={() => g.pause()}
+          submit={(label, op) => {
+            const prior = g.w;
+            g.apply(label, [op]);
+            return g.w !== prior;
+          }}
+        />
+        <PlaysetButton g={g} />
+        {g.w.laws.length > 0 && section("脚本法则")}
+        {g.w.laws
+          .slice()
+          .reverse()
+          .map((l) => (
+            <div className="paper" key={l.id}>
+              <b>{l.title}</b>
+              <button
+                className="link"
+                onClick={() => {
+                  const fired = g.w.history.findLast((x) => x.rule === l.id && x.source === "law");
+                  if (fired) g.seen(fired.no);
+                  else g.toast("最近还没有触发记录。");
+                }}
+              >
+                {!l.on ? "已暂停" : l.active.length ? "生效中" : "等待条件"} · 触发 {l.count} 次{" "}
+                {l.last != null ? " · " + clock(l.last) : ""}
+              </button>
+              <div className="pills">
+                {l.affected.map((id) => {
+                  const e = one(g.w, id);
+                  return e ? (
+                    <button key={id} onClick={() => g.select(id, true)}>
+                      {e.name}
+                    </button>
+                  ) : null;
+                })}
+              </div>
+              <div className="split">
+                {!lite && (
+                  <>
+                    {" "}
+                    <button
+                      className="link"
+                      onClick={() => gotoInput(g, "Change the rule “" + l.en + "” so that ")}
+                    >
+                      <Pencil size={13} />
+                      改写
+                    </button>
+                    <button className="link" onClick={() => g.repair.target("law", l.id)}>
+                      <Wrench size={13} />
+                      {l.warning ? "修复" : "效果不对？"}
+                    </button>
+                  </>
+                )}
+                <button
+                  className="link danger"
+                  onClick={() => {
+                    if (rm !== l.id) remove(l.id);
+                    else {
+                      g.apply("移除法则 · " + l.title, [{ op: "forget", id: l.id }]);
+                      remove("");
+                    }
+                  }}
+                >
+                  <Trash2 size={13} />
+                  {rm === l.id ? "确认移除" : "移除"}
+                </button>
+              </div>
+              <details>
+                <summary>原话与运行逻辑</summary>
+                <p>{l.request}</p>
+                <pre>{l.code}</pre>
+              </details>
+            </div>
+          ))}
+        {g.recipes.length > 0 && (
+          <>
+            {section("已学会的法则", <small>{g.recipes.length} 条</small>)}
+            <p>在这个世界重新指定对象。只要物种匹配，就可以在本地复用。</p>
+            {g.recipes
+              .slice()
+              .reverse()
+              .map((r) => (
+                <Rebind g={g} entry={r} key={r.key} />
+              ))}
+          </>
+        )}
+        {section("基础生态")}
+        {Object.entries(seasons).map(([id, title]) => (
+          <div className="built-in" key={id}>
+            <div className="split">
+              <b>{title}</b>
+              <Switch
+                label={title}
+                checked={g.w.traits[id]}
+                onCheckedChange={(on) =>
+                  g.apply((on ? "启用" : "暂停") + title, [{ op: "enable", id, on }])
+                }
+              />
+            </div>
+            <p>{hints[id as keyof typeof hints]}</p>
+          </div>
+        ))}
+      </details>
     </>
   );
 }

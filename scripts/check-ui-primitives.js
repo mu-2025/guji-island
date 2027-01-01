@@ -54,6 +54,7 @@ async (page) => {
   await button("收起侧栏").click();
 
   await button("法则").click();
+  await page.locator(".law-advanced > summary").click();
   await page.locator(".relation-editor summary").click();
   const add = button("添加法则");
   if (!(await add.isDisabled())) throw Error("Missing effect must disable rule creation");

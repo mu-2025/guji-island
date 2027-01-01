@@ -1,4 +1,4 @@
-import type { Duration, Output, RelationDraft, Signal } from "../contracts/relations";
+import type { Duration, Output, RelationDraft, Signal, SignalPatch } from "../contracts/relations";
 import { conditionsOf, install, type Control, type Program, type Test } from "./living/programs";
 import { offers } from "./living/semantics";
 import { compatible } from "./living/electricity";
@@ -37,7 +37,7 @@ function exact(value: unknown, fields: string[]) {
   )
     fail();
 }
-function timing(now: number, duration: Duration): Pick<Control, "until" | "nightOnly"> {
+export function timing(now: number, duration: Duration): Pick<Control, "until" | "nightOnly"> {
   if (duration?.kind === "open") {
     exact(duration, ["kind"]);
     return {};
@@ -82,6 +82,16 @@ export function signalTests(signal: Signal, subject?: string): Test[] {
     default:
       return fail();
   }
+}
+function patchTests(w: World, current: Control, patch: SignalPatch) {
+  if (typeof patch === "string") return signalTests(patch, subjectOf(current));
+  exact(patch, ["signal", "subject"]);
+  const { signal, subject } = patch;
+  if (!["outside", "nightOutside", "home"].includes(signal)) return fail();
+  if (subject === null) return signalTests(signal);
+  const resident = key(subject) ? one(w, subject) : undefined;
+  if (resident?.role !== "walker" || !visible(resident)) return fail("请指定当前有效的居民。");
+  return signalTests(signal, subject);
 }
 export function endpoints(w: World, field: Output) {
   const lines = w.circuit?.loads.filter((l) => l.field === field);
@@ -183,12 +193,12 @@ function prepare(w: World, draft: RelationDraft): Preview {
       control.priority = patch.priority;
     else if ("enabled" in patch && typeof patch.enabled === "boolean") on = patch.enabled;
     else if ("when" in patch) {
-      control.when = signalTests(patch.when, subjectOf(p.spec));
+      control.when = patchTests(w, p.spec, patch.when);
       control.any = false;
     } else if ("unless" in patch) {
       if (patch.unless === null) delete control.unless;
       else if (patch.unless === "always") return fail("例外不能始终成立。");
-      else control.unless = signalTests(patch.unless, subjectOf(p.spec));
+      else control.unless = patchTests(w, p.spec, patch.unless);
     } else return fail();
     if (control.unless?.length && JSON.stringify(control.when) === JSON.stringify(control.unless))
       return fail("条件和例外会始终相互抵消。");
@@ -211,7 +221,7 @@ function prepare(w: World, draft: RelationDraft): Preview {
     return { status: "same", reason: "与现有法则相同。" };
   const conflicts = (w.programs ?? [])
     .filter((p) => p.id !== after.id && p.on && p.spec.to === control.to)
-    .map((p) => p.name + " · " + p.id + "（优先级 " + p.spec.priority + "）");
+    .map((p) => (p.name === p.id ? "已有法则" : p.name) + "（优先级 " + p.spec.priority + "）");
   if (line && !line.connected) conflicts.push("设备未接线，暂时无法运行。");
   return {
     status: "ready",

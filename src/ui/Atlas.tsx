@@ -1,3 +1,4 @@
+import { visibleTrace } from "./law-text";
 import { Button, Switch } from "./primitives/functional";
 import { ModelHealth } from "./ModelHealth";
 import { AbilityEditor } from "./AbilityEditor";
@@ -624,7 +625,7 @@ export function Detail({ g }: { g: Game }) {
       {events.map((item) => (
         <button className="row" key={item.no} onClick={() => g.seen(item.no)}>
           <div>
-            <b>{item.title}</b>
+            <b>{visibleTrace(g.w,item).title}</b>
             <small>{stamp(item.time)}</small>
           </div>
           <Chevron />

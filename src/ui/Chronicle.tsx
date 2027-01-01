@@ -1,3 +1,4 @@
+import { visibleTrace } from "./law-text";
 import { Button } from "./primitives/functional";
 import { lite } from "../edition";
 import {
@@ -60,7 +61,7 @@ function snippet(text: string, needle: string) {
   return (start > 0 ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");
 }
 function EventCard({
-  t,
+  t: entry,
   g,
   count = 1,
   dated = true,
@@ -72,6 +73,7 @@ function EventCard({
   dated?: boolean;
   needle?: string;
 }) {
+  const t = visibleTrace(g.w,entry);
   if (t.operation) {
     const Icon = operationIcons[t.operation] ?? MousePointer2;
     const color = t.operation === "paint" ? t.title.match(/#[0-9a-f]{6}$/i)?.[0] : undefined;
@@ -119,7 +121,8 @@ function EventCard({
     </button>
   );
 }
-function matches(t: Trace, needle: string, g: Game) {
+function matches(entry: Trace, needle: string, g: Game) {
+  const t = visibleTrace(g.w,entry);
   const names = t.actors.map((id) => one(g.w, id)?.name ?? "").join(" ");
   return [t.title, t.en, t.why, names].some((text) => text?.toLowerCase().includes(needle));
 }
@@ -171,7 +174,7 @@ function Dawn({ g }: { g: Game }) {
       )}
       {first && (
         <button className="link" onClick={() => g.seen(first.no)}>
-          咕叽的发现 · {first.title}
+          咕叽的发现 · {visibleTrace(g.w,first).title}
           <Chevron />
         </button>
       )}
@@ -312,7 +315,8 @@ export function Events({ g }: { g: Game }) {
   );
 }
 export function TracePanel({ g }: { g: Game }) {
-  const t = g.w.history.find((x) => x.no === g.event) ?? g.w.operations?.find((x) => x.no === g.event);
+  const original = g.w.history.find((x) => x.no === g.event) ?? g.w.operations?.find((x) => x.no === g.event);
+  const t = original && visibleTrace(g.w, original);
   if (!t)
     return (
       <>
@@ -324,7 +328,7 @@ export function TracePanel({ g }: { g: Game }) {
   const next = g.w.history.filter((x) => x.parents.includes(t.no)).slice(0, 5);
   const rule = g.w.laws.find((l) => l.id === t.rule);
   const entry =
-    t.source === "player"
+    t.source === "player" && original === t
       ? g.w.archive.findLast((a) => a.time === t.time && a.request.startsWith(t.why))
       : undefined;
   return (
@@ -343,7 +347,7 @@ export function TracePanel({ g }: { g: Game }) {
             <Listen g={g} text={t.en} label="听这条足迹" />
           </div>
           <div className="paper">
-            <b>{t.source === "player" ? "你说的话" : "为什么会这样"}</b>
+            <b>{t.source === "player" && original===t ? "你说的话" : "为什么会这样"}</b>
             <p>{entry?.request || t.why}</p>
             {entry?.coach && <Contrast g={g} coaching={entry.coach} />}
             {rule && t.source === "law" && (

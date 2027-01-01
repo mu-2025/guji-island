@@ -142,6 +142,9 @@ export function write(book: Book, part: Commit = {}) {
   for (const item of part.imported || []) tx.objectStore("active").put(item, "take/" + item.key);
   if (part.extra) tx.objectStore("states").put(part.extra);
   for (const key of part.prune || []) tx.objectStore("states").delete(key);
+  // All writes are queued synchronously. Start committing before a reload can
+  // discard the last confirmed edit. Completion still depends on the transaction.
+  tx.commit?.();
   return promise;
 }
 // Delete one world's records and snapshots. Media cleanup is best-effort: replays and
