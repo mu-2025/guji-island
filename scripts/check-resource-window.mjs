@@ -18,6 +18,7 @@ try {
   const { advance, editSnapshot } = await load("rules");
   const { one } = await load("types");
   const { observeResource } = await load("resource-window");
+  const { decayReceipt } = await load("living/meter-events");
   const { readFrame } = await load("observation");
   const { capture, forkSnapshot } = await load("snapshots");
   const copy = structuredClone;
@@ -120,6 +121,47 @@ try {
     assert.equal(w.minute, draft.minute);
     assert(!watch.current(w, draft));
     assert.throws(() => watch.snapshot(w), /过期/);
+  }
+  {
+    const { install } = await load("living/programs");
+    const w = relayWorld(false);
+    install(w, {
+      op: "task",
+      name: "Set freshness",
+      control: { mode: "once", effect: "set", to: "basket.fresh", value: 50 },
+    });
+    const watch = start(w);
+    const mixed = step(w, watch);
+    assert.deepEqual(
+      mixed.samples.map((s) => s.value),
+      [100, 49],
+    );
+    const decay = w.history.find((t) => t.no === w.evidence["basket.fresh"]);
+    assert.deepEqual(decayReceipt(decay), { id: "basket", before: 50, after: 49 });
+    assert.equal(decayReceipt(copy(decay)), undefined);
+    assert.equal(mixed.evidence.complete, false);
+    assert.equal(mixed.evidence.root, null);
+    assert.deepEqual(mixed.evidence.events, []);
+    const next = step(w, watch);
+    assert.equal(next.evidence.complete, true);
+    assert.deepEqual(next.evidence.events.find((t) => t.no === next.evidence.root).change, {
+      before: 49,
+      after: 48,
+    });
+  }
+  for (const mode of ["copied", "different-after", "different-actor"]) {
+    const w = relayWorld(false),
+      watch = start(w);
+    const snap = step(w, watch, (world) => {
+      const i = world.history.findIndex((t) => t.no === world.evidence["basket.fresh"]);
+      if (mode === "copied") world.history[i] = copy(world.history[i]);
+      if (mode === "different-after") one(world, "basket").data.fresh = 88;
+      if (mode === "different-actor") world.history[i].actors = ["guide"];
+    });
+    assert.equal(snap.evidence.root, null);
+    assert.equal(snap.evidence.complete, false);
+    assert.deepEqual(snap.evidence.events, []);
+    assert.equal(snap.samples.at(-1).value, mode === "different-after" ? 88 : 99);
   }
   for (const mode of ["missing", "duplicate", "cycle", "no-bill", "wrong-minute", "unknown"]) {
     const w = relayWorld(false),

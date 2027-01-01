@@ -1,6 +1,7 @@
 import type { PowerBill } from "../contracts/electricity";
 import type { ActionReceipt } from "../contracts/ports";
 import { validPortEvent } from "./living/experience";
+import { decayReceipt } from "./living/meter-events";
 import type { ResourceSelection, ResourceWindow, ObservationEvent } from "../contracts/resource-window";
 import { causes } from "./causes";
 import { readObject } from "./observation";
@@ -101,7 +102,16 @@ function trail(
   const head = steps[0];
   if (head.kind !== "entry" || head.entry.no !== no || head.entry.time !== w.minute - 1) return empty;
   if (loss) {
-    if (head.entry.source !== "nature" || head.entry.actors[0] !== e.id) return empty;
+    const receipt = decayReceipt(head.entry);
+    if (
+      head.entry.source !== "nature" ||
+      head.entry.actors.length !== 1 ||
+      head.entry.actors[0] !== e.id ||
+      receipt?.id !== e.id ||
+      receipt.before !== before ||
+      receipt.after !== after
+    )
+      return empty;
   } else {
     const port = head.entry.portEvent;
     if (
