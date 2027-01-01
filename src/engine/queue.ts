@@ -1,6 +1,5 @@
 import { conditionsOf } from "./living/programs";
 import { canPropose, requestProposal } from "../bridge/creation";
-import { continueDialogue, dialogue } from "./dialogue";
 import { lite } from "../edition";
 import { dropDrafts, preloadArt } from "../art/figures";
 import { rigChecks } from "./living/blueprint";
@@ -11,7 +10,7 @@ import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
 import { bindOrder, staleConfirmation } from "./outcomes";
-import { chatReply, mealCommand, quick } from "../bridge/fast";
+import { mealCommand, quick } from "../bridge/fast";
 import { hear } from "../bridge/protocol";
 import { blank, parse } from "./proposal";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
@@ -153,16 +152,6 @@ export class CreationQueue {
   ) => {
     // Keep replies on the original connection except for self-contained meal orders and stale confirmations.
     if (replyTo) direct = true;
-    const session = dialogue(replyTo);
-    if (session && session.connectionId !== source?.connectionId) {
-      this.game.cancelReply();
-      return this.game.toast("AI 已切换，请重新选择要回复的对话。");
-    }
-    if (
-      !work &&
-      (dialogue(this.game.active?.replyTo) || (session && (this.game.active || this.game.queue.length)))
-    )
-      return this.game.toast("请等咕叽回答后再发。");
     if (this.game.repair.running) return this.game.toast("请先结束修复。");
     text = text.trim();
     if (!text && !audio) return;
@@ -358,7 +347,7 @@ export class CreationQueue {
           } else this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
           return;
         }
-        if (!j.voice) this.game.retain(j.text, dialogue(j.replyTo) ? undefined : j.replyTo);
+        if (!j.voice) this.game.retain(j.text, j.replyTo);
         source = snapshot;
         const marks: [number, number][] = [];
         raw = await requestProposal({
@@ -407,10 +396,7 @@ export class CreationQueue {
           throw Error("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
         }
       }
-      if (work.proposal) {
-        work.proposal.selected = j.selected;
-        work.proposal.chatReply = !!dialogue(j.replyTo) && chatReply(title);
-      }
+      if (work.proposal) work.proposal.selected = j.selected;
       const binding = work.proposal && bindOrder(snapshot, this.game.library, title, j.selected);
       work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
       if (!modeling) {
@@ -554,25 +540,6 @@ export class CreationQueue {
       work.via = repaired ? "AI 自动修复" : modeling ? "AI 创作" : "本机复用";
       work.seconds = (performance.now() - j.start) / 1000;
       this.game.commit(work, title, lib, !j.recovery, j.keepClip ? j.audio : undefined);
-      // Follow the committed answer, never an unverified proposal. Do not
-      // replace a different reply or target selected while the request ran.
-      const g = this.game;
-      const last = g.w.archive.at(-1);
-      if (
-        work.replyOnly &&
-        j.replyTo &&
-        dialogue(j.replyTo) &&
-        !g.replyTo &&
-        !g.atHome &&
-        !g.recording &&
-        !g.queue.length &&
-        g.selected === j.selected &&
-        last?.status === "chat"
-      ) {
-        const next = g.quote(last);
-        if (continueDialogue(j.replyTo, next)) g.replyTo = next;
-        else g.toast("这段连聊已结束，点「回复」可继续。");
-      }
       if (modeling && models.length && !repaired)
         this.recent.set(this.game.w, {
           expires: performance.now() + 60000,
@@ -604,7 +571,7 @@ export class CreationQueue {
           return;
         }
         this.game.failed = j;
-        if (!j.voice) this.game.retain(j.text, dialogue(j.replyTo) ? undefined : j.replyTo);
+        if (!j.voice) this.game.retain(j.text, j.replyTo);
         const reason = failure ? "这次造型没能完成，原来的世界已保留。" : message(e);
         const words = (j.audio ? j.heard : j.text)?.trim();
         if (lite && !j.work && !j.voice && !this.game.draft) {

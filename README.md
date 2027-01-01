@@ -50,8 +50,6 @@
 
 [世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
-**想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。长期记忆进度见 [#118](https://github.com/mu-2025/guji-island/issues/118)。
-
 ## 一起共建
 
 下雨时，岛上还该发生什么？欢迎带着一句英语、一张造物草图或一段试玩反馈来群里聊，也可以[在 GitHub 提个想法](https://github.com/mu-2025/guji-island/issues/new/choose)。
