@@ -21,11 +21,24 @@ try {
     resume: () => playback.push("resume"),
   });
   globalThis.document = new EventTarget();
-  globalThis.SpeechSynthesisUtterance = class {};
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
   globalThis.window = Object.assign(new EventTarget(), {
     speechSynthesis: synth, SpeechSynthesisUtterance, setTimeout, clearTimeout,
     confirm: () => { prompts++; return false; },
   });
+  const { speakable } = await server.ssrLoadModule("/src/audio/spoken.ts");
+  assert.equal(speakable("I have 34 apples and 144 pears."),
+    "I have thirty-four apples and one hundred forty-four pears.");
+  assert.equal(speakable("0 7 15 40 99 100"), "zero seven fifteen forty ninety-nine one hundred");
+  assert.equal(speakable("1,234,567 coins"), "one million two hundred thirty-four thousand five hundred sixty-seven coins");
+  assert.equal(speakable("2026 -7 3.14 0.05"), "two thousand twenty-six minus seven three point one four zero point zero five");
+  assert.equal(speakable("1st 2nd 3rd 4th 21st 100th 101st"),
+    "first second third fourth twenty-first one hundredth one hundred first");
+  assert.equal(speakable("007 and 999999999999999"),
+    "zero zero seven and nine hundred ninety-nine trillion nine hundred ninety-nine billion nine hundred ninety-nine million nine hundred ninety-nine thousand nine hundred ninety-nine");
+  assert.equal(speakable("v2.0 A1 3D 19:09 3-5 2026-01-01 1234567890123456"),
+    "v2.0 A1 3D 19:09 3-5 2026-01-01 1234567890123456");
+  assert.equal(speakable("It took 3.5 hours."), "It took three point five hours.");
   const { readAloud, restoreTone, silence, pauseReading } = await server.ssrLoadModule("/src/bridge/reader.ts");
   const read = (slow = false) => readAloud("The weather changed from clear to storm.", slow, (s) => errors.push(s));
   const first = read();
@@ -68,6 +81,23 @@ try {
   await novelty;
   assert.match(errors[0], /特效/);
   assert.equal(spoken.length, 3);
+  voices = [voice("Tingting", true, "zh-CN")];
+  const noEnglish = read();
+  synth.dispatchEvent(new Event("voiceschanged"));
+  await noEnglish;
+  assert.match(errors.at(-1), /没有检测到英语朗读音色/);
+  assert.equal(spoken.length, 3);
+  voices = [];
+  const confirm = window.confirm;
+  window.confirm = () => true;
+  const digits = readAloud("There are 34 sheep and 144 birds.", false, (s) => errors.push(s));
+  synth.dispatchEvent(new Event("voiceschanged"));
+  await digits;
+  window.confirm = confirm;
+  assert.equal(spoken.length, 4);
+  assert.equal(spoken.at(-1).text, "There are thirty-four sheep and one hundred forty-four birds.");
+  assert.equal(spoken.at(-1).lang, "en-US");
+  spoken.at(-1).onend();
   const { levels,volume,toggleSound,setVolume,resetVolumes } = await server.ssrLoadModule("/src/audio/mix.ts");
   assert.deepEqual(levels("clear", 0.9, false, "cove"), {cove:0.15,waves:0.03});
   assert.equal(levels("storm",2,true,"cove").waves,undefined);
@@ -110,7 +140,53 @@ try {
     await readAloud(caption, false, assert.fail);
     assert.equal(spoken.at(-1).text, "A blue cat is dancing.");
     await readAloud(caption, false, assert.fail);
-    assert.equal(spoken.length, 4);
+    assert.equal(spoken.length, 5);
+    const voiceMod = await server.ssrLoadModule("/src/audio/voice.ts");
+    assert.equal(voiceMod.hasClip("there are 2 new arrivals!"), true);
+    const sent = [];
+    globalThis.fetch = async (url, init) => {
+      sent.push({ url, body: init?.body });
+      return new Response(null, { status: 503 });
+    };
+    voiceMod.setVoiceMode("click");
+    await assert.rejects(
+      () => voiceMod.islandVoice("3 ".repeat(80).trim(), false, {}, new AbortController().signal),
+      /device/,
+    );
+    assert.equal(sent.length, 0);
+    await assert.rejects(() => voiceMod.islandVoice("There are 34 birds.", false, {}, new AbortController().signal));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, "/api/tts");
+    assert.equal(sent[0].body, "There are thirty-four birds.");
+    const full = await createServer({
+      mode: "development",
+      server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+      appType: "custom",
+      optimizeDeps: { noDiscovery: true },
+    });
+    try {
+      const calls = [];
+      globalThis.fetch = async (url, init) => {
+        calls.push({ url, body: init?.body });
+        return new Response("clip");
+      };
+      globalThis.AudioContext = window.AudioContext = class {
+        createGain() { return { gain: {}, connect() {} }; }
+        resume() {}
+        decodeAudioData() { return { duration: 1, getChannelData: () => [0.5] }; }
+        createBufferSource() {
+          return { connect() {}, disconnect() {}, start() { queueMicrotask(() => this.onended()); } };
+        }
+      };
+      const fullReader = await full.ssrLoadModule("/src/bridge/reader.ts");
+      await fullReader.readAloud("There are 34 birds.", false, assert.fail);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, "/speak");
+      assert.equal(JSON.parse(calls[0].body).text, "There are thirty-four birds.");
+      fullReader.silence();
+    } finally {
+      await full.close();
+    }
   } finally {
     globalThis.fetch = originalFetch;
     silence();
