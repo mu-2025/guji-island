@@ -3,7 +3,8 @@ import { Download, Mic, Square, Trash2, Upload, Volume2, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import type { Player, VoiceMode } from "../cinema/player";
-import { record } from "../bridge/voice";
+import { capture } from "../bridge/voice";
+import { lite } from "../edition";
 import { wav } from "../bridge/pcm";
 import { playOriginal, useReader, silence } from "../bridge/reader";
 import { getVoice, removeVoices, setVoice } from "../engine/storage";
@@ -73,45 +74,58 @@ export function SavedVoice({ g, id }: { g: Game; id: string }) {
 export function VoicePrivacy({ g }: { g: Game }) {
   const [ask, confirm] = useState(false);
   return (
-    <div className="setting-row voice-pref">
-      <div className="setting-main">
-        <b>保留对话原声</b>
-        <p>此设置只控制浏览器留存。语音接入开启时，创作服务也会收到录音。世界备份不含录音。</p>
-        <div className="setting-actions">
-          <button
-            className="setting-link danger"
-            onClick={async () => {
-              if (!ask) {
-                confirm(true);
-                return;
-              }
-              try {
-                silence();
-                await removeVoices();
-                confirm(false);
-                g.voiceRevision++;
-                g.toast("本机当前档案下所有世界的原声和补录已清除。");
-              } catch {
-                g.toast("录音没有删除，请重试。");
-              }
-            }}
-          >
-            <Trash2 size={13} aria-hidden />
-            {ask ? "确认清除所有世界的原声和补录" : "清除本机录音"}
-          </button>
-          {ask && (
-            <button className="setting-link" onClick={() => confirm(false)}>
-              保留
-            </button>
-          )}
+    <>
+      {!lite && (
+        <div className="setting-row voice-pref">
+          <div className="setting-main">
+            <b>保留对话原声</b>
+            <p>仅用于原有录音方式。开启语音接入时，创作服务也会收到录音。</p>
+          </div>
+          <SettingsSwitch label="保留对话原声" checked={g.keepVoice} onCheckedChange={g.retainVoice} />
         </div>
+      )}
+      <div className="setting-row voice-pref">
+        <div className="setting-main">
+          <b>保留听写原声</b>
+          <p id="keep-dictation">留在此浏览器，可在对话和回放中听到。同用设备的人也能听到。浏览器听写只返回文字。备份不含录音。</p>
+          <div className="setting-actions">
+            <button
+              className="setting-link danger"
+              onClick={async () => {
+                if (!ask) {
+                  confirm(true);
+                  return;
+                }
+                try {
+                  silence();
+                  await removeVoices();
+                  confirm(false);
+                  g.voiceRevision++;
+                  g.toast("本机当前档案下所有世界的原声和补录已清除。");
+                } catch {
+                  g.toast("录音没有删除，请重试。");
+                }
+              }}
+            >
+              <Trash2 size={13} aria-hidden />
+              {ask ? "确认清除所有世界的原声和补录" : "清除本机录音"}
+            </button>
+            {ask && (
+              <button className="setting-link" onClick={() => confirm(false)}>
+                保留
+              </button>
+            )}
+          </div>
+        </div>
+        <SettingsSwitch
+          label="保留听写原声"
+          aria-describedby="keep-dictation"
+          disabled={g.recording}
+          checked={g.keepDictation}
+          onCheckedChange={g.retainDictation}
+        />
       </div>
-      <SettingsSwitch
-        label="保留对话原声"
-        checked={g.keepVoice}
-        onCheckedChange={g.retainVoice}
-      />
-    </div>
+    </>
   );
 }
 
@@ -126,7 +140,7 @@ export function VoiceSource({
   rec: boolean;
   setRec: (v: boolean) => void;
 }) {
-  const stop = useRef<Awaited<ReturnType<typeof record>> | undefined>(undefined);
+  const stop = useRef<Awaited<ReturnType<typeof capture>> | undefined>(undefined);
   const file = useRef<HTMLInputElement>(null),
     alive = useRef(true),
     meter = useRef<HTMLMeterElement>(null);
@@ -138,14 +152,14 @@ export function VoiceSource({
     const session = stop.current;
     if (!session) return;
     stop.current = undefined;
-    const { audio, peak } = session();
+    const { pcm, peak } = session();
     setRec(false);
     if (save) {
-      if (peak < 0.004 || audio.length < 7800) {
+      if (peak < 0.004 || pcm.length < 5850) {
         warn("没有听清，原来的声音已保留。");
         return;
       }
-      void p.changeSound("retake", wav(audio));
+      void p.changeSound("retake", wav(pcm));
     }
   }
   async function begin() {
@@ -155,9 +169,9 @@ export function VoiceSource({
     warn("");
     confirm(false);
     try {
-      const session = await record((value) => {
+      const session = await capture((value) => {
         if (meter.current) meter.current.value = value;
-      });
+      }, 120);
       if (!alive.current || document.hidden) {
         session();
         return;
@@ -208,7 +222,7 @@ export function VoiceSource({
         >
           {p.mic && <option value="original">我的原声</option>}
           {p.dub && <option value="retake">补录原声</option>}
-          <option value="computer">本机配音</option>
+          {!lite && <option value="computer">本机配音</option>}
           <option value="silent">仅音效</option>
         </select>
       </label>
@@ -258,7 +272,7 @@ export function VoiceSource({
                   return;
                 }
                 confirm(false);
-                void p.changeSound(p.mic ? "original" : "computer", undefined, true);
+                void p.changeSound(p.mic ? "original" : lite ? "silent" : "computer", undefined, true);
               }}
             >
               <Trash2 size={13} />
@@ -266,6 +280,13 @@ export function VoiceSource({
             </button>
           )}
         </div>
+      )}
+      {!rec && (
+        <small>
+          补录和导入仅存本机。{p.mode === "original" || p.mode === "retake"
+            ? "导出视频会包含所选录音。"
+            : "导出视频不含你的录音。"}
+        </small>
       )}
       {rec && <p className="read-quote">{p.text}</p>}
       {error && <p className="film-note">{error}</p>}

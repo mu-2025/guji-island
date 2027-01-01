@@ -85,6 +85,17 @@ export type Task = {
   removal?: { names: string[]; proceed: () => void };
 };
 export class CreationQueue {
+  // Keep captured dictation off the serializable task and the creation request.
+  private localClips = new WeakMap<Task, { pcm: Uint8Array; revision: number }>();
+  private dictationClip(job: Task) {
+    const clip = this.localClips.get(job);
+    if (this.game.keepDictation && !job.abort.signal.aborted && clip?.revision === this.game.voiceRevision)
+      return clip.pcm;
+  }
+  private recording(job: Task) {
+    if (job.audio) return job.keepClip ? job.audio : undefined;
+    return this.dictationClip(job);
+  }
   readonly follow: FollowUp;
   constructor(private game: Game) {
     this.follow = new FollowUp(game);
@@ -259,7 +270,7 @@ export class CreationQueue {
     result.coach ??= shortForm(result, this.game.w, this.game.library, text);
     result.via = "本机即时";
     result.origin = job.voice ? "voice" : "typed";
-    this.game.commit(result, text, this.game.library, true, job.keepClip ? job.audio : undefined);
+    this.game.commit(result, text, this.game.library, true, this.recording(job));
     // A fast command can finish ahead of the job still occupying the status bar.
     if (this.game.active && this.game.active !== job && this.game.tab !== "log")
       this.game.toast(job.voice ? "已识别" : "已发送", text);
@@ -271,7 +282,7 @@ export class CreationQueue {
     direct = false,
     work?: Work,
     replyTo?: Reply,
-    source?: { connectionId?: number; dictated?: boolean },
+    source?: { connectionId?: number; dictated?: boolean; localClip?: Uint8Array },
   ) => {
     if (this.game.notes?.selected) {
       if (audio || work || replyTo || source?.dictated)
@@ -401,6 +412,8 @@ export class CreationQueue {
       label: "排队中",
       abort: new AbortController(),
     };
+    if (source?.dictated && source.localClip && this.game.keepDictation)
+      this.localClips.set(job, { pcm: source.localClip, revision: this.game.voiceRevision });
     this.clearOffer();
     try {
       if ((!direct || replyTo) && !work && !audio && this.shortcuts(text, job)) {
@@ -444,6 +457,8 @@ export class CreationQueue {
   retry = (editOnly = false) => {
     const j = this.game.failed;
     if (!j) return;
+    const localClip = this.dictationClip(j);
+    this.localClips.delete(j);
     this.game.dismiss();
     this.game.retain("");
     if (editOnly) {
@@ -454,6 +469,7 @@ export class CreationQueue {
     this.enqueue(j.text, j.audio, true, j.work, j.replyTo, {
       connectionId: j.connectionId,
       dictated: j.voice && !j.audio,
+      localClip,
     });
   };
   private async confirmRemoval(job: Task, source: World, work: Work) {
@@ -831,7 +847,7 @@ export class CreationQueue {
         work.replyOnly = { selected: j.selected, original: quote?.original };
       work.via = repaired ? "AI 自动修复" : modeling ? "AI 创作" : "本机复用";
       work.seconds = (performance.now() - j.start) / 1000;
-      const affected = this.game.commit(work, title, lib, !j.recovery, j.keepClip ? j.audio : undefined);
+      const affected = this.game.commit(work, title, lib, !j.recovery, this.recording(j));
       if (!this.game.atHome && !this.game.replyTo && !this.game.queue.length && !j.audio)
         this.follow.track(j.replyTo, work, affected);
       // Follow the committed answer, never an unverified proposal. Do not
@@ -944,6 +960,8 @@ export class CreationQueue {
         else this.game.warn(reason);
       }
     } finally {
+      // A failed task can still be retried. Dismissing it releases the weak key.
+      if (signal.aborted || this.game.failed !== j) this.localClips.delete(j);
       if (this.game.active === j) this.game.active = undefined;
       this.game.notify();
       if (this.game.queue.length) setTimeout(() => void this.drain(), signal.aborted ? 850 : 80);
@@ -952,11 +970,13 @@ export class CreationQueue {
   cancel = (j: Task) => {
     if (this.game.active === j && !j.recovery) this.game.retain("");
     this.restore(j);
+    this.localClips.delete(j);
     j.abort.abort();
     this.game.queue = this.game.queue.filter((i) => i !== j);
     this.game.toast(j.recovery ? "已取消动画修复。" : "已取消这次创作。");
   };
   abortAll = () => {
+    this.localClips = new WeakMap();
     this.follow.clear();
     this.clearOffer();
     this.recent.delete(this.game.w);
