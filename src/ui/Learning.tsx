@@ -369,12 +369,6 @@ export function English({ g }: { g: Game }) {
             </p>
           )}
           <Examples key={examples[0]?.en} g={g} items={examples} />
-          {!ready && lite && (
-            <div className="split study-more">
-              <span>想换一组灵感？</span>
-              <AISettings g={g} learning />
-            </div>
-          )}
           <details className="more-commands">
             <summary>
               <List size={17} /> 更多指令
@@ -418,6 +412,12 @@ export function English({ g }: { g: Game }) {
           对话复盘
         </button>
       </div>
+      {current === "suggest" && !ready && lite && (
+        <div className="split study-more">
+          <span>用 AI 换一组灵感</span>
+          <AISettings g={g} learning />
+        </div>
+      )}
     </div>
   );
 }

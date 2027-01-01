@@ -167,7 +167,7 @@ export function Home({ g }: { g: Game }) {
           <IslandLoop />
         </div>
         <div className="home-intro">
-          <p>输入 <em>Add a sky whale.</em> 叫来星空鲸。</p>
+          <p>进岛后输入 <em>Add a sky whale.</em> 叫来星空鲸。</p>
           <div className="home-actions">
             <button className="enter-island" onClick={enter}>
               进入小岛

@@ -93,9 +93,18 @@ export function Tooltip() {
     const center = rect.left + rect.width / 2;
     const left = Math.max(8, Math.min(center - el.offsetWidth / 2, innerWidth - el.offsetWidth - 8));
     const above = rect.top >= el.offsetHeight + 16;
-    el.style.left = left + "px";
-    el.style.top = (above ? rect.top - el.offsetHeight - 9 : rect.bottom + 9) + "px";
-    el.dataset.side = above ? "above" : "below";
+    // Under the world launcher a bubble would cover the audio and guide buttons.
+    const world = target.dataset.panel === "worlds" && !above;
+    const clock = target.parentElement?.querySelector(".clock");
+    const room = (clock?.getBoundingClientRect().left ?? innerWidth) - rect.right;
+    if (world && room < el.offsetWidth + 12) {
+      setTarget(null);
+      return;
+    }
+    el.style.left = (world ? rect.right + 7 : left) + "px";
+    el.style.top = (world ? rect.top + (rect.height - el.offsetHeight) / 2 :
+      above ? rect.top - el.offsetHeight - 9 : rect.bottom + 9) + "px";
+    el.dataset.side = world ? "right" : above ? "above" : "below";
     el.style.setProperty("--tip-x", Math.max(12, Math.min(center - left, el.offsetWidth - 12)) + "px");
     const previous = target.getAttribute("aria-describedby");
     target.setAttribute("aria-describedby", [previous, el.id].filter(Boolean).join(" "));

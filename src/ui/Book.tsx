@@ -109,8 +109,10 @@ export function Laws({ g }: { g: Game }) {
             <summary>高级设置</summary>
             {tools}
             {section("目标与玩法")}
-            {!g.book.goal && <IslandGoalPanel g={g} />}
-            <PlaysetButton g={g} />
+            <div className="law-goals">
+              {!g.book.goal && <IslandGoalPanel g={g} />}
+              <PlaysetButton g={g} />
+            </div>
             {lite ? (
               <Button wide variant="pale" onClick={() => g.panel("species")}>
                 打开造物库 <ArrowRight size={17} />

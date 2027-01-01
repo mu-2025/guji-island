@@ -1,3 +1,4 @@
+import { usePanelFocus } from "./usePanelFocus";
 import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
 import { Button } from "./primitives/functional";
 import { StorageSettings } from "./StorageSettings";
@@ -615,6 +616,18 @@ const pages = [
   { label: "设置", Icon: Settings2 },
 ] as const;
 
+function MapPreview({ g }: { g: Game }) {
+  const map = usePanelFocus();
+  return (
+    <details className="map-preview">
+      <summary>新玩法预告</summary>
+      <button ref={map} className="map-link wide" onClick={() => g.panel("map")}>
+        <MapPinned size={20} /> 世界地图 <small>尚未开放</small> <Chevron />
+      </button>
+    </details>
+  );
+}
+
 export function Worlds({ g }: { g: Game }) {
   const [page, setPage] = useState<(typeof pages)[number]["label"]>("世界");
   return (
@@ -738,14 +751,7 @@ export function Worlds({ g }: { g: Game }) {
             </div>
           </section>
           <EngineVersion />
-          {lite && (
-            <details className="map-preview">
-              <summary>新玩法预告</summary>
-              <button className="map-link wide" onClick={() => g.panel("map")}>
-                <MapPinned size={20} /> 世界地图 <small>尚未开放</small> <Chevron />
-              </button>
-            </details>
-          )}
+          {lite && <MapPreview g={g} />}
         </div>
       )}
     </>
