@@ -1,4 +1,5 @@
 import { lite } from "../edition";
+import { speakable } from "../audio/spoken";
 import { cap, dice } from "../engine/types";
 import type { timing } from "./path";
 export type Cadence = { raw: Float32Array; duration: number; starts: number[]; words: string[] };
@@ -9,7 +10,7 @@ export async function narrate(text: string, voice: string, signal: AbortSignal):
   const response = await fetch("/speak", {
     method: "POST",
     headers: { "X-Genesis": "world-v1", "Content-Type": "application/json" },
-    body: JSON.stringify({ text, voice, slow: false }),
+    body: JSON.stringify({ text: speakable(text), voice, slow: false }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]),
   });
   if (!response.ok) throw Error("离线配音暂不可用");

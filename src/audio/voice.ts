@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { loadBundledAudio } from "./bundled";
 import { wantsPrompts } from "./mix";
+import { speakable } from "./spoken";
 import { profileId } from "../engine/settings";
 import prompts from "./prompts.mp3";
 import { promptLines } from "./prompts";
@@ -74,6 +75,9 @@ export async function islandVoice(
     return buffer;
   }
   if (slow || mode !== "click" || Date.now() < retryCloudAt) throw Error("device");
+  const spoken = speakable(line);
+  // Cloud TTS rejects inputs over 225 characters; fall back to browser speech.
+  if (spoken.length > 225) throw Error("device");
   const timeout = new AbortController();
   let timer: number | undefined;
   const reset = () => {
@@ -88,7 +92,7 @@ export async function islandVoice(
       credentials: "omit",
       cache: "no-store",
       headers: { "Content-Type": "text/plain;charset=UTF-8", "X-Island-Reader": "v2" },
-      body: line,
+      body: spoken,
       signal: AbortSignal.any([signal, timeout.signal]),
     });
     if (response.status === 429 || response.status === 503) retryCloudAt = Date.now() + 60000;
