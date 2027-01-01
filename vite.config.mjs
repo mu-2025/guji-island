@@ -66,6 +66,18 @@ function stampVersion() {
 export default defineConfig(({ mode }) => ({
   plugins: [
     { name: "island-version", apply: "build", transformIndexHtml: stampVersion },
+    // Enforce the hosted connection policy even when a static host still sends older headers.
+    mode === "lite" && process.env.VITE_AI_ACCESS === "key" && {
+      name: "island-key-only",
+      apply: "build",
+      transformIndexHtml: () => [
+        {
+          tag: "meta",
+          injectTo: "head-prepend",
+          attrs: { "http-equiv": "Content-Security-Policy", content: "connect-src 'self' https:" },
+        },
+      ],
+    },
     mode === "lite" && {
       name: "island-lite",
       transformIndexHtml(html) {
