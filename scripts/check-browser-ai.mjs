@@ -4,6 +4,7 @@ import { indexedDB } from "fake-indexeddb";
 import { createServer } from "vite";
 
 globalThis.indexedDB = indexedDB;
+globalThis.location = new URL("http://127.0.0.1:8787/");
 const legacy = new Map([
   ["genesis-cn", "1"],
   ["genesis-voice-player", "on"],
@@ -13,12 +14,18 @@ const legacy = new Map([
 Object.defineProperty(globalThis, "localStorage", {
   value: { getItem: (key) => legacy.get(key) ?? null },
 });
-const server = await createServer({
-  mode: "lite",
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  appType: "custom",
-  optimizeDeps: { noDiscovery: true },
-});
+const createBrowser = (access, site) =>
+  createServer({
+    mode: "lite",
+    define: {
+      "import.meta.env.VITE_AI_ACCESS": JSON.stringify(access),
+      "import.meta.env.VITE_WORLD_SERVICE": JSON.stringify(site),
+    },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+  });
+const server = await createBrowser("", "");
 const original = globalThis.fetch;
 try {
   const {
@@ -114,9 +121,14 @@ try {
   await assert.rejects(requestModelFix(1, "Repair", { models: [] }, new AbortController().signal));
   assert.equal(calls, 1);
   const { providers } = await server.ssrLoadModule("/src/bridge/aiProviders.ts");
+  assert.deepEqual(
+    providers.map((p) => p.name),
+    ["OpenAI", "Claude", "Gemini", "DeepSeek", "Kimi", "智谱"],
+  );
   for (const [index, provider] of providers.entries()) {
+    assert(provider.models.length >= 2 && provider.models.every(Boolean));
     await disconnect();
-    await configure(provider.endpoint, provider.model, "fake-key-" + index, false);
+    await configure(provider.endpoint, provider.models[0], "fake-key-" + index, false);
     assert.equal(calls, 1 + index);
     await browserTurn(index + 3, world, library, "Hello", undefined, new AbortController().signal);
     assert.equal(body.url, provider.endpoint);
@@ -127,7 +139,7 @@ try {
       assert(JSON.parse(body.options.body).system);
     } else assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
     const payload = JSON.parse(body.options.body);
-    assert.equal(payload.model, provider.model);
+    assert.equal(payload.model, provider.models[0]);
     if (provider.name === "DeepSeek") assert.deepEqual(payload.thinking, { type: "disabled" });
     else assert(!("thinking" in payload));
     assert.doesNotMatch(body.options.body, /fake-key-/);
@@ -176,6 +188,52 @@ try {
   await assert.rejects(listModels("https://invalid.invalid/v1", ""), /格式/);
   assert.equal((await listModels("https://many.invalid/v1", "")).length, 1000);
   assert.deepEqual(await listModels("https://unsafe.invalid/v1", "test-only-value"), ["safe"]);
+  const mock = globalThis.fetch;
+  const urls = [
+    "https://api.openai.com/v1/models",
+    "https://api.anthropic.com/v1/models",
+    "https://generativelanguage.googleapis.com/v1beta/openai/models",
+    "https://api.deepseek.com/models",
+    "https://api.moonshot.cn/v1/models",
+    "https://open.bigmodel.cn/api/paas/v4/models",
+  ];
+  for (const [index, provider] of providers.entries()) {
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, urls[index]);
+      assert.equal(options.method, "GET");
+      assert.equal(options.redirect, "error");
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.cache, "no-store");
+      assert.equal(options.body, undefined);
+      assert.equal(options.headers.Authorization, index === 1 ? undefined : "Bearer synthetic-key");
+      assert.equal(options.headers["x-api-key"], index === 1 ? "synthetic-key" : undefined);
+      return Response.json(
+        index === 2
+          ? {
+              models: [
+                { name: "models/alpha", supportedGenerationMethods: ["generateContent"] },
+                { name: "models/ignore", supportedGenerationMethods: ["embedContent"] },
+                { id: "models/zeta", created: 99 },
+              ],
+            }
+          : {
+              data: [
+                { id: "alpha", created: 50 },
+                { id: "zeta", created_at: "2026-01-01T00:00:00Z" },
+                { id: "zeta" },
+                { id: "gpt-image-1" },
+                { id: "retired", lifecycle: "retired" },
+                { id: "text-embedding-1" },
+                { id: "whisper-1" },
+                { id: "synthetic-key" },
+                null,
+              ],
+            },
+      );
+    };
+    assert.deepEqual(await listModels(provider.endpoint, "synthetic-key"), ["zeta", "alpha"]);
+  }
+  globalThis.fetch = mock;
   const validCalls = calls;
   for (const address of [
     "http://example.invalid/v1",
@@ -282,6 +340,7 @@ try {
     assert.deepEqual(Object.keys(JSON.parse(options.body)), ["text", "scene"]);
     return Response.json({ output: '@@reply {"en":"Hi","cn":"你好"}' });
   };
+  assert((await server.ssrLoadModule("/src/bridge/browserAI.ts")).subscriptionAvailable);
   await pairCodex("synthetic");
   await browserTurn(id + 9, world, library, "Hello", undefined, new AbortController().signal);
   const signal = new AbortController().signal;
@@ -340,11 +399,11 @@ try {
     await assert.rejects(translate("下雨", signal, active));
   }
   const claude = providers.find((p) => p.name === "Claude");
-  await configure(claude.endpoint, claude.model, "synthetic", false);
+  await configure(claude.endpoint, claude.models[0], "synthetic", false);
   reply = '```json\n{"natural":"Make it rain."}\n```';
   assert.equal(await translate("下雨", signal, active + 1), "Make it rain.");
   assert.equal(body.url, claude.endpoint);
-  assert.equal(body.payload.model, claude.model);
+  assert.equal(body.payload.model, claude.models[0]);
   assert.match(body.payload.system, /Translate/);
   const previous = count;
   await assert.rejects(translate("下雨", signal, active));
@@ -365,6 +424,46 @@ try {
   await switchProfile();
   assert(inFlight.aborted);
   await rejected;
+  await disconnect();
+  // A legacy keyless entry can still be deleted. It cannot be resumed on the website.
+  await configure(providers[0].endpoint, "saved", "synthetic-key", true);
+  await configure("https://example.invalid/v1", "legacy", "", true);
+  globalThis.fetch = async () => {
+    calls++;
+    throw Error("unexpected network request");
+  };
+  const initial = calls;
+  for (const [access, site, url] of [
+    ["key", "", "https://guji-island.online/"],
+    ["key", "v1", "http://127.0.0.1:8787/"],
+    ["", "", "https://example.invalid/"],
+    ["", "v1", "http://127.0.0.1:8787/"],
+  ]) {
+    globalThis.location = new URL(url + "?subscription=1");
+    const build = await createBrowser(access, site);
+    try {
+      const ai = await build.ssrLoadModule("/src/bridge/browserAI.ts");
+      assert.equal(ai.subscriptionAvailable, false);
+      await assert.rejects(ai.pairCodex("synthetic"), /离线版/);
+      if (access === "key") {
+        assert.equal(ai.siteAvailable, false);
+        await assert.rejects(ai.enableSite());
+        await assert.rejects(ai.configure(providers[0].endpoint, "manual", "", false), /密钥/);
+        await assert.rejects(ai.listModels(providers[0].endpoint, ""), /密钥/);
+        await ai.restoreConnection();
+        const [saved, legacy] = ai.getProfiles();
+        assert(saved.available && !legacy.available);
+        assert(!ai.permitted(1));
+        await assert.rejects(ai.switchProfile(legacy.uid), /密钥/);
+        await ai.switchProfile(saved.uid);
+        assert(ai.permitted(1));
+        await ai.switchProfile();
+      }
+      assert.equal(calls, initial);
+    } finally {
+      await build.close();
+    }
+  }
   await disconnect();
   console.log("English: scoped requests, provider selection, output checks and cancellation passed.");
   console.log(

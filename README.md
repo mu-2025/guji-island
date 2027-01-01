@@ -48,7 +48,7 @@
 
 [雨天示例与协议详解](docs/world-service.md#下雨时点灯) · [升降台、果树和居民怎样分最后两份电](docs/world-service.md#最后两份电) · [系统如何配合](docs/engine-development.md#系统与协议) · [成熟度分级](docs/world-service.md#如何判断协议成熟度)
 
-[世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
+官网用[自选 API 密钥](docs/cloudflare.md#创作模型)接入模型。本机轻量版还支持[订阅授权](docs/providers.md#本机轻量版连接-codex)。自托管可选用[世界服务 HTTP v1](docs/world-service.md#同源-http-接口)进行创作、造型修复和英语学习。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
 **想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。更多当前支持范围见协议说明。
 

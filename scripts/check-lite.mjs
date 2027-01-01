@@ -16,6 +16,13 @@ for (const path of files) {
   if (!/\.(js|mjs|html)$/.test(name)) continue;
   const code = await readFile(new URL(name, root), "utf8");
   assert(!/data-cf-beacon|static\.cloudflareinsights\.com/.test(code), "Unexpected analytics in " + name);
+  if (process.env.VITE_AI_ACCESS === "key") {
+    assert.doesNotMatch(
+      code,
+      /订阅授权|一次性配对码|127\.0\.0\.1:4399|启用本站 AI|\/api\/world\/v1/,
+      "Key-only build included an unavailable AI connection in " + name,
+    );
+  }
   if (name === "index.html") {
     assert.equal(code.split("<!-- guji:site-analytics -->").length, 2);
     assert.match(code, /<!-- guji:site-analytics -->\s*<\/body>/);

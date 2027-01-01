@@ -31,7 +31,7 @@ async (page) => {
   ];
   await page.route("**/*", async (route) => {
     const url = route.request().url();
-    if (url === "https://example.invalid/v1/chat/completions") {
+    if (url === "https://api.openai.com/v1/chat/completions") {
       const payload = route.request().postDataJSON();
       calls.push(payload.messages.at(-1).content);
       const content = answers.shift();
@@ -51,12 +51,13 @@ async (page) => {
   const b = (name) => page.getByRole("button", { name, exact: true });
   await b("暂停").click();
   await b("AI 配置").click();
-  await page.getByRole("button", { name: /自定义接口/ }).click();
+  await page.getByRole("button", { name: "OpenAI", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.locator("[name=endpoint]").fill("https://example.invalid/v1");
+  await dialog.locator("[name=key]").fill("synthetic");
   await dialog.locator("[name=model]").fill("test-only");
   await dialog.locator("[name=remember]").uncheck();
   await dialog.locator("input[type=checkbox][required]").check();
+  await dialog.locator(".ai-details summary").click();
   for (const [width, height] of [
     [844, 390],
     [390, 844],

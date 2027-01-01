@@ -38,6 +38,7 @@ import "./ui/chat.css";
 import { Climate } from "./ui/Weather";
 import { Time, Worlds } from "./ui/Worlds";
 import "./ui/home.css";
+import "./ui/ai-settings.css";
 installLayoutMode();
 const g = new Game();
 const panels = {
