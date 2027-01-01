@@ -8,6 +8,24 @@
 
 引擎开发者可先看[模块分工与可独立领取的任务](docs/engine-development.md)。协议回归运行 `pnpm check:contracts`，无需外部服务。
 
+## 报告和认领 Issue
+
+发现问题可以直接让 Agent 提报。先搜已有 Issue 和 PR，重复问题补充到原帖。新问题按模板写明版本、最小复现、预期和实际结果，只使用可公开的合成样例。提报人无需负责修复。
+
+按要交付的内容选模块。通常选一个，两边都要改才双标。综合跟踪、纯文档等无需硬套模块。点击模块查看可认领任务。
+
+| 模块 | 适合谁 | 典型任务 |
+| --- | --- | --- |
+| [产品](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A产品+label%3A可认领+no%3Aassignee) | 喜欢打磨产品体验、表单和交互流程的人 | 对话和语音、设置、供电面板、编辑器的修改确认 |
+| [游戏](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A游戏+label%3A可认领+no%3Aassignee) | 喜欢打磨游戏表现、动效和可视化的人 | 场景与角色反馈、岛上事件时间线、重试结果对比 |
+
+[可认领](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A可认领+no%3Aassignee) · [我负责的](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+assignee%3A%40me) · [待验收](https://github.com/mu-2025/guji-island/issues?q=is%3Aissue+is%3Aopen+label%3A待验收)
+
+1. **选任务**。P0 优先，P1 近期，P2 可延后。优先级不改变认领范围。「需求已明确」只说明范围与验收条件已定。开放接手时换成「可认领」。仅调研只接调研部分，维护者主导、待开放、等待前置的任务不自行接手。
+2. **认领**。确认没有负责人和在做的 PR，再将自己加入 Assignees。Agent 代办时填委托人的 GitHub 账号。工作流会同步「已认领」并移除「可认领」。例如本人可运行 `gh issue edit 123 --add-assignee @me`。刷新核对账号和标签，若同时有人接手，先在原帖协调。无权限时在原帖申请分配。
+3. **交接**。换人时先加入接手人再移除自己。放回任务时留下进度和未完成项，移除最后一位负责人后，普通已认领任务恢复「可认领」，受限任务保留原范围。
+4. **验收**。PR 关联对应 Issue。需要合入后复验时，把「已认领」换成「待验收」，保留负责人并写明验证方法，通过后关闭。
+
 ## 按影响分级
 
 先读[产品原则](PRODUCT.md)，涉及界面、交互或 3D 时再看[设计规范](DESIGN.md)。一个 PR 解决一个问题，按最高影响选一级。**分级只决定要验证什么，不增加审批人。**
