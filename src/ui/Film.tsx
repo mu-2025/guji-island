@@ -13,7 +13,6 @@ import {
   RotateCcw,
   Scan,
 } from "lucide-react";
-import { lite } from "../edition";
 import type { Game } from "../engine/game";
 import { Player, initialLine, type RecordState } from "../cinema/player";
 import type { Line } from "../cinema/memory";
@@ -268,9 +267,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
           <section className="film-group">
             <div className="film-label">声音与字幕</div>
             <div className="audio-switches">
-              {!lite && p && (
-                <VoiceSource p={p} rec={recording} setRec={setRec} blocked={disabled} />
-              )}
+              {p && <VoiceSource p={p} rec={recording} setRec={setRec} blocked={disabled} />}
               <button
                 className="film-sub-toggle"
                 aria-label="英语字幕"
@@ -363,7 +360,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
                 onClick={() => p?.record()}
               >
                 <CircleDot size={17} />
-                录制视频
+                {p?.mode === "original" || p?.mode === "retake" ? "录制视频（含录音）" : "录制视频"}
               </Button>
             )}
           </>

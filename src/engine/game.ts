@@ -113,6 +113,13 @@ export class Game {
   fromOverview = false;
   event?: number;
   operationsOnly = false;
+  keepDictation = false;
+  retainDictation = (on: boolean) => {
+    this.keepDictation = on;
+    this.voiceRevision++;
+    void writeSetting("keepDictation", on).catch(() => this.toast("听写留存设置未保存，请重新检查。"));
+    this.notify();
+  };
   keepVoice = false;
   voiceRevision = 0;
   retainVoice = (on: boolean) => {
@@ -153,8 +160,10 @@ export class Game {
     void writeSetting("chinese", this.cn).catch(() => this.toast("显示偏好只在本次有效。"));
     this.notify();
   };
-  newRecording = (pcm?: string) => {
-    if (!pcm || !this.keepVoice) return;
+  newRecording = (pcm?: string | Uint8Array) => {
+    if (!pcm) return;
+    const allowed = typeof pcm === "string" ? this.keepVoice : this.keepDictation;
+    if (!allowed) return;
     try {
       return { key: store.uuid(), blob: wav(pcm) };
     } catch {
@@ -321,9 +330,10 @@ export class Game {
   private lastPersist = 0;
 
   private async loadPreferences() {
-    const [cn, keepVoice, tone, phrases, performanceMonitor, quality] = await Promise.all([
+    const [cn, keepVoice, keepDictation, tone, phrases, performanceMonitor, quality] = await Promise.all([
       readSetting("chinese"),
       readSetting("keepVoice"),
+      readSetting("keepDictation"),
       readSetting("tone"),
       readSetting("phrases"),
       readSetting("performanceMonitor"),
@@ -334,6 +344,7 @@ export class Game {
     this.stage?.setQuality(this.quality);
     this.cn = cn === true;
     this.keepVoice = keepVoice === true;
+    this.keepDictation = keepDictation === true;
     restoreTone(tone);
     this.saved = savedPhrases(phrases);
   }
@@ -1209,7 +1220,14 @@ export class Game {
     if (!text && !this.active && !this.queue.length) this.retain("");
     this.notify();
   };
-  commit(work: Work, requestText: string, lib: Library, select = true, pcm?: string, soundId?: string) {
+  commit(
+    work: Work,
+    requestText: string,
+    lib: Library,
+    select = true,
+    pcm?: string | Uint8Array,
+    soundId?: string,
+  ) {
     if (this.dragging) this.stage?.drag.cancel();
     const prior = this.w;
     const snapshot = structuredClone(prior);

@@ -1,7 +1,7 @@
 // Preserve every signed 16-bit sample sent by the microphone. The WAV header is
 // the only addition. Work and turn metadata always carry an opaque reference.
-export function wav(pcm64: string) {
-  const source = atob(pcm64);
+export function wav(pcm: string | Uint8Array) {
+  const source = typeof pcm === "string" ? atob(pcm) : pcm;
   if (!source.length || source.length % 2 || source.length > 3840000) throw Error("原声长度无效。");
   const b = new Uint8Array(44 + source.length),
     v = new DataView(b.buffer);
@@ -18,6 +18,8 @@ export function wav(pcm64: string) {
   v.setUint16(34, 16, true);
   write(36, "data");
   v.setUint32(40, source.length, true);
-  for (let i = 0; i < source.length; i++) b[i + 44] = source.charCodeAt(i);
+  if (typeof source === "string") {
+    for (let i = 0; i < source.length; i++) b[i + 44] = source.charCodeAt(i);
+  } else b.set(source, 44);
   return new Blob([b], { type: "audio/wav" });
 }

@@ -82,6 +82,7 @@ export function Dictation({
     let clip: Awaited<ReturnType<typeof capture>> | undefined;
     let slot: Ticket | undefined;
     const book = g.book.id;
+    const consent = g.keepDictation ? g.voiceRevision : undefined;
     const reply = g.replyTo;
     captureTarget();
     let words = "";
@@ -111,7 +112,7 @@ export function Dictation({
       finish();
       abort();
     };
-    const submit = (text: string) => {
+    const submit = (text: string, localClip?: Uint8Array) => {
       if (ended || !requested || !text.trim()) return;
       release();
       if (document.hidden || g.atHome || g.book.id !== book || g.replyTo !== reply) return;
@@ -119,6 +120,7 @@ export function Dictation({
       g.enqueue(text, undefined, false, undefined, reply, {
         connectionId: connection?.id,
         dictated: true,
+        localClip,
       });
     };
     const sendOrReview = () => {
@@ -144,7 +146,7 @@ export function Dictation({
         if (document.hidden || g.atHome || g.book.id !== book || g.replyTo !== reply) return finish();
         const text = await transcribe(ticket, pcm, signal);
         if (!text) return finish("没听清，请再说一次。");
-        submit(text);
+        submit(text, consent === g.voiceRevision ? pcm : undefined);
       } catch {
         finish(
           choice !== whisper ? "识别中断，可在「我的世界 → 设置」切换听写。" : recognitionAPI()
@@ -286,7 +288,7 @@ export function Dictation({
           </button>
         </Sheet>
       )}
-      {ask && <DictationOptions close={() => show(false)} prepare={() => void input.prepare()} />}
+      {ask && <DictationOptions keep={g.keepDictation} close={() => show(false)} prepare={() => void input.prepare()} />}
     </>
   );
 }

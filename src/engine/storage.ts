@@ -79,6 +79,9 @@ export function getTake(key: string) {
 }
 export type Recording = { key: string; blob: Blob };
 const voiceId = (key: string, dub = false) => "sound/" + (dub ? "dub/" : "mic/") + key;
+export async function hasOriginal(key: string) {
+  return (await reading(shelf("active").getKey(voiceId(key)))) !== undefined;
+}
 export async function getVoice(key?: string, dub = false) {
   if (!key) return;
   return reading<Blob | undefined>(shelf("active").get(voiceId(key, dub)));

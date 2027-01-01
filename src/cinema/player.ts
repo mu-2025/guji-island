@@ -171,12 +171,8 @@ export class Player {
       !this.voiceOK
         ? "录音暂时无法播放，已保留字幕。"
         : this.mode === "silent" && this.line.origin === "voice" && !this.mic
-          ? lite
-            ? "这条对话没有保留原声，短片将保留英文字幕和音效。"
-            : "这条对话没有保留原声，可以补录或导入。"
-          : lite && this.mode === "silent" && !this.mic && !this.dub
-            ? "在线版使用英文字幕和音效，不提供配音。"
-            : "",
+          ? "这条对话没有保留原声，可以补录或导入。"
+          : "",
       this.text !== this.line.request.trim() ? "片中台词已编辑，原话不变。" : "",
     ]
       .filter(Boolean)
