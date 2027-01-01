@@ -22,7 +22,7 @@ function useProviders(load = true) {
   return providers;
 }
 
-export function DictationSetting({ disabled }: { disabled: boolean }) {
+export function DictationSetting({ disabled, keep }: { disabled: boolean; keep: boolean }) {
   const [open, show] = useState(false);
   const current = useDictation();
   const providers = useProviders(!lite);
@@ -43,20 +43,20 @@ export function DictationSetting({ disabled }: { disabled: boolean }) {
         </span>
         <ChevronRight size={16} aria-hidden />
       </SettingsButton>
-      {open && createPortal(<DictationOptions initial={providers} close={() => show(false)} />, document.body)}
+      {open && createPortal(<DictationOptions keep={keep} initial={providers} close={() => show(false)} />, document.body)}
     </>
   );
 }
 
-type Options = { close: () => void; prepare?: () => void };
+type Options = { keep: boolean; close: () => void; prepare?: () => void };
 
-export function DictationOptions({ close, prepare, initial }: Options & { initial?: Provider[] }) {
+export function DictationOptions({ close, prepare, initial, keep }: Options & { initial?: Provider[] }) {
   const loaded = useProviders(!initial);
   const providers = initial ?? loaded;
   return (
     <Sheet title="选择英语听写方式" close={close}>
       {providers ? (
-        <Choices providers={providers} close={close} prepare={prepare} />
+        <Choices keep={keep} providers={providers} close={close} prepare={prepare} />
       ) : (
         <p role="status">正在获取听写方式…</p>
       )}
@@ -64,7 +64,7 @@ export function DictationOptions({ close, prepare, initial }: Options & { initia
   );
 }
 
-function Choices({ providers, close, prepare }: Options & { providers: Provider[] }) {
+function Choices({ providers, close, prepare, keep }: Options & { providers: Provider[] }) {
   const current = useDictation();
   const choices = lite ? [...providers, whisper, ...(recognitionAPI() ? [browser] : [])] : providers;
   const [selected, select] = useState(
@@ -102,7 +102,12 @@ function Choices({ providers, close, prepare }: Options & { providers: Provider[
                 {selected === whisper && "额度不足时改用浏览器，可能联网。"}
               </>
             )}
-            游戏不保存录音。创作 AI 启用后可能收到指令文字。
+            {selected === browser
+              ? "浏览器只返回文字，回放可补录。"
+              : keep
+                ? "已开启本机留存，可在设置中关闭或清除原声。"
+                : "游戏不保存录音，可在设置中开启留存。"}
+            创作 AI 启用后可能收到指令文字。
           </div>
           <small>{prepare ? "按住说话，松开发送，拖到垃圾桶松开取消。限 30 秒。" : "选择仅在本页有效。"}</small>
           <button className="sheet-action" onClick={() => unchanged ? close() : apply(selected)}>
