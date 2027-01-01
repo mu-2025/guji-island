@@ -1,6 +1,6 @@
 # 咕叽岛系统地图
 
-[并行任务草案](parallel-work.md) · [按现象查代码](engine-development.md#系统与协议) · [六类协议](world-service.md#六类协议详解) · [开发环境](development.md)
+[按现象查代码](engine-development.md#系统与协议) · [六类协议](world-service.md#六类协议详解) · [开发环境](development.md)
 
 **按系统划定修改范围，按协议约定输入和结果，按玩家能完成的事情验收。** 一场雨同时影响门灯、居民和声音。改雨声只需要声音系统，改下雨的时间要找环境系统，改“下雨时点灯”则要找法则系统。
 

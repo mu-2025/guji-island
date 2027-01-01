@@ -15,7 +15,7 @@ import {
 } from "../engine/relations";
 import { relationPhrase, withPriority } from "../engine/phrases";
 import type { Comparison } from "./project-relation";
-import { RelationOutlook } from "./RelationOutlook";
+import { RelationOutlook, type Period } from "./RelationOutlook";
 import "./relation-workshop.css";
 
 const signals: Record<Signal, string> = {
@@ -453,7 +453,7 @@ export function RelationWorkshop({
     restore?: number;
   }>();
   const version = useRef(0);
-  const [long, expand] = useState(false);
+  const [period, selectPeriod] = useState<Period>("first");
   const [message, say] = useState("");
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -462,7 +462,7 @@ export function RelationWorkshop({
   }, []);
   function reset() {
     set(undefined);
-    expand(false);
+    selectPeriod("first");
     say("");
     modify(undefined);
     type("");
@@ -561,8 +561,8 @@ export function RelationWorkshop({
                     key={pending.version}
                     view={pending.outcome}
                     revise={retry()}
-                    long={long}
-                    expand={expand}
+                    period={period}
+                    select={selectPeriod}
                   />
                   <details className="outlook-details" open={!!plan.previous || !pending.outcome.first}>
                     <summary>

@@ -4,7 +4,7 @@
 
 ## 无风之夜
 
-[自由试玩开场和匿名观察表](playtest-guide.md) · 组织首次试玩时，只向试玩者展示开场与游戏页面。
+[自由试玩操作指南](playtest-guide.md)。
 
 首次试玩请直接打开 `builds/habitat/playtest.html`，开发时也可访问 `/examples/habitat/#playtest`。每次重试经历相同的天气，仍可接线、换设备和编写法则。原有的自由实验请打开 `builds/habitat/night.html`，或在实验场点「无风之夜」。同一份合成小岛从 19:00 开始，运行 32 个世界分钟。可以暂停、走一分钟、调倍速或重置。无需联网或密钥。
 

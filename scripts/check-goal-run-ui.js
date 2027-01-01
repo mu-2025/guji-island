@@ -6,6 +6,17 @@ async (page) => {
   const sheet = page.getByRole("dialog", { name: "给小岛定目标" });
   const card = page.locator("section.island-goal");
   const law = page.getByRole("dialog", { name: "编辑法则" });
+  const outlook = law.locator(".goal-projection");
+  const preview = async (phrase) => {
+    await b("编辑照明和冷藏法则").click();
+    await law.getByLabel("法则短句").fill(phrase);
+    await b("预览法则", law).click();
+  };
+  const clearGoal = async () => {
+    await b("结束目标", card).click();
+    await b("确认结束", card).click();
+    await open();
+  };
   const check = (value, why) => {
     if (!value) throw Error(why);
   };
@@ -58,6 +69,40 @@ async (page) => {
     await b("移除第 3 项", sheet).click();
     if (width !== 320) await page.keyboard.press("Escape");
   }
+  await b("10 分钟", sheet).click();
+  await sheet.getByLabel("菇篮 · 鲜度目标值").fill("94");
+  await confirm();
+  await preview("优先冷藏到 19:04");
+  const exact = b("目标 19:10", law);
+  await exact.press("Enter");
+  await outlook.locator("small").filter({ hasText: "还差 4 个百分点" }).waitFor();
+  await b("试用优先级 10 再预演", law).click();
+  await outlook.getByText(/新 1\/2/).waitFor();
+  check((await exact.getAttribute("aria-pressed")) === "true", "lost period");
+  await outlook.locator("summary").press("Enter");
+  check((await outlook.innerText()).includes("原设置 90% → 新设置 94%"), "wrong deadline");
+  check(await law.evaluate((d) => d.scrollWidth <= d.clientWidth + 1), "wide projection");
+  await b("未来 30 分钟", law).click();
+  await law.locator("caption").filter({ hasText: "19:30" }).waitFor();
+  check(!(await outlook.count()), "10-minute score shown after 30 minutes");
+  await exact.click();
+  await outlook.getByText(/新 1\/2/).waitFor();
+  await b("取消", law).click();
+  await b("关闭法则编辑器", law).click();
+  await see("还剩 10 分钟", "100%");
+  for (const minutes of [1, 31]) {
+    await clearGoal();
+    await sheet.getByLabel("观察分钟数").fill(String(minutes));
+    await confirm();
+    await preview("优先冷藏");
+    if (minutes === 1) await outlook.getByText(/19:01 预计达成/).waitFor();
+    else await law.getByText(/离目标还有 31 分钟/).waitFor();
+    await b("未来 30 分钟", law).click();
+    await law.locator("caption").filter({ hasText: "19:30" }).waitFor();
+    check(!(await outlook.count()), "score outside target minute");
+    await b("关闭法则编辑器", law).click();
+  }
+  await clearGoal();
   await confirm();
   await see("当前符合 1 / 2", "还剩 30 分钟");
   await b("观察到 19:30", card).click();
@@ -82,11 +127,12 @@ async (page) => {
   await b("另开分支重试", card).click();
   await card.getByText("上轮结束").waitFor();
   await see("还剩 30 分钟", "73%", "100%");
-  await b("编辑照明和冷藏法则").click();
-  await law.getByLabel("法则短句").fill("优先冷藏到 19:04，优先级 10");
-  await b("预览法则", law).click();
+  await preview("优先冷藏到 19:04，优先级 10");
   await b("未来 30 分钟", law).click();
   await law.getByText(/晚到 3 分钟/).waitFor();
+  check((await outlook.innerText()).includes("原 1/2 → 新 2/2"), "incorrect projected count");
+  await outlook.locator("summary").click();
+  check((await outlook.innerText()).includes("原设置 73% → 新设置 74%"), "incorrect freshness");
   await b("确认法则", law).click();
   await b("关闭法则编辑器", law).click();
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -105,9 +151,7 @@ async (page) => {
     .click();
   await b("法则").click();
   await see("未全部达成", "73%");
-  await b("结束目标", card).click();
-  await b("确认结束", card).click();
-  await open();
+  await clearGoal();
   await b("10 分钟", sheet).click();
   await sheet.getByLabel("菇篮 · 鲜度目标值").fill("77");
   await confirm();

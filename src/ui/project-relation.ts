@@ -1,18 +1,30 @@
-import { previewConsequences, type Consequences, type Projection } from "../engine/relation-forecast";
+import {
+  previewConsequences,
+  previewGoal,
+  windowMinutes,
+  type Consequences,
+  type Outlook,
+} from "../engine/relation-forecast";
+import type { IslandGoal } from "../engine/island-goals";
 import type { Ready } from "../engine/relations";
 import type { Library, World } from "../engine/types";
 
 export type Comparison = Consequences & {
-  background?: (signal: AbortSignal) => Promise<Projection>;
+  background?: (signal: AbortSignal) => Promise<Outlook>;
 };
 
-export function projectRelation(world: World, library: Library, plan: Ready): Comparison {
-  const review = previewConsequences(world, library, plan);
+export function projectRelation(
+  world: World,
+  library: Library,
+  plan: Ready,
+  currentGoal?: () => IslandGoal | undefined,
+): Comparison {
+  const review = previewConsequences(world, library, plan, currentGoal);
   // For small worlds the incremental path avoids starting another worker.
   // Never include a player law, archive or custom mesh source in the job.
   if (!review.first || world.entities.length < 32 || world.laws.length) return review;
   function background(signal: AbortSignal) {
-    return new Promise<Projection>((resolve, reject) => {
+    return new Promise<Outlook>((resolve, reject) => {
       signal.throwIfAborted();
       review.verify(world);
       const worker = new Worker(new URL("./relation.worker.ts", import.meta.url), { type: "module" });
@@ -38,6 +50,12 @@ export function projectRelation(world: World, library: Library, plan: Ready): Co
           review.verify(world);
           if (!data?.later || JSON.stringify(review.first) !== JSON.stringify(data.first))
             throw Error("预演条件已改变。");
+          const due = review.due;
+          if (due !== undefined && due > world.minute + 1 && due <= world.minute + windowMinutes) {
+            const checkpoint = due === world.minute + windowMinutes ? data.later : data.later.atGoal;
+            if (checkpoint?.until !== due || !checkpoint.goals?.length)
+              throw Error("无法核对目标时刻。");
+          }
           resolve(data.later);
         } catch (e) {
           reject(e);
@@ -54,6 +72,7 @@ export function projectRelation(world: World, library: Library, plan: Ready): Co
           world: { ...world, archive: [], operations: [] },
           library: stripped,
           plan,
+          goal: previewGoal(currentGoal?.()),
         });
       } catch {
         stop();

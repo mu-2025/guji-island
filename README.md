@@ -37,7 +37,7 @@
 | --- | --- | --- | --- |
 | [造物](docs/world-service.md#造物协议) | 岛上有什么？ | 建一间小屋，把同一款[可编辑翼片](docs/world-service.md#可编辑翼片)装到屋前转轴和两只动物身上 | P3 可组合 |
 | [能力](docs/world-service.md#能力协议) | 物件能提供什么？ | 让照明和冷藏[共享有限库存](docs/world-service.md#造物能力与库存)，用井水和月光[跨日种植](docs/world-service.md#跨日种植)，或用[风轮带动升降台](docs/world-service.md#风轮与升降台) | P3 可组合 |
-| [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时](docs/world-service.md#在岛上预演法则)对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
+| [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时内的目标](docs/world-service.md#在岛上预演法则)，对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
 | [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问颜色不改岛，换题不带旧问答](docs/world-service.md#连续对话)，改色后核对物件和实际颜色。到达和交付核对实际位置与库存。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，或[给小岛定目标](docs/world-service.md#给小岛定目标)，从同一起点重试并比较两次结果 | P2 可执行 |
@@ -50,7 +50,7 @@
 
 [世界服务 HTTP v1](docs/world-service.md#同源-http-接口) 可用于创作、造型修复和英语助手。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
-**想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。长期记忆进度见 [#118](https://github.com/mu-2025/guji-island/issues/118)。
+**想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。更多当前支持范围见协议说明。
 
 选中初始小屋 Nest，说 `My favorite color is purple.`，打开连续对话，再问 `What color did I say?`。想换成绿色，就说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
 
