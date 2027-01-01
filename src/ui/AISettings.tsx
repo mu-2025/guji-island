@@ -5,7 +5,6 @@ import {
   Settings,
   Plus,
   Globe,
-  Pause,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -127,12 +126,6 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
   const [address, setAddress] = useState(service.endpoint);
   const [changed, setChanged] = useState(false);
   const reuse = !changed && saved?.available && saved.remembered ? saved.uid : "";
-  let host = "";
-  try {
-    host = new URL(validateEndpoint(address)).host;
-  } catch {
-    /* Incomplete address */
-  }
   return (
     <form
       className="ai-form"
@@ -205,16 +198,6 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
         initial={saved?.model}
         locked={locked}
       />
-      <details className="ai-details">
-        <summary>
-          {host || "兼容 OpenAI 的 HTTPS 接口"}
-          {host && " · 可能计费"}
-          <ChevronRight size={14} />
-        </summary>
-        <div>
-          密钥直发所选服务商。启用后，指令、相关对话、场景、造型代码、法则和英语助手内容可能被留存。出错时将代码和诊断发回原模型，每次创作最多自动修复一次，可能额外计费。
-        </div>
-      </details>
       <div className="ai-actions">
         {saved && (
           <button
@@ -411,15 +394,9 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
                 </button>
               </>
             )}
-            {(home || current || profiles.length > 1) && (
+            {(home || profiles.length > 1) && (
               <div className="ai-footer">
                 {home && <StorageSettings g={g} />}
-                {current && (
-                  <button disabled={locked} onClick={() => run(() => switchProfile())}>
-                    <Pause size={14} />
-                    暂停 AI
-                  </button>
-                )}
                 {profiles.length > 1 && (
                   <button
                     className="ai-clear"
