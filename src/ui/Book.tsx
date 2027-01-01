@@ -1,5 +1,6 @@
 import { Button, Switch } from "./primitives/functional";
 import { RelationEditor } from "./RelationEditor";
+import { IslandGoalPanel } from "./IslandGoals";
 import { projectRelation } from "./project-relation";
 import { Programs } from "./Programs";
 import { PlaysetButton } from "./Playset";
@@ -72,6 +73,7 @@ export function Laws({ g }: { g: Game }) {
           <ArrowRight size={17} />
         </Button>
       )}
+      <IslandGoalPanel g={g} />
       <RelationEditor
         world={g.w}
         project={(plan) => projectRelation(g.w, g.library, plan)}
