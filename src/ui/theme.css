@@ -439,7 +439,13 @@ header > * {
   stroke-width: 2.2;
   transition: transform 0.2s;
 }
-.rail button:hover svg {
+.rail button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+.rail button:disabled svg {
+  opacity: .52;
+}
+.rail button:hover:not(:disabled) svg {
   transform: translateY(-2px) rotate(-7deg);
 }
 .rail .objects svg {
@@ -457,6 +463,18 @@ header > * {
 }
 .rail .timeline svg {
   color: #427da4;
+}
+.rail .events .world-icon {
+  transform: none;
+}
+.rail button[data-skin="companion"][aria-pressed="true"]:not(.edit-canvas) {
+  background: #ddf3de;
+  box-shadow: inset 0 0 0 2px #298668, inset 0 -5px #b2dfc1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail button:hover:not(:disabled) svg {
+    transform: none;
+  }
 }
 .rail .dot {
   position: absolute;

@@ -98,8 +98,8 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
   }
   .views .tool,
   .actions .tool {
-    width: 33px;
-    height: 34px;
+    width: 36px;
+    height: 38px;
   }
   .views .divider {
     margin-inline: 3px;
@@ -125,6 +125,10 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
   .rail button {
     width: 46px;
     height: 54px;
+  }
+  .rail .world-icon {
+    width: 25px;
+    height: 25px;
   }
   .rail svg {
     width: 21px;
@@ -196,7 +200,7 @@ html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail
     padding: 2px 4px 4px;
   }
   .rail button {
-    width: clamp(34px, 20cqw - 31px, 46px);
+    width: clamp(34px, 20cqw - 32px, 46px);
     height: 50px;
     font-size: 12px;
     gap: 3px;
@@ -352,7 +356,7 @@ html[data-layout="landscape"] .inspecting .playfield {
   }
   html[data-layout="landscape"] .views .tool {
     width: 30px;
-    height: 30px;
+    height: 36px;
   }
   html[data-layout="landscape"] .views .divider {
     width: 1px;
