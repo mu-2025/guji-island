@@ -1,5 +1,5 @@
 import type { Charge, PowerBill } from "../../contracts/electricity";
-import { attr, one, trace, type Data, type World } from "../types";
+import { attr, one, trace, type Data, type Trace, type World } from "../types";
 
 const sourceLabels = {
   missing: "未找到电源",
@@ -159,6 +159,13 @@ export function recordMeter(w: World, bill: PowerBill) {
   }
 }
 
+// Only a live receipt can attest to the values used by this step. Keep the
+// numbers off saved traces, and never recover them from a translated label.
+const decays = new WeakMap<Trace, Readonly<{ id: string; before: number; after: number }>>();
+export function decayReceipt(event: Trace) {
+  return decays.get(event);
+}
+
 export function recordDecay(w: World, id: string, before: number, after: number) {
   const evidence = (w.evidence ??= {});
   const service = evidence[id + ".chilled"];
@@ -175,5 +182,6 @@ export function recordDecay(w: World, id: string, before: number, after: number)
     en: "Freshness fell from " + before + " to " + after + ".",
     why: "鲜度从 " + before + "% 降至 " + after + "%，损失 " + (before - after) + " 个百分点。",
   });
+  decays.set(event, { id, before, after });
   evidence[id + ".fresh"] = event.no;
 }

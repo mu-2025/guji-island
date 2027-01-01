@@ -24,6 +24,10 @@ import {
   type IslandGoal,
 } from "./island-goals";
 import { splitRecords } from "./records";
+import type { PowerBill } from "../contracts/electricity";
+import type { ActionReceipt } from "../contracts/ports";
+import type { ResourceSelection } from "../contracts/resource-window";
+import { observeResource } from "./resource-window";
 import { native, start } from "./library";
 import { gardenWorld } from "./living/garden-world";
 import { sharedMarket } from "./living/shared-market";
@@ -260,6 +264,25 @@ export class Game {
   playset?: import("../contracts/playset").Playset;
   private lastSpeak = 0;
   private revision = 0;
+  private observation?: ReturnType<typeof observeResource>;
+  private endObservation() {
+    this.observation?.stop();
+    this.observation = undefined;
+  }
+  // A local read handle. Nothing is recorded until a caller opens one.
+  watchResource(target: ResourceSelection) {
+    if (this.switching || this.overviewAt || this.status !== "ready") throw Error("请先打开当前小岛。");
+    const handle = observeResource(this.w, this.library, target);
+    this.endObservation();
+    this.observation = handle;
+    return {
+      snapshot: (through?: number) => handle.snapshot(this.w, through),
+      current: (stamp: Parameters<typeof handle.current>[1]) => handle.current(this.w, stamp),
+      stop: () => {
+        if (handle === this.observation) this.endObservation();
+      },
+    };
+  }
   private next = 0;
   private runner = new Runner();
   private signals = new Set<() => void>();
@@ -436,6 +459,7 @@ export class Game {
   ) {
     if (this.switching) return;
     this.switching = true;
+    this.endObservation();
     this.revision++;
     try {
       this.abortAll();
@@ -838,6 +862,7 @@ export class Game {
     }
   }
   restore(p: Snapshot) {
+    this.endObservation();
     this.abortAll();
     this.runner.reset();
     this.revision++;
@@ -962,7 +987,25 @@ export class Game {
           this.repair.running
         )
           break;
-        const outcome = advance(w, this.library, reports, this.repair.lawFailure);
+        const bills: PowerBill[] | undefined = this.observation ? [] : undefined;
+        const actions: ActionReceipt[] | undefined = this.observation ? [] : undefined;
+        const outcome = advance(
+          w,
+          this.library,
+          reports,
+          this.repair.lawFailure,
+          undefined,
+          actions ? { actions } : undefined,
+          bills,
+        );
+        if (this.observation) {
+          try {
+            if (!this.observation.record(w, before, bills?.[0], actions)) this.endObservation();
+          } catch {
+            // An invalid optional reading cannot undo or interrupt a completed minute.
+            this.endObservation();
+          }
+        }
         if (outcome && !this.stepTo) {
           if (this.selected && !one(w, this.selected)) {
             if (this.tab === "overview") this.selected = undefined;
@@ -1102,6 +1145,7 @@ export class Game {
   touch(id: string) {
     const e = one(this.w, id);
     if (!e) return;
+    this.endObservation();
     this.revision++;
     e.touched = this.w.minute;
     this.stage?.flash(id);
@@ -1178,6 +1222,7 @@ export class Game {
     const changes = work.laws.length + work.ops.length;
     const pin = changes ? store.capture(this.book, "之前 · " + requestText.slice(0, 70)) : undefined;
     this.revision++;
+    this.endObservation();
     this.book.world = snapshot;
     const observing = tracking(this.book.goal);
     afterGoalEdit(this.book.goal, snapshot, prior.minute, work.ops);
