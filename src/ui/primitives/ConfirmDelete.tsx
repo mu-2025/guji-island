@@ -12,13 +12,14 @@ type Props = {
   cancelLabel: string;
   confirmLabel: string;
   confirmName?: string;
+  guardOpeningTap?: boolean;
   failure: string;
   onConfirm: () => Promise<void>;
   onClose: (completed: boolean) => void;
 };
 
 export function ConfirmDelete({
-  title, children, cancelLabel, confirmLabel, confirmName, failure, onConfirm, onClose,
+  title, children, cancelLabel, confirmLabel, confirmName, guardOpeningTap = false, failure, onConfirm, onClose,
 }: Props) {
   const skin = useSkin();
   const id = useId();
@@ -28,6 +29,13 @@ export function ConfirmDelete({
   const touchStart = useRef<number | null>(null);
   const [phase, setPhase] = useState<"ask" | "busy" | "failed">("ask");
   const busy = phase === "busy";
+  // Touchscreens can deliver two distinct single clicks across the dialog boundary.
+  const [arming, setArming] = useState(guardOpeningTap);
+  useLayoutEffect(() => {
+    if (!guardOpeningTap) return;
+    const timer = window.setTimeout(() => setArming(false), 550);
+    return () => window.clearTimeout(timer);
+  }, [guardOpeningTap]);
 
   useLayoutEffect(() => {
     const node = modal.current!;
@@ -43,7 +51,7 @@ export function ConfirmDelete({
   }
   async function submit() {
     // A second activation can arrive before React paints the disabled state.
-    if (locked.current) return;
+    if (arming || locked.current) return;
     locked.current = true;
     setPhase("busy");
     try {
@@ -61,8 +69,15 @@ export function ConfirmDelete({
       ref={modal}
       data-skin={skin}
       className="repair confirm-delete"
+      data-guard={guardOpeningTap || undefined}
       aria-labelledby={id}
       aria-describedby={id + "-detail"}
+      onClick={(event) => {
+        if (!guardOpeningTap || event.target !== event.currentTarget) return;
+        const r = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < r.left || event.clientX > r.right ||
+            event.clientY < r.top || event.clientY > r.bottom) dismiss();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -102,7 +117,7 @@ export function ConfirmDelete({
         <SettingsButton
           variant="danger"
           aria-label={busy ? undefined : confirmName}
-          disabled={busy}
+          disabled={busy || arming}
           onClick={() => void submit()}
         >
           {busy ? "处理中…" : confirmLabel}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
@@ -125,14 +125,31 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
   const saved = profiles.find((p) => p.uid === uid);
   const [address, setAddress] = useState(service.endpoint);
   const [changed, setChanged] = useState(false);
+  const save = useRef<HTMLButtonElement>(null);
+  function reviewScope() {
+    const button = save.current;
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "end" });
+  }
   const reuse = !changed && saved?.available && saved.remembered ? saved.uid : "";
   return (
     <form
       className="ai-form"
       method="post"
       autoComplete="off"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+        if (e.repeat || e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          if (!e.repeat) reviewScope();
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault();
+        if ((e.nativeEvent as SubmitEvent).submitter !== save.current) {
+          reviewScope();
+          return;
+        }
         const data = new FormData(e.currentTarget);
         const key = String(data.get("key") ?? "").trim();
         void run(async () => {
@@ -221,7 +238,7 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
             <Trash2 size={18} />
           </button>
         )}
-        <button className="sheet-action" aria-describedby="provider-scope" disabled={locked}>
+        <button type="submit" ref={save} className="sheet-action" aria-describedby="provider-scope" disabled={locked}>
           保存并启用
         </button>
       </div>

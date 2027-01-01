@@ -15,12 +15,39 @@ async (page) => {
   const text = await dialog.innerText();
   for (const word of ["无法恢复", "一起删除", "仍会保留", "删除后", "快照", "录音", "备份", "记住的事"])
     check(text.includes(word), "Missing deletion scope " + word);
+  await page.setViewportSize({ width: 594, height: 368 });
+  await page.waitForTimeout(350);
+  check(await dialog.locator(".repair-content").evaluate((e) => e.scrollHeight <= e.clientHeight + 1),
+    "Default island consequences should fit on short landscape");
   await page.keyboard.press("Escape");
   await b("删除当前世界").waitFor();
   await close.click();
   if (await b("AI 配置").isVisible()) {
     await b("AI 配置").click();
+    await page.setViewportSize({ width: 594, height: 368 });
+    await b("自定义服务商").click();
+    await dialog.locator("[name=endpoint]").fill("https://preview.invalid/v1");
+    await dialog.locator("[name=key]").fill("synthetic");
+    const model = dialog.locator("[name=model]");
+    await model.fill("test-only");
+    await model.press("Enter");
+    await page.waitForTimeout(350);
+    const save = b("保存并启用");
+    check(await save.isVisible() && await save.evaluate((el) => {
+      const hint = document.querySelector("#provider-scope").getBoundingClientRect();
+      const pane = el.closest("dialog").getBoundingClientRect();
+      return document.activeElement === el && hint.top >= el.closest("dialog").querySelector(".sheet-heading").getBoundingClientRect().bottom && el.getBoundingClientRect().bottom <= pane.bottom;
+    }), "Implicit submit bypassed disclosure");
+    await b("关闭").click();
+    await b("AI 配置").click();
+    check(!await b("preview.invalid").count(), "Cancelled provider was persisted");
     await b("OpenAI").click();
+    await dialog.locator("[name=key]").fill("synthetic");
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    check(await save.isVisible() && await save.evaluate((el) => el === document.activeElement),
+      "Held Enter activated a preset");
     const notice = await dialog.innerText();
     check(["计费", "指令", "场景", "对话", "代码", "修复"].every((word) => notice.includes(word)), "Provider costs");
     await b("关闭").click();
