@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Boxes,
   ChartLine,
+  ChevronDown,
   Cherry,
   ShieldCheck,
   Check,
@@ -153,17 +154,20 @@ function AnalysisSheet({
           {choices.length === 1 ? (
             <b>{choice.label}</b>
           ) : (
-            <select
-              value={index}
-              aria-label="观察哪项资源"
-              onChange={(event) => select(Number(event.target.value))}
-            >
-              {choices.map((c, i) => (
-                <option key={i} value={i}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <div className="resource-pick">
+              <select
+                value={index}
+                aria-label="观察哪项资源"
+                onChange={(event) => select(Number(event.target.value))}
+              >
+                {choices.map((c, i) => (
+                  <option key={i} value={i}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={18} aria-hidden="true" />
+            </div>
           )}
         </div>
         <Reading key={index} g={g} choice={choice} close={close} edit={edit} />
@@ -347,15 +351,20 @@ function Saved({
     return <p role="alert">本岛目标已变，请关闭后重新查看。</p>;
   const due = when(goal.start, goal.due);
   const rows = goalRows(g.w, goal);
+  const outcome =
+    rows.length === 1
+      ? rows[0].met
+        ? "已达标"
+        : (shortfall(rows[0].item, rows[0].value) ?? "未达标")
+      : rows.every((row) => row.met)
+        ? "全部达标"
+        : "达成 " + rows.filter((row) => row.met).length + "/" + rows.length;
   return (
     <div className="resource-layout">
       <div className="resource-comparison" role="status">
         <b>
           {goal.result
-            ? due +
-              (rows.every((r) => r.met)
-                ? " · 全部达标"
-                : " · 实际达成 " + rows.filter((r) => r.met).length + "/" + rows.length)
+            ? due + " 实测 · " + outcome
             : g.speed
               ? "正在观察 · " + clock(g.w.minute)
               : "已保存冷藏法则"}

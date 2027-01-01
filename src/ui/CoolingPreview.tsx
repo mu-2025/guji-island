@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import type { Game } from "../engine/game";
 import { previewRelation, type Ready } from "../engine/relations";
 import { futureClock } from "../engine/edit-forecast";
@@ -51,12 +51,19 @@ function Comparison({ g, target, count, due, commit }: Props & { count: number }
   const rows = result.goals;
   if (result.until !== due || !rows?.length)
     return <p role="alert">没有得到目标时刻的读数，请重新观察。</p>;
+  const status =
+    rows.length === 1
+      ? rows[0].afterMet
+        ? "预计达标"
+        : (rows[0].gap ?? "预计未达标")
+      : rows.every((row) => row.afterMet)
+        ? "全部达标"
+        : "有目标未达成";
   return (
     <>
       <div className="resource-comparison" aria-live="polite">
         <b>
-          {futureClock(first.from, due)} 预演 ·{" "}
-          {rows.every((row) => row.afterMet) ? "全部达标" : "有目标未达成"}
+          {futureClock(first.from, due)} 预演 · {status}
         </b>
         {rows.map((row, i) => (
           <div key={i}>
@@ -118,13 +125,20 @@ export function CoolingPreview(props: Props) {
     <div className="resource-layout">
       <label className="resource-duration">
         优先冷藏多久？
-        <select aria-label="优先冷藏时长" value={count} onChange={(e) => change(Number(e.target.value))}>
-          {Array.from({ length: props.due - props.g.w.minute }, (_, i) => (
-            <option value={i + 1} key={i}>
-              {i + 1} 分钟
-            </option>
-          ))}
-        </select>
+        <span className="resource-pick">
+          <select
+            aria-label="优先冷藏时长"
+            value={count}
+            onChange={(e) => change(Number(e.target.value))}
+          >
+            {Array.from({ length: props.due - props.g.w.minute }, (_, i) => (
+              <option value={i + 1} key={i}>
+                {i + 1} 分钟
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={18} aria-hidden="true" />
+        </span>
       </label>
       <Comparison key={count} {...props} count={count} />
       <div className="resource-links">

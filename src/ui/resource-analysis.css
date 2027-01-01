@@ -79,11 +79,28 @@
   place-items: center;
   color: var(--teal);
 }
-.resource-sheet select {
+.resource-pick {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.resource-pick svg {
+  position: absolute;
+  pointer-events: none;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--teal);
+}
+.resource-sheet .resource-pick select {
+  appearance: none;
+  cursor: pointer;
+
   color: var(--ink);
   font: inherit;
   font-weight: 650;
-  padding: 7px 10px;
+  padding: 7px 36px 7px 10px;
   border: 1px solid #bfdbd0;
   min-width: 0;
   max-width: 100%;
@@ -91,6 +108,7 @@
   border-radius: 12px;
   background: white;
 }
+.resource-subject .resource-pick,
 .resource-subject select {
   flex: 1;
 }

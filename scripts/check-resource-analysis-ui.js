@@ -153,8 +153,18 @@ async (page) => {
     await b("试试优先冷藏", sheet).click();
     const duration = sheet.getByLabel("优先冷藏时长");
     const projected = sheet.locator(".resource-comparison");
+    check(await sheet.locator(".resource-pick svg").isVisible(), "missing duration indicator");
     await b("确认优先冷藏 1 分钟", sheet).waitFor();
     check((await projected.innerText()).includes("91%"), "first preview");
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [844, 390],
+    ]) {
+      await resize(width, height);
+      await fits();
+    }
+    await resize(1440, 900);
     await duration.selectOption("4");
     await b("确认优先冷藏 4 分钟", sheet).waitFor();
     const comparison = await projected.innerText();
