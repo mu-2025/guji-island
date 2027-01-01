@@ -7,7 +7,7 @@ type Exchange = Pick<ReplyTo, "request" | "answer">;
 // start marker exists only on this page and is never a wire or archive entry.
 export type Reply = ReplyTo | { newTopic: true; selected?: never };
 export const quoteOf = (reply?: Reply) => (reply && "request" in reply ? reply : undefined);
-type Dialogue = {
+export type Dialogue = {
   connectionId?: number;
   used: number;
   isolated: boolean;
@@ -29,9 +29,13 @@ export function setDialogue(quote: Reply, enabled: boolean, connectionId?: numbe
 export function newTopic(previous: Reply): Reply | undefined {
   const session = dialogue(previous);
   if (!session) return;
-  const next: Reply = { newTopic: true };
   sessions.delete(previous);
-  sessions.set(next, { connectionId: session.connectionId, used: session.used, isolated: true, earlier: [] });
+  return emptyTopic(session.used, session.connectionId);
+}
+
+export function emptyTopic(used: number, connectionId?: number): Reply {
+  const next: Reply = { newTopic: true };
+  sessions.set(next, { connectionId, used, isolated: true, earlier: [] });
   return next;
 }
 
@@ -74,7 +78,7 @@ export function askAboutTopic(reply: Reply, text: string, selectedName?: string)
 
 // A correction we cannot resolve clears the choice. An unrelated question
 // (for example "Why is Nest orange?") leaves it alone.
-function colorMention(request: string) {
+export function colorMention(request: string) {
   const line = request
     .trim()
     .toLowerCase()

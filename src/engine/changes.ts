@@ -4,7 +4,7 @@ import { applyFitting } from "./living/fittings";
 import { applyHoist } from "./living/hoist";
 import { fieldKey } from "./living/cultivation";
 import { bindOrder, interrupt, receipt } from "./outcomes";
-import { paintIssue } from "./colors";
+import { cottage, lighter, paintIssue } from "./colors";
 import { cancelHunt, startHunt } from "./living/hunt";
 import { findSite } from "./living/blueprint";
 import { groupSites, poseFor, travelMode } from "./living/groups";
@@ -440,7 +440,17 @@ export function edit(w: World, lib: Library, work: Work, request: string) {
     const op = work.ops[0];
     if (work.ops.length !== 1 || op.op !== "change" || typeof op.data?.color !== "string")
       throw Error("请指定一个物件和一种颜色。");
-    const problem = paintIssue(one(w, op.id), op.data.color);
+    const target = one(w, op.id);
+    if (
+      work.paint === "brighter" &&
+      (!target ||
+        !cottage(target) ||
+        lighter(target.data.color) !== op.data.color ||
+        Object.keys(op.data).length !== 1 ||
+        work.proposal)
+    )
+      throw Error("无法确认要调亮的屋顶。");
+    const problem = paintIssue(target, op.data.color);
     if (problem) throw Error(problem);
   }
   const restoreSupply = holdPower(w, w.circuit);

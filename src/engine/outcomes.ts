@@ -172,7 +172,7 @@ export function receipt(
   // actual color again after world effects have been reapplied.
   if (work.paint) {
     const op = work.ops[0];
-    return paintResult(one(w, op.id), String(op.data?.color));
+    return paintResult(one(w, op.id), String(op.data?.color), work.paint === "brighter");
   }
   if (!work.proposal && work.ops[0]?.op === "hunt") return result("queued", work.en, work.cn);
   if (!work.proposal) return;

@@ -222,7 +222,7 @@ export type ReplyTo = {
 };
 export type Work = {
   // Set locally for a single, checked palette change. Never read from the proposal.
-  paint?: true;
+  paint?: true | "brighter";
   proposal?: { selected?: string; chatReply?: boolean };
   progress?: [number, number][];
   keepPaused?: string;

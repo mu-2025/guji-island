@@ -67,7 +67,7 @@ class PrivacyTests(unittest.TestCase):
         self.origin = f"http://127.0.0.1:{guji_island.PORT}"
 
     def request(
-        self, path="/imagine", *, origin=None, audio=b"", text="Bring the mist."
+        self, path="/imagine", *, origin=None, audio=b"", text="Bring the mist.", instance=None
     ):
         with closing(
             http.client.HTTPConnection("127.0.0.1", guji_island.PORT, timeout=5)
@@ -83,6 +83,8 @@ class PrivacyTests(unittest.TestCase):
                     "Content-Type": "application/json",
                     "Origin": origin or self.origin,
                 }
+                if instance is not None:
+                    headers["X-Guji-Instance"] = instance
                 conn.request("POST", path, json.dumps(payload), headers)
             else:
                 conn.request("GET", path)
@@ -101,6 +103,18 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(self.request("/.env"), 404)
         self.assertNotIn("test-model", str(self.request("/status")))
         self.assertEqual(self.api.calls, [])
+
+    def test_replacement_process_refuses_previous_page_before_dispatch(self):
+        providers.PROVIDER = "chat"
+        instance = self.request("/status").get("creationInstance")
+        self.assertIsInstance(instance, str)
+        self.assertEqual(self.request("/status")["creationInstance"], instance)
+        self.assertEqual(self.request(instance="previous"), 409)
+        self.assertEqual(self.api.calls, [])
+        self.assertTrue(self.request(instance=instance)["done"])
+        self.assertEqual(len(self.api.calls), 1)
+        self.assertNotIn(instance, str(self.api.calls))
+        self.assertTrue(self.request()["done"])  # Existing clients
 
     def test_voice_requires_separate_opt_in(self):
         providers.PROVIDER = "chat"

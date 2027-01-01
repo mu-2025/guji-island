@@ -178,6 +178,7 @@ function App() {
         else if (g.tab || g.moving) g.panel();
         else if (editing) setEditing(false);
         else if (g.replyTo) g.cancelReply();
+        else if (g.follow.active || g.follow.offer) g.follow.exit();
         else g.select();
         g.notify();
         return;

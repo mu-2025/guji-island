@@ -33,7 +33,7 @@ import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
 import { bindOrder, confirmationOnly, staleConfirmation } from "./outcomes";
 import { command, mealCommand, playback, quick } from "../bridge/fast";
-import { hear } from "../bridge/protocol";
+import { StudioChanged, hear } from "../bridge/protocol";
 import { blank, parse } from "./proposal";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
 import { message, type FailedFrame } from "../repair/types";
@@ -52,6 +52,8 @@ import {
 } from "./types";
 
 import type { Game } from "./game";
+import { checkRoute, progressQuestion } from "./progress";
+import { brightenRequest, FollowUp } from "./follow";
 type Offer = {
   item: World["archive"][number];
   quote?: ReplyTo;
@@ -83,7 +85,10 @@ export type Task = {
   removal?: { names: string[]; proceed: () => void };
 };
 export class CreationQueue {
-  constructor(private game: Game) {}
+  readonly follow: FollowUp;
+  constructor(private game: Game) {
+    this.follow = new FollowUp(game);
+  }
   // One live capacity question, bound to the committed entry and its first
   // quote. No token in backups, the wire format or a retry draft.
   private offer?: Offer;
@@ -93,6 +98,7 @@ export class CreationQueue {
   // Going home unmounts the composer but keeps the same Game instance.
   // End pending replies without cancelling unrelated creations.
   leaveReplies = () => {
+    this.follow.clear();
     const g = this.game;
     this.clearOffer();
     if (g.replyTo || g.failed?.replyTo) {
@@ -192,6 +198,7 @@ export class CreationQueue {
       if (session.choice?.text === g.draft.trim()) session.choice.keep = true;
     } else {
       this.clearOffer();
+      this.follow.clear();
       g.replyTo = newTopic(reply);
       g.selected = undefined;
       g.failed = undefined;
@@ -301,6 +308,26 @@ export class CreationQueue {
       this.game.toast("正在切换世界。");
       return;
     }
+    if (this.follow.offer) this.follow.clear();
+    if (audio && this.follow.active)
+      return this.game.warn("请先打字继续这个目标，或结束连聊后再用原声创作。");
+    if (!work && !audio && !replyTo && this.follow.active) {
+      const control = !/[?？]/.test(text) && command(text) !== "continue" && playback(command(text));
+      if (control) {
+        this.control(control);
+        if (!source?.dictated) this.game.draftText("");
+        return;
+      }
+      if (this.follow.handle(text, source?.connectionId, source?.dictated)) return;
+    }
+    if (!work && !audio && progressQuestion(text) && /^(?:are|is|did|has)\b/i.test(text))
+      return this.game.warn("请在「对话」中跟进一条行动，或查看已经完成的记录。");
+    if (session && !work && !audio && /^(?:please )?(?:walk|go|run|move|deliver|bring|carry)\b/i.test(text)) {
+      const goal=bindOrder(this.game.w,this.game.library,text,replyTo?.selected);
+      if (goal && "status" in goal) return this.game.warn(goal.cn);
+    }
+    if (!work && !audio && brightenRequest(text))
+      return this.game.warn("请先在连续对话里改好一座小屋的屋顶，再说 Make it brighter.");
     if (!work && !audio && roofRequest(text) && (!session || this.game.replyTo !== replyTo)) {
       this.game.warn("请先在连续对话里说一种颜色，或选中小屋后直接说 Paint it teal.");
       return;
@@ -318,6 +345,10 @@ export class CreationQueue {
         if (/^new\s+topic[.!。！]*$/i.test(text)) {
           this.chooseTopic("new");
           if (!source?.dictated) g.draftText("");
+          return;
+        }
+        if (quote && roofRequest(text) && chosenColor(quote) && this.follow.askHouse(quote)) {
+          this.clearOffer();
           return;
         }
         if (session.isolated && !chosenColor(quote) && (roofRequest(text) || colorQuestion(text)))
@@ -606,6 +637,8 @@ export class CreationQueue {
         work.proposal.chatReply = scope?.kind === "chat" || !!offerId;
       }
       const binding = work.proposal && bindOrder(snapshot, this.game.library, title, j.selected);
+      const tracking = binding && dialogue(j.replyTo) && scope?.kind === "creative";
+      if (tracking) checkRoute(snapshot, this.game.library, work, binding);
       work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
       if (!modeling) {
         await installDesigns(work, this.game.library, snapshot);
@@ -619,6 +652,7 @@ export class CreationQueue {
       }
       reuse(this.game.w, work, this.game.recipes);
       if (scope && work.proposal) checkWrites(scope, work);
+      if (tracking) checkRoute(snapshot, this.game.library, work, binding);
       signal.throwIfAborted();
       let lib = inspectWork(work, this.game.library);
       if (!work.coach && !modeling && !j.work) work.coach = shortForm(work, this.game.w, lib, title);
@@ -675,6 +709,11 @@ export class CreationQueue {
         }
         if (binding && !("status" in binding)) {
           const now = bindOrder(this.game.w, this.game.library, title, j.selected);
+          if (tracking) {
+            checkRoute(this.game.w, this.game.library, work, binding);
+            if (![binding.actor,binding.target].every(id=>live.has(one(this.game.w,id)!)))
+              throw new Refused("行动者或目标已改变，请重新选择。");
+          }
           if (
             !now ||
             "status" in now ||
@@ -786,7 +825,9 @@ export class CreationQueue {
         work.replyOnly = { selected: j.selected, original: quote?.original };
       work.via = repaired ? "AI 自动修复" : modeling ? "AI 创作" : "本机复用";
       work.seconds = (performance.now() - j.start) / 1000;
-      this.game.commit(work, title, lib, !j.recovery, j.keepClip ? j.audio : undefined);
+      const affected = this.game.commit(work, title, lib, !j.recovery, j.keepClip ? j.audio : undefined);
+      if (!this.game.atHome && !this.game.replyTo && !this.game.queue.length && !j.audio)
+        this.follow.track(j.replyTo, work, affected);
       // Follow the committed answer, never an unverified proposal. Do not
       // replace a different reply or target selected while the request ran.
       const g = this.game;
@@ -821,7 +862,7 @@ export class CreationQueue {
       ) {
         const next = g.quote(last);
         if (continueDialogue(j.replyTo, next)) g.replyTo = next;
-        else g.toast("这段连聊已结束，点「回复」可继续。");
+        else this.follow.finish(j.replyTo,next);
       }
       if (modeling && models.length && !repaired)
         this.recent.set(this.game.w, {
@@ -841,6 +882,16 @@ export class CreationQueue {
     } catch (e) {
       dropDrafts();
       if (!signal.aborted) {
+        if (e instanceof StudioChanged) {
+          const g = this.game;
+          this.clearOffer();
+          g.retain("");
+          g.failed = undefined;
+          g.cancelReply();
+          if (!g.draft && !j.voice && !j.replace) g.draftText(j.text);
+          g.warn(e.message);
+          return;
+        }
         if (dialogue(j.replyTo) && !this.currentReply(j)) {
           this.game.retain("");
           // Don't cover a newer conversation with an old error. Otherwise
@@ -900,6 +951,7 @@ export class CreationQueue {
     this.game.toast(j.recovery ? "已取消动画修复。" : "已取消这次创作。");
   };
   abortAll = () => {
+    this.follow.clear();
     this.clearOffer();
     this.recent.delete(this.game.w);
     this.game.active?.abort.abort();

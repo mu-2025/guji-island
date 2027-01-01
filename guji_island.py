@@ -5,6 +5,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import select
 import socket
 import sys
@@ -23,6 +24,8 @@ LIMIT = providers.LIMITS
 PORT = int(os.environ.get("GENESIS_PORT", "4398"))
 LOCAL = (ROOT / "speech/weights.npz").exists() and sys.prefix != sys.base_prefix
 slots = BoundedSemaphore(1)
+# Page binding only, not a credential. Never sent to a model.
+INSTANCE = secrets.token_hex(16)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -77,6 +80,7 @@ class Handler(BaseHTTPRequestHandler):
                     if narrator.neural.available
                     else ("macOS" if sys.platform == "darwin" else None),
                     release="studio-2",
+                    creationInstance=INSTANCE,
                 )
             )
         if not re.fullmatch(r"/((index.html|guji.png|icon.png)|assets/[\w.-]+)?", path):
@@ -98,6 +102,8 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("X-Genesis") != "world-v1"
         ):
             return self.send_error(403)
+        if self.path == "/imagine" and self.headers.get("X-Guji-Instance", INSTANCE) != INSTANCE:
+            return self.send_error(409)
         if self.path.startswith(dictation.ROOT + "/"):
             return dictation.handle(self)
         if self.path not in ("/imagine", "/voice", "/english", "/speak"):

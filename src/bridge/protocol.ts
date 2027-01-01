@@ -224,6 +224,29 @@ export function requestModelFix(
   return streamCreation(text, { repair }, signal, () => {});
 }
 
+// One label per loaded page, never per player. A browser reconnect or
+// remount must not silently adopt a replacement process at the same URL.
+let observing = false;
+let instance: string | null | undefined;
+export class StudioChanged extends Error {
+  constructor() {
+    super("本机创作服务已更换。请重新打开小岛，确认服务后再说。");
+  }
+}
+export async function studioStatus(signal?: AbortSignal) {
+  observing = true;
+  const response = await fetch("/status", { signal, cache: "no-store" });
+  if (!response.ok) throw Error("无法核对本机创作服务。");
+  const info = await response.json();
+  signal?.throwIfAborted();
+  const label = info.creationInstance ?? null;
+  if (label !== null && (typeof label !== "string" || !/^[a-f0-9]{32}$/.test(label)))
+    throw Error("无法核对本机创作服务。");
+  if (instance !== undefined && instance !== label) throw new StudioChanged();
+  instance = label;
+  return info;
+}
+
 async function streamCreation(
   text: string,
   world: object,
@@ -231,12 +254,20 @@ async function streamCreation(
   progress: (n: number, h: string, preview: string) => void,
   audio?: string,
 ) {
+  // No request body on the preflight. The Python handler also checks the
+  // header if a restart happens between this check and the POST.
+  if (observing) await studioStatus(signal);
   const r = await fetch("/imagine", {
     method: "POST",
-    headers: { "X-Genesis": "world-v1", "Content-Type": "application/json" },
+    headers: {
+      "X-Genesis": "world-v1",
+      "Content-Type": "application/json",
+      ...(instance ? { "X-Guji-Instance": instance } : {}),
+    },
     signal,
     body: JSON.stringify({ text, world, audio }),
   });
+  if (r.status === 409) throw new StudioChanged();
   if (!r.ok || !r.body)
     throw Error(
       r.status === 429
