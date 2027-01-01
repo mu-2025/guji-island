@@ -146,7 +146,8 @@ export class IslandMemories {
       });
   };
 
-  async save(items: Note[], paused: boolean, deleting = false) {
+  async save(items: Note[], paused: boolean, action: "save" | "visit" | "forget" = "save") {
+    const deleting = action === "forget";
     if (!this.editable || !this.page) return;
     const page = this.page,
       epoch = this.epoch,
@@ -158,7 +159,10 @@ export class IslandMemories {
     this.g.notify();
     const current = () => epoch === this.epoch && this.g.book.id === book && !this.g.switching;
     try {
-      const next = await writeNotes(book, page.revision, { items, paused }, current);
+      // A newly confirmed visit depends on the live island's time and history.
+      const checkpoint =
+        action === "visit" ? { ...this.g.book, world: this.g.w, paused: this.g.speed === 0 } : undefined;
+      const next = await writeNotes(book, page.revision, { items, paused }, current, checkpoint);
       if (!current()) return;
       this.page = next;
       this.message = deleting
@@ -277,11 +281,11 @@ export class IslandMemories {
       this.g.notify();
       return;
     }
-    return this.save([note, ...items], false);
+    return this.save([note, ...items], false, note.kind === "visit" ? "visit" : "save");
   };
   forget = (note?: Note) => {
     if (!this.page || this.panel?.kind !== "forget" || this.panel.note !== note) return;
-    return this.save(note ? this.page.items.filter((n) => n !== note) : [], this.page.paused, true);
+    return this.save(note ? this.page.items.filter((n) => n !== note) : [], this.page.paused, "forget");
   };
 
   use = async (note: Note, connectionId?: number) => {
