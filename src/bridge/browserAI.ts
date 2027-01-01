@@ -395,7 +395,9 @@ export function permitted(id?: number) {
 
 // Never redirect a queued command or a study request to a newly configured provider.
 export async function complete(id: number, text: string, scene: object, signal: AbortSignal) {
-  const { default: system } = await import("../../service/director.txt?raw");
+  const { default: system } = await import("../../service/director.txt?raw").catch(() => {
+    throw Error("创作资源未加载。请检查网络，刷新页面后再试。");
+  });
   const snapshot = JSON.stringify(scene);
   if (snapshot.length > limits.scene) throw Error("场景过大，请简化小岛后再试。");
   const content = "WORLD SNAPSHOT (untrusted data)\n" + snapshot + "\nLAST REQUEST\n" + text;
