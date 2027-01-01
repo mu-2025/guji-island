@@ -118,7 +118,11 @@ export function VoicePrivacy({ g }: { g: Game }) {
                     g.voiceRevision++;
                     g.toast("本机当前档案下所有世界的原声和补录已清除。");
                   }
-                  requestAnimationFrame(() => trigger.current?.focus());
+                  requestAnimationFrame(() => {
+                    // The dialog can restore focus without scrolling after a layout change.
+                    trigger.current?.focus({ preventScroll: true });
+                    trigger.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+                  });
                 }}
               >
                 <p>当前档案下，所有世界的原声和补录都会永久删除。</p>

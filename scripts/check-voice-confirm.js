@@ -45,6 +45,22 @@ async (page) => {
   await keep.press("Enter");
   check(await focused(trigger), "Cancel lost trigger");
   await trigger.press("Enter");
+  try {
+    for (const [width, height] of [[1440, 900], [375, 834], [360, 640]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(350);
+    }
+    await keep.click();
+    await page.waitForTimeout(300);
+    check(await trigger.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.activeElement === el && r.y >= 0 && r.bottom <= innerHeight &&
+        el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), "Cancel returned focus outside the visible panel");
+  } finally {
+    if (initial) await page.setViewportSize(initial);
+  }
+  await trigger.press("Enter");
   await page.keyboard.press("Escape");
   check((await count()) === 0 && await focused(trigger), "Escape must cancel");
   await trigger.click();
