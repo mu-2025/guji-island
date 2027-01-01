@@ -13,10 +13,12 @@ export function RelationEditor({
   project,
   submit,
   pause,
+  beforeEditor,
 }: {
   world: World;
   project?: (plan: Ready) => Comparison;
   pause?: () => void;
+  beforeEditor?: (edit?: () => void) => React.ReactNode;
   submit: (label: string, op: Change) => boolean | void;
 }) {
   const [open, show] = useState(false);
@@ -70,19 +72,19 @@ export function RelationEditor({
     const name = src[1] + " → " + dest[1];
     submit(name, { op: type === "once" ? "task" : "relate", name, control });
   }
+  const launch =
+    pause && (endpoints(world, "lit").length > 0 || endpoints(world, "chilled").length > 0)
+      ? () => {
+          pause();
+          setUndo([]);
+          show(true);
+        }
+      : undefined;
   return (
     <>
-      {pause && (endpoints(world, "lit").length > 0 || endpoints(world, "chilled").length > 0) && (
-        <Button
-          wide
-          variant="pale"
-          className="open-relations"
-          onClick={() => {
-            pause();
-            setUndo([]);
-            show(true);
-          }}
-        >
+      {beforeEditor?.(launch)}
+      {launch && (
+        <Button wide variant="pale" className="open-relations" onClick={launch}>
           编辑照明和冷藏法则
         </Button>
       )}

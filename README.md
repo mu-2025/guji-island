@@ -40,7 +40,7 @@
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | 用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时内的目标](docs/world-service.md#在岛上预演法则)，对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
-| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问不改岛，换题不带旧问答](docs/world-service.md#连续对话)。[追问五次后可选择继续](docs/world-service.md#另开一段)。核对改色结果后能[接着调亮屋顶](docs/world-service.md#接着改屋顶)，[跟进行动](docs/world-service.md#跟进行动)时看实际位置与库存。可主动[保存、纠正或忘掉本岛记忆](docs/world-service.md#咕叽记住的事)。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，或用[本机资源记录](docs/world-service.md#本机资源记录)核对变化与直接原因。[给小岛定目标](docs/world-service.md#给小岛定目标)，预演[传动对三项目标的影响](docs/world-service.md#最后两份电)，从同一起点重试并比较两次结果 | P2 可执行 |
+| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问不改岛，换题不带旧问答](docs/world-service.md#连续对话)。[追问五次后可选择继续](docs/world-service.md#另开一段)。核对改色结果后能[接着调亮屋顶](docs/world-service.md#接着改屋顶)，[跟进行动](docs/world-service.md#跟进行动)时看实际位置与库存。可主动[保存、纠正或忘掉本岛记忆](docs/world-service.md#咕叽记住的事)。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，在[资源分析](docs/world-service.md#游戏内资源分析)里查看[本机记录](docs/world-service.md#本机资源记录)与直接原因，按需接入单次分析。[给小岛定目标](docs/world-service.md#给小岛定目标)，预演[传动对三项目标的影响](docs/world-service.md#最后两份电)，从同一起点重试并比较两次结果 | P2 可执行 |
 
 **门灯亮了，不代表小熊已经到家。** 即使附近没有小屋，灯也会按规则亮起。小熊只有真的走到小屋旁，引擎才会报告到达。
 

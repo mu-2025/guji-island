@@ -1,0 +1,323 @@
+.island-sheet:has(.resource-sheet) {
+  --sheet-height: 92dvh;
+  width: min(456px, calc(100% - var(--left) - var(--right) - 24px));
+  max-height: min(var(--sheet-height), calc(100dvh - var(--top) - var(--bottom) - 18px));
+  scrollbar-width: thin;
+}
+.resource-sheet {
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.resource-sheet :is(.resource-layout, .resource-reading, .resource-tools) {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  align-content: start;
+}
+.resource-sheet > * {
+  min-width: 0;
+}
+.resource-sheet .resource-goal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.resource-goal strong {
+  color: #9d4c16;
+}
+.resource-sheet .resource-record p,
+.resource-sheet .resource-answer p,
+.resource-sheet .resource-consent p,
+.resource-sheet .resource-step p {
+  margin: 0;
+}
+.resource-sheet p {
+  margin: 0;
+  line-height: 1.55;
+}
+.resource-sheet .action {
+  min-height: 44px;
+  font-size: 14px;
+}
+.resource-sheet .resource-plan {
+  font-size: 14px;
+  min-height: 38px;
+  color: var(--teal);
+  background: #f1f6ed;
+}
+.resource-sheet .resource-answer:focus {
+  outline: none;
+}
+.resource-sheet .action:disabled {
+  color: #617c73;
+  background: #e9efea;
+}
+.resource-trigger {
+  margin-top: 7px;
+}
+.resource-subject,
+.resource-kicker,
+.resource-step > div,
+.resource-values,
+.resource-caption,
+.resource-values strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.resource-subject {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.resource-subject > span {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--teal);
+  background: #def2e9;
+}
+.resource-subject select {
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+  padding: 8px;
+  border: 1px solid #bfdbd0;
+  min-width: 0;
+  flex: 1;
+  min-height: 42px;
+  border-radius: 12px;
+  background: white;
+}
+.resource-subject select:focus-visible {
+  outline: 3px solid #159c9e;
+  outline-offset: 2px;
+}
+.resource-chart {
+  background: linear-gradient(115deg, #e8f7eb, #e5f5f1);
+  padding: 13px 16px;
+  border: 1px solid #c3e4d6;
+  border-radius: 18px;
+}
+.resource-values,
+.resource-caption {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.resource-values > div {
+  display: grid;
+  gap: 3px;
+  max-width: 100%;
+}
+.resource-values span,
+.resource-caption span {
+  font-size: 13px;
+  color: #43675f;
+  font-weight: 570;
+}
+.resource-values b {
+  font-size: 28px;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  color: #0c6658;
+}
+.resource-values strong {
+  font-size: 13px;
+  gap: 2px;
+  color: #136f5b;
+}
+.resource-values strong[data-loss="true"],
+.resource-values .resource-forecast :is(span, b) {
+  color: #904618;
+}
+.resource-values .resource-forecast {
+  text-align: right;
+}
+.resource-chart > svg {
+  width: 100%;
+  margin: 7px 0 6px;
+}
+.resource-goal {
+  color: #365d52;
+  font-size: 13px;
+  font-weight: 650;
+  margin-top: -7px;
+}
+.resource-kicker {
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 13px;
+  gap: 6px;
+}
+.resource-record,
+.resource-consent,
+.resource-step,
+.resource-answer {
+  display: grid;
+  gap: 6px;
+}
+.resource-record b {
+  font-weight: 700;
+  font-size: 16px;
+}
+.resource-record details {
+  font-size: 13px;
+}
+.resource-record summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--teal);
+  padding: 5px 0;
+}
+.resource-record ol {
+  margin: 3px 0 6px 6px;
+  padding: 0 0 0 14px;
+  list-style: none;
+  border-left: 2px solid #bfdfcf;
+}
+.resource-record li {
+  position: relative;
+  padding: 1px 0 8px;
+}
+.resource-record li:last-child {
+  padding-bottom: 0;
+}
+.resource-record li:before {
+  content: "";
+  position: absolute;
+  left: -19px;
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4c9984;
+}
+.resource-record li span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.resource-step > div > .action {
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding: 9px 5px;
+}
+.resource-step small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.resource-consent {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  gap: 8px;
+}
+.resource-consent p {
+  font-size: 13px;
+}
+.resource-consent .action {
+  font-size: 15px;
+}
+.resource-answer,
+.resource-sheet .resource-alert,
+.resource-sheet .resource-note {
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: #764513;
+  background: #fff0d1;
+}
+.resource-answer p {
+  color: #66481f;
+}
+.resource-sheet .resource-note {
+  background: #edf1e7;
+  color: var(--ink);
+}
+@media (max-width: 480px), (max-height: 520px) {
+  .island-sheet:has(.resource-sheet) .sheet-heading {
+    padding: 10px 14px 8px 16px;
+  }
+  .island-sheet:has(.resource-sheet) .sheet-heading button {
+    width: 40px;
+    height: 40px;
+  }
+  .island-sheet:has(.resource-sheet) .sheet-body {
+    padding: 0 16px 18px;
+  }
+  .resource-sheet {
+    gap: 11px;
+  }
+  .resource-chart {
+    padding: 12px;
+  }
+  .resource-values b {
+    font-size: 25px;
+  }
+  .resource-step small {
+    line-height: 1.5;
+  }
+}
+@media (max-height: 510px) and (min-width: 640px) {
+  .island-sheet:has(.resource-sheet) {
+    --sheet-height: 96dvh;
+    width: min(756px, calc(100% - var(--left) - var(--right) - 24px));
+  }
+  .island-sheet:has(.resource-sheet) .sheet-heading {
+    padding: 6px 12px 4px 18px;
+  }
+  .resource-sheet {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 7px 18px;
+  }
+  .resource-sheet .resource-layout {
+    display: contents;
+  }
+  .resource-sheet .resource-reading {
+    grid-area: 2/1;
+  }
+  .resource-sheet .resource-tools {
+    grid-area: 1/2/3/3;
+  }
+  .resource-sheet :is(.resource-tools, .resource-reading) {
+    gap: 9px;
+  }
+  .resource-sheet .resource-tools {
+    border-left: 1px solid var(--line);
+    padding-left: 16px;
+  }
+  .resource-chart {
+    padding: 8px 13px;
+  }
+  .resource-chart > svg {
+    margin: 2px 0;
+  }
+  .resource-reading .resource-plan {
+    min-height: 36px;
+    padding: 6px;
+  }
+  .resource-goal {
+    margin-top: 0;
+  }
+  .resource-record,
+  .resource-answer,
+  .resource-consent {
+    gap: 3px;
+  }
+  .resource-answer {
+    padding: 8px 12px;
+  }
+  .resource-consent {
+    padding-top: 7px;
+  }
+  .resource-sheet .resource-kicker,
+  .resource-sheet .resource-tools p {
+    font-size: 13px;
+  }
+}

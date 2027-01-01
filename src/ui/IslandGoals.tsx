@@ -19,12 +19,13 @@ import {
   type IslandGoal,
 } from "../engine/island-goals";
 import { Sheet } from "./Sheet";
+import { ResourceEntry } from "./ResourceAnalysis";
 import { Button } from "./primitives/functional";
 import "./island-goals.css";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : "操作没有完成，请重试。");
 const when = (from: number, due: number) => (dayNo(from) === dayNo(due) ? clock(due) : stamp(due));
-type Props = { g: Game };
+type Props = { g: Game; edit?: () => void };
 
 function GoalForm({ g, close }: Props & { close: () => void }) {
   const [world] = useState(g.w);
@@ -172,7 +173,7 @@ function GoalForm({ g, close }: Props & { close: () => void }) {
   );
 }
 
-function Scorecard({ g, goal }: Props & { goal: IslandGoal }) {
+function Scorecard({ g, goal, edit }: Props & { goal: IslandGoal }) {
   const [intent, ask] = useState<"retry" | "end">();
   const [error, say] = useState("");
   const active = tracking(goal),
@@ -346,6 +347,7 @@ function Scorecard({ g, goal }: Props & { goal: IslandGoal }) {
               {g.speed ? "暂停目标观察" : "观察到 " + when(goal.start, goal.due)}
             </Button>
           )}
+          <ResourceEntry g={g} goal={goal} edit={edit} />
           <div className="goal-row goal-actions">
             <Button variant="pale" onClick={() => confirm("retry")} disabled={g.startingBranch}>
               <GitBranch size={15} />
@@ -362,10 +364,10 @@ function Scorecard({ g, goal }: Props & { goal: IslandGoal }) {
   );
 }
 
-export function IslandGoalPanel({ g, overview = false }: Props & { overview?: boolean }) {
+export function IslandGoalPanel({ g, overview = false, edit }: Props & { overview?: boolean }) {
   const [open, show] = useState(false);
   const goal = g.book.goal;
-  if (goal) return <Scorecard key={goal.origin} goal={goal} g={g} />;
+  if (goal) return <Scorecard key={goal.origin} goal={goal} g={g} edit={edit} />;
   if (overview) return null;
   return (
     <>

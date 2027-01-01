@@ -73,8 +73,8 @@ export function Laws({ g }: { g: Game }) {
           <ArrowRight size={17} />
         </Button>
       )}
-      <IslandGoalPanel g={g} />
       <RelationEditor
+        beforeEditor={(edit) => <IslandGoalPanel g={g} edit={edit} />}
         world={g.w}
         project={(plan) => projectRelation(g.w, g.library, plan, () => g.book.goal)}
         pause={() => g.pause()}
