@@ -1,14 +1,19 @@
-"""Check PR metadata offline. Never fetch media or echo contributor input."""
+"""Validate PR metadata locally before creation or review."""
 import argparse
+
 import json
-import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+if __package__:
+    from .verify_pr import verify
+else:
+    from verify_pr import verify
+
 SENSITIVE = {
-    ".github/CODEOWNERS", "scripts/check_pr.py", "wrangler.jsonc", "scripts/deploy_lite.py", "scripts/package_build.py",
+    ".github/CODEOWNERS", "scripts/check_pr.py", "scripts/verify_pr.py", "wrangler.jsonc", "scripts/deploy_lite.py", "scripts/package_build.py",
     "src/engine/storage.ts", "src/engine/backup.ts", "src/bridge/quick.ts",
     "src/bridge/vm.worker.ts", "src/bridge/law.worker.ts",
 }
@@ -31,7 +36,7 @@ MEDIA = re.compile(
 )
 
 
-def check(body, paths, author=""):
+def check(body, paths, author="", *, pending_media=False):
     if author == "dependabot[bot]" and paths and all(
         p in {"package.json", "pnpm-lock.yaml"} or p.startswith(".github/workflows/") for p in paths
     ):
@@ -60,7 +65,7 @@ def check(body, paths, author=""):
 
     preview = fields.get("预览", "")
     if preview in {"静态", "动态"}:
-        if not MEDIA.search(body):
+        if not pending_media and not MEDIA.search(body):
             errors.append("请在正文插入实测截图、动图、短片或连续关键帧。")
     elif any(p.endswith((".css", ".svg", ".webp", ".png", ".jpg", ".mp4"))
              and p.startswith(("src/", "public/")) for p in paths):
@@ -85,32 +90,68 @@ def check(body, paths, author=""):
     return errors
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--body-file", type=Path)
-    parser.add_argument("--base", default="origin/main")
-    args = parser.parse_args()
+REPO = "mu-2025/guji-island"
+
+
+def output(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="在本地检查 PR，校验通过后可直接创建。")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--body-file", type=Path)
+    source.add_argument("--review", type=int, help="回读指定 PR 并严格复查")
+    parser.add_argument("--base", choices=["origin/main", "upstream/main"], default="origin/main")
+    parser.add_argument("--create", metavar="TITLE")
+    parser.add_argument("--draft", action="store_true")
+    parser.add_argument("--fork-owner")
+    args = parser.parse_args(argv)
+    if args.create is not None and (not args.create.strip() or not args.body_file):
+        parser.error("创建 PR 需要标题和 --body-file。")
+    if not args.create and (args.draft or args.fork_owner):
+        parser.error("--draft 和 --fork-owner 仅用于创建 PR。")
+    if args.create and bool(args.fork_owner) != (args.base == "upstream/main"):
+        parser.error("Fork 请同时指定 --fork-owner 和 --base upstream/main。")
+
+    head = output("git", "rev-parse", "HEAD")
     if args.body_file:
         body = args.body_file.read_text(encoding="utf-8")
-        author = ""
-        comparison = args.base + "...HEAD"
     else:
-        pr = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
+        pr = json.loads(output("gh", "pr", "view", str(args.review), "-R", REPO,
+                               "--json", "headRefOid,body,baseRefName,state"))
+        if pr["state"] != "OPEN" or pr["baseRefName"] != "main" or pr["headRefOid"] != head:
+            parser.error("请核对 PR 状态、目标分支与本地 HEAD。")
         body = pr["body"] or ""
-        author = pr["user"]["login"]
-        # pull_request checks out the synthetic merge. Its first parent is the base.
-        comparison = "HEAD^1..HEAD"
 
     changed = subprocess.check_output(
-        ["git", "diff", "--name-only", "-z", "--no-renames", comparison, "--"]
+        ["git", "diff", "--name-only", "-z", "--no-renames", args.base + "..." + head, "--"]
     )
     paths = changed.decode("utf-8", "replace").split("\0")[:-1]
-    errors = check(body, paths, author)
+    errors = check(body, paths, pending_media=args.draft)
     for error in errors:
-        print(f"::error::{error}")
+        print(error, file=sys.stderr)
     if errors:
-        sys.exit("请按 CONTRIBUTING.md 编辑 PR 正文，保存后会自动复查。")
-    print("PR description checked. Verify the actual preview against the acceptance criteria.")
+        sys.exit("请按 CONTRIBUTING.md 修改正文后重新运行。")
+    if args.create or args.review is not None:
+        verify(args.base, head)
+    if not args.create:
+        print("正文检查通过，请核对实际预览。")
+        return
+
+    branch = output("git", "symbolic-ref", "--short", "HEAD")
+    if branch == "main" or not paths:
+        parser.error("请在有改动的开发分支上创建 PR。")
+    remote = output("git", "ls-remote", "--exit-code", "origin", "refs/heads/" + branch)
+    if remote.split()[0] != head:
+        parser.error("请先将当前提交推送到 origin 对应分支。")
+    source_branch = f"{args.fork_owner}:{branch}" if args.fork_owner else branch
+    command = ["gh", "pr", "create", "-R", REPO, "--base", "main", "--head", source_branch,
+               "--title", args.create, "--body-file", "-"]
+    if args.draft:
+        command.append("--draft")
+        print("草稿允许暂缺附件，转待评审前必须用 --review 复查。", flush=True)
+    subprocess.run(command, input=body, text=True, check=True)
 
 
 if __name__ == "__main__":
