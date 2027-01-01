@@ -10,7 +10,7 @@ import { physics } from "./living/physics";
 import type { PowerBill } from "../contracts/electricity";
 import { settlePower } from "./living/electricity";
 import { schedule, settle } from "./living/programs";
-import { applyOp, clean, climate, coord, data, key } from "./changes";
+import { applyOp, clean, climate, coord, data, edit, key } from "./changes";
 import { positionFields } from "./position";
 import { movable } from "./types";
 import { ecology, stride } from "./ecology";
@@ -28,6 +28,7 @@ import {
   MAX_OBJECTS,
   one,
   type Report,
+  type Work,
   sky,
   trace,
   type World,
@@ -330,6 +331,13 @@ export function attach(w: World, lib: Library) {
     e.facing = parent.facing;
     if (attr(parent, "visible") === false) e.fx.visible = false;
   }
+}
+// Both an approved edit and its preview start from a private copy. Resolve
+// attachments before the next rule sample, without advancing the world.
+export function editSnapshot(w: World, lib: Library, work: Work, request: string) {
+  const affected = edit(w, lib, work, request);
+  attach(w, lib);
+  return affected;
 }
 export function advance(
   w: World,

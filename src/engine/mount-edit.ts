@@ -1,7 +1,6 @@
 import type { Socket, WingStyle } from "../contracts/fittings";
 import type { PowerBill } from "../contracts/electricity";
-import { edit } from "./changes";
-import { advance } from "./rules";
+import { advance, editSnapshot } from "./rules";
 import { partAt, fitChanges, sockets, stateName, wingState } from "./living/fittings";
 import { conditionsOf } from "./living/programs";
 import { one, type Library, type World } from "./types";
@@ -17,7 +16,7 @@ export function previewFitting(w: World, lib: Library, id: string, socket: Socke
     (style ? (partAt(subject, socket) ? "调整" : "安装") : "取下") +
     sockets[socket];
   const copy = structuredClone(w);
-  edit(copy, lib, { origin: "control", ops, laws: [], species: [], cn: label, en: "" }, label);
+  editSnapshot(copy, lib, { origin: "control", ops, laws: [], species: [], cn: label, en: "" }, label);
   const before = partAt(subject, socket),
     installed = one(copy, id)!;
   const newLamp = ops.some((op) => op.op === "ability");

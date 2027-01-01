@@ -251,3 +251,122 @@ dialog.relation-desk .phrase-reading[data-ready="true"] {
   background: #e4f4eb;
   color: #0c5f4f;
 }
+.open-relations {
+  margin: 10px 0 0;
+}
+dialog.relation-desk .phrase-help .relation-context {
+  font-weight: 680;
+  color: var(--teal, #156f61);
+}
+.outlook-title {
+  margin-top: 14px;
+}
+dialog.relation-desk .outlook-title p {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.law-outlook {
+  background: #fff;
+  border: 1px solid var(--line, #dce8df);
+  padding: 12px;
+  border-radius: 16px;
+}
+.law-outlook .outlook-period {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  background: #ecf3ec;
+  border-radius: 12px;
+}
+.law-outlook .outlook-period button {
+  flex: 1;
+  padding: 6px;
+  min-height: 36px;
+  font-size: 13px;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+.law-outlook .outlook-period button[aria-pressed="true"] {
+  background: var(--teal, #156f61);
+  color: #fff;
+}
+.law-outlook table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.law-outlook caption {
+  color: var(--dim, #51706d);
+  font-size: 12px;
+  padding: 10px 0 8px;
+  text-align: left;
+}
+.law-outlook td,
+.law-outlook th {
+  padding: 8px;
+  border-bottom: 1px solid var(--line, #dce8df);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.law-outlook th:first-child {
+  width: 40%;
+}
+.law-outlook thead th {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--dim, #51706d);
+}
+.law-outlook tr > :last-child {
+  background: #eff7f3;
+  color: #0f6254;
+  font-weight: 700;
+}
+.law-outlook tr[data-change="true"] > td:last-child {
+  background: #daf3e8;
+}
+dialog.relation-desk .law-outlook p {
+  margin: 10px 0 3px;
+  color: #335b54;
+  font-size: 13px;
+}
+dialog.relation-desk .law-outlook .action {
+  margin-top: 8px;
+  background: #e6f6ed;
+  border-color: transparent;
+}
+dialog.relation-desk .outlook-skip {
+  background: #fff1d8;
+  color: #754011;
+  padding: 10px;
+  border-radius: 12px;
+}
+.outlook-details summary {
+  padding: 11px 0 4px;
+  font-weight: 650;
+  color: var(--teal, #156f61);
+  cursor: pointer;
+  font-size: 14px;
+}
+.outlook-details {
+  margin-bottom: 11px;
+}
+@media (max-width: 420px) {
+  .law-outlook {
+    padding: 9px;
+  }
+  .law-outlook td,
+  .law-outlook th {
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+  .law-outlook th:first-child {
+    width: 37%;
+  }
+  .law-outlook .outlook-period button {
+    font-size: 12px;
+  }
+}
