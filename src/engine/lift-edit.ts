@@ -1,7 +1,6 @@
 import type { DriveSetup, Motor } from "../contracts/mechanics";
 import type { ActionReceipt, Instance } from "../contracts/ports";
-import { edit } from "./changes";
-import { advance } from "./rules";
+import { advance, editSnapshot } from "./rules";
 import { one, type World, type Change, type Entity, type Library } from "./types";
 import { decimal } from "./living/transmission";
 import { currentMotor, motionLabels, rigSetup } from "./living/hoist";
@@ -96,7 +95,7 @@ function forecast(w: World, lib: Library, e: Entity, setup: DriveSetup, operatio
   const before = structuredClone(w),
     after = structuredClone(w);
   const label = e.name + " · " + (e.hoist ? "改变传动" : "安装升降台");
-  edit(
+  editSnapshot(
     after,
     lib,
     { ops: [operation], origin: "control", cn: label, en: "", species: [], laws: [] },

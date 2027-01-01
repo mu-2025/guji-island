@@ -1,5 +1,17 @@
 import type { RelationDraft, Signal } from "../contracts/relations";
 
+const prioritySuffix = /,\s*(?:优先级\s*|priority )(10|[0-9])$/i;
+export function withPriority(phrase: string, priority: number) {
+  const body = phrase
+    .normalize("NFKC")
+    .trim()
+    .replace(/[。.!！]$/, "")
+    .trim()
+    .replace(prioritySuffix, "")
+    .trim();
+  return body + (/[\u3400-\u9fff]/.test(body) ? "，优先级 " : ", priority ") + priority;
+}
+
 // A deliberately small offline grammar for the relation editor. Unrecognized
 // clauses are rejected as a whole, never silently stripped or sent elsewhere.
 export function relationPhrase(raw: string): RelationDraft {
@@ -10,6 +22,8 @@ export function relationPhrase(raw: string): RelationDraft {
     .trim()
     .toLowerCase();
   if (text.length > 150) throw Error("短句过长，请分开预览。");
+  const rank = text.match(/^(?:优先级改为\s*|change the priority to )(10|[0-9])$/);
+  if (rank) return { version: 1, op: "patch", patch: { priority: +rank[1] } };
   const nights = text.match(
     /^(?:only for the next |接下来|只在接下来|只用)(one|two|一|两|二|[1-7])(?: nights?|个?夜晚|晚)$/,
   );
@@ -35,8 +49,10 @@ export function relationPhrase(raw: string): RelationDraft {
     )
   )
     return { version: 1, op: "patch", patch: { enabled: /^(resume|恢复)/.test(text) } };
-  const timed = text.match(/(?: until |直到|到)\s*(\d\d:\d\d)$/);
-  const sentence = timed ? text.slice(0, timed.index).trim() : text;
+  const order = text.match(prioritySuffix);
+  const body = order ? text.slice(0, order.index).trim() : text;
+  const timed = body.match(/(?: until |直到|到)\s*(\d\d:\d\d)$/);
+  const sentence = timed ? body.slice(0, timed.index).trim() : body;
   const inputs: Record<string, Signal> = {
     "someone is outside after dark": "nightOutside",
     天黑后有人在外面: "nightOutside",
@@ -91,7 +107,7 @@ export function relationPhrase(raw: string): RelationDraft {
           ? condition
           : "always",
     ...(exception ? { unless: condition } : {}),
-    priority: 5,
+    priority: order ? +order[1] : 5,
     ...(timed ? { duration: { kind: "clock", time: timed[1] } } : {}),
   };
 }

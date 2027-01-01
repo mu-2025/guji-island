@@ -99,7 +99,7 @@ function field(path: string) {
 }
 // Both a fixed observer and the current set of residents use the same test.
 // A resident shares the shelter's position within half a habitat cell.
-function outside(w: World, e: World["entities"][number]) {
+export function outside(w: World, e: World["entities"][number]) {
   return (
     e.role === "walker" &&
     visible(e) &&

@@ -1,10 +1,10 @@
 import type { Playset, PortableLaw, Slot } from "../contracts/playset";
 import type { CropRecipe } from "../contracts/ports";
-import { applyOp, edit } from "./changes";
+import { applyOp } from "./changes";
 import { checkField, inputs, sourceOf, policyName } from "./living/cultivation";
 import { resourceName, phaseName } from "./living/equipment";
 import { compatible } from "./living/electricity";
-import { advance } from "./rules";
+import { advance, editSnapshot } from "./rules";
 import type { PowerBill } from "../contracts/electricity";
 import { conditionName, validatePlayset, roles } from "./playset-format";
 import { previewRelation } from "./relations";
@@ -175,7 +175,7 @@ function compile(w: World, lib: Library, p: Playset, bindings: string[]) {
   // Rehearse the same atomic edit Game.commit will make. Never advance time,
   // run player code or consume power on the live world to estimate a cost.
   const after = structuredClone(w);
-  edit(
+  editSnapshot(
     after,
     lib,
     { origin: "control", cn: caption, en: "", ops: operations, species: [], laws: [] },
