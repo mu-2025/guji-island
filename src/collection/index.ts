@@ -26,7 +26,9 @@ export function design(slug: string) {
 }
 
 export async function loadDesigns(items: Design[]): Promise<Species[]> {
-  const { models } = await import("./sources");
+  const { models } = await import("./sources").catch(() => {
+    throw Error("造物库资源未加载。请检查网络，刷新页面后再试。");
+  });
   return items.map(({ slug, group, ...spec }) => {
     const source = models["./models/" + slug + ".js"];
     if (!source) throw Error("内置造型缺失，请重新构建游戏。");
