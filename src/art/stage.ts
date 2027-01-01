@@ -39,6 +39,7 @@ export type Pin = {
 type Bindings = DragBindings & {
   onLightning?: () => void;
   waitingForEntry?: () => boolean;
+  covered?: () => boolean;
   onFirstScene?: (complete: boolean) => void;
   onSlow: () => boolean;
   quality: () => Quality;
@@ -79,6 +80,7 @@ export class Stage {
   private level: QualityLevel = Quality.High;
   private adaptive = new AdaptiveQuality();
   private prev = 0;
+  private resuming = false;
   private anim = 0;
   private boot = 0;
   private jump = 0;
@@ -708,11 +710,18 @@ export class Stage {
   private tick = (now: number) => {
     if (document.hidden) return;
     this.frame = requestAnimationFrame(this.tick);
+    if (this.ui.covered?.()) {
+      this.resuming = true;
+      this.prev = now;
+      return;
+    }
     if (this.arrival === "done" && this.ui.waitingForEntry?.()) {
       this.prev = now;
       return;
     }
-    if (this.hidden || now - this.prev < 20) return;
+    if (this.hidden || (!this.resuming && now - this.prev < 20)) return;
+    const resume = this.resuming;
+    this.resuming = false;
     const dt = Math.max(0, Math.min(0.1, (now - this.prev) * 0.001));
     this.prev = now;
     this.boot += dt;
@@ -750,7 +759,18 @@ export class Stage {
           a.y = worldY(w, e);
         }
       }
-      a.step(w, e, this.anim, dt, now, n, this.wind, this.boot);
+      // Missed frames are not a journey to interpolate across the island.
+      a.step(
+        w,
+        e,
+        this.anim,
+        dt,
+        now,
+        n,
+        this.wind,
+        this.boot,
+        resume ? { walk: 0, travel: a.traveled } : undefined,
+      );
     }
     this.refreshScenery(w, now);
     this.effects(w, dt, n);
@@ -829,7 +849,7 @@ export class Stage {
       u.camWorld.value.copy(this.camera.matrixWorld);
     }
     this.batches.render(this.gl, this.scene, this.camera, this.actors);
-    if (init || !speed) {
+    if (init || resume || !speed) {
       this.rate.reset();
       this.adaptive.clear();
     } else this.rate.sample(performance.now(), this.ui.onSlow, this.autoQuality);

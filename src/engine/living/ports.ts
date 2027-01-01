@@ -30,7 +30,7 @@ import {
   type World,
 } from "../types";
 import { appetite, foodLabels, offers } from "./semantics";
-import { index, reach, sees, terrain, type Habitat, type MapView } from "./perception";
+import { index, reach, sees, sightLimit, terrain, type Habitat, type MapView } from "./perception";
 
 // Original isolated scenes use flat fields. An installed profile always takes
 // precedence and never discovers an unregistered object's data as a provider.
@@ -309,7 +309,7 @@ export function inspectPorts(w: World, actor: Entity, schema: Catalog, map: MapV
     }
   }
   const routes = reach(map, at);
-  const sight = cap(num(actor, "sight", 4.5), 0.1, 18);
+  const sight = sightLimit(actor);
   const rejected: Unavailable[] = [];
   let exceeded = false;
   const entries = w.entities

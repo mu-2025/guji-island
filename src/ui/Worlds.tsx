@@ -25,6 +25,7 @@ import {
   Cherry,
   Trees,
   MapPinned,
+  Scan,
   MessageCircle,
   Monitor,
   Plus,
@@ -58,6 +59,10 @@ export function Time({ g }: { g: Game }) {
           <p>{active.world.history.at(-1)?.title || "最初的世界"}</p>
         </div>
         <p>从此刻分出一个世界。居民的状态、法则、记忆和天气都会一起保留。原来的世界可以随时再回去。</p>
+        <Button wide variant="pale" onClick={() => g.openOverview(active)}>
+          <Scan size={17} />
+          俯视这个时刻
+        </Button>
         <input
           className="field"
           placeholder={"分支名称"}
@@ -337,6 +342,10 @@ function WorldList({ g }: { g: Game }) {
           </div>
         )}
       </div>
+      <Button wide variant="pale" onClick={() => g.openOverview()}>
+        <Scan size={17} />
+        俯视这座岛
+      </Button>
       <Backup g={g} />
       {others.length > 0 && (
         <>

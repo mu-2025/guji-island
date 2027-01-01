@@ -8,6 +8,7 @@ import "./ui/theme.css";
 import { lite } from "./edition";
 import { LiteHelp } from "./ui/Lite";
 import { WorldMap } from "./ui/WorldMap";
+import { Overview } from "./ui/Overview";
 import { ArrowLeft, Pause, Sunrise, X } from "lucide-react";
 import {
   lazy,
@@ -60,7 +61,7 @@ const panels = {
   help: lite ? LiteHelp : Help,
   species: Species,
 };
-function Panel({ tab }: { tab: Exclude<Tab, "map" | "log"> }) {
+function Panel({ tab }: { tab: Exclude<Tab, "map" | "log" | "overview"> }) {
   const Body = panels[tab];
   const pane = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -303,7 +304,7 @@ function App() {
   return (
     <main
       className={
-        (g.tab && g.tab !== "map" && g.tab !== "log" ? "inspecting " : "") +
+        (g.tab && g.tab !== "map" && g.tab !== "log" && g.tab !== "overview" ? "inspecting " : "") +
         (g.moving ? "placing " : "") +
         (g.dragging ? "dragging " : "") +
         (g.hidden ? "clean" : "")
@@ -313,9 +314,12 @@ function App() {
       <IslandAudio g={g} />
       <Tooltip />
       <div className="playfield">
-        {g.performanceMonitor && !g.hidden && !g.arriving && !g.reel && g.tab !== "map" && (
-          <PerformanceMonitor key={g.book.id} g={g} />
-        )}
+        {g.performanceMonitor &&
+          !g.hidden &&
+          !g.arriving &&
+          !g.reel &&
+          g.tab !== "map" &&
+          g.tab !== "overview" && <PerformanceMonitor key={g.book.id} g={g} />}
         <ViewTools g={g} onCapture={takePhoto} />
         {!g.hidden && (
           <>
@@ -359,7 +363,13 @@ function App() {
       )}
       {g.tab &&
         g.tab !== "log" &&
-        (g.tab === "map" ? lite && <WorldMap g={g} /> : <Panel key={g.tab} tab={g.tab} />)}
+        (g.tab === "overview" ? (
+          <Overview g={g} />
+        ) : g.tab === "map" ? (
+          lite && <WorldMap g={g} />
+        ) : (
+          <Panel key={g.tab} tab={g.tab} />
+        ))}
     </main>
   );
 }

@@ -37,6 +37,7 @@ import { type Game, type Tab } from "../engine/game";
 import { lift, MAX_LIFT } from "../engine/position";
 import { clock, dayNo, isNight, one, sky, movable, cap } from "../engine/types";
 export const labels: Record<Tab, string> = {
+  overview: "岛屿俯视图",
   map: "世界地图",
   objects: "岛上万物",
   laws: "世界法典",
@@ -119,6 +120,7 @@ export function Scene({ g, editing }: { g: Game; editing: boolean }) {
         world: () => g.w,
         onLightning,
         waitingForEntry: () => g.arriving,
+        covered: () => g.tab === "overview",
         onFirstScene: lite
           ? (complete) => {
               g.initialScene = complete ? "ready" : "missing";

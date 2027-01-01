@@ -178,6 +178,7 @@ export function morning(w: World) {
   if (w.minute % 1440 === 480 && w.entities.some((e) => e.port?.plot))
     w.mornings = [orchardStats(w), ...(w.mornings ?? [])].slice(0, 7);
 }
+export const shadeRadius = (e: Entity) => 1.8 * size(e);
 export const shadedBy = (w: World, e: Entity) =>
   w.entities.find(
     (q) =>
@@ -185,7 +186,7 @@ export const shadedBy = (w: World, e: Entity) =>
       q.port?.plot &&
       visible(q) &&
       stageOf(q) === "bearing" &&
-      distance(e, q) <= 1.8 * size(q),
+      distance(e, q) <= shadeRadius(q),
   );
 const open = (w: World, phase: CropRecipe["when"]) =>
   phase === "always" || (phase === "night") === isNight(w.minute);

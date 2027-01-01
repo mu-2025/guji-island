@@ -222,11 +222,14 @@ export function edge(angle: number, seed: number) {
     0.07 * Math.sin(12 * angle + p)
   );
 }
+export const walkEdge = (w: World, angle: number) =>
+  w.mode === "blank" ? 5.4 : edge(angle, w.seed) - 0.73;
+export const isletRadius = (e: Entity) => 1.52 * size(e);
 export function inland(w: World, x: number, z: number, pad = 0) {
-  if (w.mode === "blank") return Math.hypot(x, z) < 5.4 - pad;
-  if (Math.hypot(x, z) < edge(Math.atan2(z, x), w.seed) - 0.73 - pad) return true;
+  if (Math.hypot(x, z) < walkEdge(w, Math.atan2(z, x)) - pad) return true;
+  if (w.mode === "blank") return false;
   return w.entities.some(
-    (e) => e.kind === "isle" && Math.hypot(x - e.x, z - e.z) < 1.52 * size(e) - pad,
+    (e) => e.kind === "isle" && Math.hypot(x - e.x, z - e.z) < isletRadius(e) - pad,
   );
 }
 export function spot(
