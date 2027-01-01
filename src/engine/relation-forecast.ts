@@ -1,20 +1,38 @@
 import type { Charge, PowerBill } from "../contracts/electricity";
 import type { Output } from "../contracts/relations";
+import {
+  afterGoalEdit,
+  afterGoalMinute,
+  expectation,
+  goalRows,
+  readValue,
+  shortfall,
+  storedFreshness,
+  tracking,
+  type IslandGoal,
+} from "./island-goals";
 import { port } from "./living/electricity";
 import { outside } from "./living/programs";
-import { semanticView } from "./living/semantics";
 import { verifyRelation, type Ready } from "./relations";
 import { advance, editSnapshot } from "./rules";
 import { attr, clock, dayNo, num, one, visible, type Library, type World } from "./types";
 
 export type Difference = { label: string; before: string; after: string };
+export type GoalDifference = Difference & {
+  requirement: string;
+  beforeMet: boolean;
+  afterMet: boolean;
+  gap?: string;
+};
 export type Projection = {
   from: number;
   until: number;
   rows: Difference[];
   note: string;
   canRaise: boolean;
+  goals?: GoalDifference[];
 };
+export type Outlook = Projection & { atGoal?: Projection };
 export const windowMinutes = 30;
 const statuses: Record<Charge["reason"], string> = {
   running: "工作中",
@@ -30,6 +48,7 @@ const statuses: Record<Charge["reason"], string> = {
 type Line = { id: string; field: Output; name: string };
 type Trial = {
   world: World;
+  goal?: IslandGoal;
   working: Map<string, number>;
   arrived: Map<string, number>;
   bill?: PowerBill;
@@ -40,14 +59,27 @@ function label(w: World, id: string) {
   if (!e) return id;
   return w.entities.some((q) => q.id !== id && q.name === e.name) ? e.name + " · " + id : e.name;
 }
-function trial(w: World): Trial {
-  return { world: structuredClone(w), working: new Map(), arrived: new Map() };
+// A local projection only needs the current observation. Never carry a
+// snapshot key, an earlier attempt or recorded evidence into a worker.
+export function previewGoal(goal?: IslandGoal): IslandGoal | undefined {
+  if (!goal || !tracking(goal)) return;
+  const { start, due, criteria, lost, homeSince } = goal;
+  return { version: 1, origin: "preview", start, due, criteria, lost, homeSince };
+}
+function trial(w: World, goal?: IslandGoal): Trial {
+  return {
+    world: structuredClone(w),
+    goal: structuredClone(goal),
+    working: new Map(),
+    arrived: new Map(),
+  };
 }
 
 function run(t: Trial, lib: Library, lines: Line[], walkers: string[]) {
   const bills: PowerBill[] = [];
   const w = t.world;
   advance(w, lib, [], undefined, undefined, undefined, bills);
+  afterGoalMinute(t.goal, w);
   t.bill = bills[0];
   for (const line of lines) {
     const key = line.id + "." + line.field;
@@ -126,7 +158,23 @@ function describe(w: World, plan: Ready, t: Trial) {
 
 function freshness(t: Trial, id: string) {
   const e = one(t.world, id);
-  if (e && semanticView(e).stock) return Math.round(num(e, "fresh", 100) * 100) / 100;
+  const value = e && storedFreshness(e);
+  if (typeof value === "number") return value;
+}
+
+function compareGoals(a: Trial, b: Trial): GoalDifference[] | undefined {
+  if (!a.goal?.result || !b.goal?.result || b.world.minute !== b.goal.due) return;
+  const original = goalRows(a.world, a.goal);
+  const start = b.goal.start;
+  return goalRows(b.world, b.goal).map(({ item, value, met }, i) => ({
+    label: item.label,
+    requirement: expectation(item),
+    before: readValue(item, original[i].value, start),
+    after: readValue(item, value, start),
+    beforeMet: original[i].met,
+    afterMet: met,
+    gap: shortfall(item, value),
+  }));
 }
 
 function report(
@@ -166,7 +214,12 @@ function report(
       primary || affected.has(key),
     );
     const item = one(w, line.id);
-    if (line.field === "chilled" && item && num(item, "decay") > 0 && semanticView(item).stock) {
+    if (
+      line.field === "chilled" &&
+      item &&
+      num(item, "decay") > 0 &&
+      typeof storedFreshness(item) === "number"
+    ) {
       const before = freshness(a, line.id),
         after = freshness(b, line.id);
       if (primary || before !== after)
@@ -218,7 +271,7 @@ function report(
       ? "这段时间内，表中结果相同。"
       : "对照累计运行时间、结束时的鲜度和首次到家时刻。";
   const info = span === 1 ? describe(w, plan, b) : { note, canRaise: false };
-  return { from: w.minute, until: w.minute + span, rows, ...info };
+  return { from: w.minute, until: w.minute + span, rows, ...info, goals: compareGoals(a, b) };
 }
 
 // Only data needed to simulate the next minutes. A clock or a rule ID alone
@@ -227,11 +280,20 @@ function observed(w: World) {
   const { archive, operations, ...state } = w;
   return JSON.stringify(state);
 }
-export function previewConsequences(w: World, lib: Library, ready: Ready) {
+export function previewConsequences(
+  w: World,
+  lib: Library,
+  ready: Ready,
+  currentGoal?: () => IslandGoal | undefined,
+) {
   const plan = verifyRelation(w, ready);
   const initial = observed(w);
+  const goal = previewGoal(currentGoal?.());
+  const initialGoal = JSON.stringify(goal);
   const verify = (current: World) => {
     if (w !== current || observed(current) !== initial) throw Error("世界或设备已改变，请重新预览。");
+    if (initialGoal !== JSON.stringify(previewGoal(currentGoal?.())))
+      throw Error("本岛目标已改变，请重新预览。");
     return verifyRelation(current, plan);
   };
   if (w.laws.some((l) => l.on))
@@ -250,15 +312,15 @@ export function previewConsequences(w: World, lib: Library, ready: Ready) {
       const e = one(w, id);
       return e && outside(w, e);
     });
-  const a = trial(w),
-    b = trial(w);
+  const due = goal?.due;
+  const within =
+    due !== undefined && due > w.minute && due <= w.minute + windowMinutes ? goal : undefined;
+  const a = trial(w, within),
+    b = trial(w, within);
   const cn = "法则 · " + plan.name;
-  editSnapshot(
-    b.world,
-    lib,
-    { ops: [structuredClone(plan.operation)], origin: "control", cn, en: "", species: [], laws: [] },
-    cn,
-  );
+  const ops = [structuredClone(plan.operation)];
+  editSnapshot(b.world, lib, { ops, origin: "control", cn, en: "", species: [], laws: [] }, cn);
+  afterGoalEdit(b.goal, b.world, w.minute, ops);
   const tick = () => {
     run(a, lib, lines, walkers);
     run(b, lib, lines, walkers);
@@ -267,14 +329,17 @@ export function previewConsequences(w: World, lib: Library, ready: Ready) {
   const first = report(w, plan, a, b, lines, walkers, 1);
   // Each iteration represents one pair of ordinary world minutes. The
   // caller can yield between iterations and abandon the copies at any time.
-  function* extend() {
+  function* extend(): Generator<void, Outlook> {
+    let atGoal: Projection | undefined;
     for (let i = 1; i < windowMinutes; i++) {
       tick();
+      if (a.world.minute === due && i + 1 < windowMinutes)
+        atGoal = report(w, plan, a, b, lines, walkers, i + 1);
       yield;
     }
     verify(w);
-    return report(w, plan, a, b, lines, walkers, windowMinutes);
+    return { ...report(w, plan, a, b, lines, walkers, windowMinutes), atGoal };
   }
-  return { first, verify, later: extend() } as const;
+  return { first, verify, due, later: extend() } as const;
 }
 export type Consequences = ReturnType<typeof previewConsequences>;
