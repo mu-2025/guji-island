@@ -132,9 +132,25 @@ export async function checkMemoryDialogue({ load, connectionId, scenes, setRespo
     return { g, w, notes, queue, notices, said, send };
   }
 
-  // 2. Wire transport, L2 recall & roof painting with empty L1.
+  // 2. Default OFF: unpaused memories are NEVER sent to AI until explicitly enabled.
   {
     const { g, w, notes, queue, send } = makeFixture();
+    assert.equal(notes.shareWithAI, false);
+    await send("Tell me about the island.", reply([], "It is peaceful.", "小岛很安静。"));
+    assert.equal(scenes.at(-1).memories, undefined, "memories must not be sent by default");
+    // Without opt-in, L2 favorite color must not authorize roof painting through AI.
+    assert.equal(
+      await send(
+        "Use my favorite color for the roof.",
+        reply([{ op: "change", id: house.id, data: { color: "#b288ef" } }]),
+      ),
+      0,
+    );
+    assert.equal(w.entities.find((e) => e.id === house.id).data.color, "#ef7846");
+
+    // 2b. Explicit opt-in: wire transport, L2 recall & roof painting with empty L1.
+    notes.setShareWithAI(true, connectionId);
+    assert.equal(notes.shareWithAI, true);
     await send("What color do I like?", reply([], "You like red.", "你喜欢红色。"));
     const sentScene = scenes.at(-1);
     if (site) {
@@ -149,7 +165,7 @@ export async function checkMemoryDialogue({ load, connectionId, scenes, setRespo
     assert.equal(w.archive.at(-1).answer, "You like purple.");
     assert.equal(w.archive.at(-1).cn, "你喜欢的颜色是紫色。");
 
-    // New topic clears L1 sliding window, while unpaused L2 memories remain available.
+    // New topic clears L1 sliding window, while opted-in unpaused L2 memories remain available.
     queue.newTopic();
     assert.equal(queue.session.turns.length, 0);
     await send(
@@ -175,12 +191,22 @@ export async function checkMemoryDialogue({ load, connectionId, scenes, setRespo
     assert.equal(w.archive.length, countBefore);
     assert.deepEqual(w.entities, beforeMove.entities);
     assert.equal(g.error.length > 0, true);
+
+    // Switching AI connection or leaving the island automatically turns shareWithAI off.
+    queue.syncConnection((connectionId ?? 0) + 17);
+    assert.equal(notes.shareWithAI, false);
+    notes.setShareWithAI(true, (connectionId ?? 0) + 17);
+    assert.equal(notes.shareWithAI, true);
+    queue.leaveReplies();
+    assert.equal(notes.shareWithAI, false);
   }
 
   // 3. Priority: L1 override beats L2, sets pendingColor without auto-writing L2;
-  //    L1 withdrawal suppresses L2 completely; mid-flight pause invalidates pending paint.
+  //    L1 withdrawal suppresses L2 completely; mid-flight pause or opt-out blocks pending paint.
   {
-    const { w, notes, send } = makeFixture();
+    const { w, notes, queue, send } = makeFixture();
+    notes.setShareWithAI(true, connectionId);
+    queue.toggleContinue(connectionId);
     await send("Actually, green instead.", reply([], "Got it, green!", "好的，绿色。"));
     assert.equal(notes.pendingColor, "green");
     assert.equal(notes.preference.word, "purple", "must never auto-write saved preference");
@@ -225,24 +251,27 @@ export async function checkMemoryDialogue({ load, connectionId, scenes, setRespo
     );
   }
 
-  // Mid-flight pause must block an in-flight memory-backed roof paint.
-  {
+  // Mid-flight pause OR turning off shareWithAI must block an in-flight memory-backed roof paint.
+  for (const mode of ["pause", "optout"]) {
     const { w, notes, send } = makeFixture();
+    notes.setShareWithAI(true, connectionId);
     const calls = await send(
       "Use my favorite color for the roof.",
       reply([{ op: "change", id: house.id, data: { color: "#b288ef" } }]),
       connectionId,
       () => {
-        notes.page.paused = true;
+        if (mode === "pause") notes.page.paused = true;
+        else notes.setShareWithAI(false);
       },
     );
-    assert.equal(calls, 1);
-    assert.equal(w.entities.find((e) => e.id === house.id).data.color, "#ef7846");
+    assert.equal(calls, 1, mode);
+    assert.equal(w.entities.find((e) => e.id === house.id).data.color, "#ef7846", mode);
   }
 
-  // 4. Offline / no-AI fallback (verified in lite mode with disconnected connectionId).
+  // 4. Offline / no-AI fallback works locally WITHOUT enabling shareWithAI (zero network!).
   if (lite && !site) {
     const { w, notes, said, notices, send } = makeFixture();
+    assert.equal(notes.shareWithAI, false);
     const offlineId = (connectionId ?? 0) + 99;
     const beforeArchive = w.archive.length;
 

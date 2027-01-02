@@ -160,9 +160,11 @@ export async function browserTurn(
   replyTo?: ReplyTo,
   history: Exchange[] = [],
   memories?: MemorySummary,
+  latestQuote?: ReplyTo,
 ) {
   const target = replyTo ? replyTo.selected : selected;
   const site = usingSite();
+  const effectiveQuote = replyTo ?? (site ? latestQuote : undefined);
   const conversation = site ? [] : history;
   const active: Library = { ...native };
   for (const e of w.entities) {
@@ -178,7 +180,7 @@ export async function browserTurn(
       name: undefined,
       conversation,
       recent: [],
-      replyTo,
+      replyTo: effectiveQuote,
       ...(!site && memories ? { memories } : {}),
     },
     signal,

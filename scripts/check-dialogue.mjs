@@ -98,15 +98,75 @@ async function check(mode, site = false) {
     }
 
     assert.equal(quick(w, native, "Continue."), "play");
-    // Turn 1 starts clean: never sends persisted archive from disk in either edition.
+
+    // 1. Default single-turn mode: never sends prior conversation history or persisted archive.
     const first = await send("My favorite color is purple.");
     assert.equal(first.status, "chat");
     assert.deepEqual(scenes[0].conversation, []);
-    assert.equal(g.replyTo, undefined, "Continuous dialogue should not force a reply banner");
+    assert.equal(queue.session.enabled, false);
+    assert.equal(g.replyTo, undefined);
 
-    // Continuous dialogue runs naturally across 7+ turns and object selection changes
-    // using a 6-turn sliding window without a 5-turn cutoff.
+    const second = await send("What color?");
+    assert.equal(second.status, "chat");
+    assert.deepEqual(scenes[1].conversation, [], "Default single-turn must not send prior turns");
+    assert.equal(queue.session.enabled, false);
+
+    // Plain single-turn quote reply (without 「接着聊」) sends only replyTo, no extra history.
+    const singleQuote = g.quote(second);
+    g.replyTo = singleQuote;
+    await send("Just asking.");
+    assert.equal(g.replyTo, undefined);
+    assert.deepEqual(scenes.at(-1).replyTo, singleQuote);
+    assert.deepEqual(scenes.at(-1).conversation, []);
+    assert.equal(queue.session.enabled, false);
+
+    // Cancelling a reply after toggling 「接着聊」 before sending leaves no dangling session.
+    const tempQuote = g.quote(w.archive.at(-1));
+    g.replyTo = tempQuote;
+    queue.toggleContinue(connectionId);
+    assert.equal(queue.session.enabled, true);
+    queue.cancelSeededSession(tempQuote);
+    g.replyTo = undefined;
+    assert.equal(queue.session.enabled, false);
+
+    // 2. Opt-in 「接着聊」 from Guji's reply:
+    //    Which color? -> click Reply -> enable 「接着聊」 -> Purple, please. -> Use that color for the roof.
+    respond = () => '@@reply {"en":"Which color?","cn":"哪种颜色？"}\n@@world\n[]';
+    const asked = await send("Paint Nest.");
+    const askQuote = g.quote(asked);
+    g.replyTo = askQuote;
+    queue.toggleContinue(connectionId);
+    assert.equal(queue.session.enabled, true);
+    respond = () => '@@reply {"en":"Purple it is!","cn":"好的，紫色。"}\n@@world\n[]';
+    await send("Purple, please.");
+    assert.equal(g.replyTo, undefined);
+    assert.deepEqual(scenes.at(-1).replyTo, askQuote);
+    assert.deepEqual(scenes.at(-1).conversation, []);
+    assert.equal(queue.session.turns.length, 2);
+
+    g.selected = "house";
+    g.selectionVersion++;
+    respond = () =>
+      '@@reply {"en":"Painted!","cn":"涂好了。"}\n@@world\n[{"op":"change","id":"house","data":{"color":"#b288ef"}}]';
+    await send("Use that color for the roof.");
+    assert.equal(w.entities.find((e) => e.id === "house").data.color, "#b288ef");
+    if (site) {
+      assert.deepEqual(scenes.at(-1).conversation, []);
+      assert.equal(scenes.at(-1).replyTo?.original, "Paint Nest.");
+      assert.equal(scenes.at(-1).replyTo?.request, "Purple, please.");
+    } else {
+      assert.equal(scenes.at(-1).conversation.length, 2);
+      assert.equal(scenes.at(-1).conversation[1].request, "Purple, please.");
+    }
+    respond = undefined;
+
+    // 3. Sliding window keeps up to 6 turns across object selection changes once 「接着聊」 is active.
+    queue.newTopic();
+    assert.equal(queue.session.enabled, true);
+    assert.equal(queue.session.turns.length, 0);
+    const startIdx = w.archive.length;
     const lines = [
+      "My favorite color is purple.",
       "What color?",
       "Actually, green instead.",
       "Which one now?",
@@ -116,30 +176,28 @@ async function check(mode, site = false) {
       "Why is the sky blue?",
     ];
     for (const [i, text] of lines.entries()) {
-      if (i === 2) {
-        g.selected = "house";
+      if (i === 3) {
+        g.selected = "guji";
         g.selectionVersion++;
       }
       const item = await send(text);
       assert.equal(item.status, "chat");
-      assert.equal(item.answer, "Answer " + (i + 2));
       assert.equal(g.replyTo, undefined);
       const scene = scenes.at(-1);
-      assert.equal(scene.selected, i >= 2 ? "house" : "guji");
+      assert.equal(scene.selected, i >= 3 ? "guji" : "house");
       const expected = w.archive
-        .slice(1, -1)
+        .slice(startIdx, -1)
         .slice(-conversationLimit)
         .map(({ request, answer }) => ({ request, answer }));
       assert.deepEqual(scene.conversation, site ? [] : expected);
       assert(scene.conversation.length <= conversationLimit);
       if (lite) assert.deepEqual(scene.recent, []);
     }
-    // After 8 total turns, the oldest turn ("My favorite color is purple.") slid out.
+    // After 8 total turns, the oldest turns slid out past the 6-turn window.
     assert.equal(queue.session.turns.length, conversationLimit);
     assert.equal(queue.session.turns[0].request, "Actually, green instead.");
 
-    // Explicit quote reply attaches replyTo without duplicating the trailing turn,
-    // and clears the quote banner after sending.
+    // Explicit quote reply while 「接着聊」 is active avoids duplicating the trailing turn.
     const quoted = g.quote(w.archive.at(-1));
     g.replyTo = quoted;
     await send("Can you explain more?");
@@ -153,11 +211,10 @@ async function check(mode, site = false) {
       });
     }
 
-    // New topic clears the sliding window and isolates old world events without
-    // deleting persisted archive or forcing a deselection.
+    // New topic clears the sliding window & isolates old events while keeping 「接着聊」 ready.
     queue.newTopic();
+    assert.equal(queue.session.enabled, true);
     assert.equal(queue.session.turns.length, 0);
-    assert.equal(g.selected, "house");
     await send("Why do stars twinkle?");
     assert.deepEqual(scenes.at(-1).conversation, []);
     assert.deepEqual(scenes.at(-1).recent, []);
@@ -172,6 +229,14 @@ async function check(mode, site = false) {
     await send("What happened?");
     assert.equal(queue.session.turns.length, beforeFail + 1);
     assert.equal(queue.session.turns.at(-1).request, "What happened?");
+
+    // Ending 「接着聊」 returns to default single-turn mode.
+    queue.endChat();
+    assert.equal(queue.session.enabled, false);
+    assert.equal(queue.session.turns.length, 0);
+    await send("Back to single turn?");
+    assert.deepEqual(scenes.at(-1).conversation, []);
+    assert.equal(queue.session.turns.length, 0);
 
     await checkIntent(load, connectionId, scenes, (fn) => {
       respond = fn;
@@ -217,10 +282,13 @@ async function check(mode, site = false) {
     }
 
     if (lite) {
-      // Switching AI connection resets the sliding window so prior turns never leak across providers.
+      // Switching AI connection resets 「接着聊」 so prior turns never leak across providers.
+      queue.toggleContinue(connectionId);
+      await send("Remember this turn?");
       assert(queue.session.turns.length > 0);
       await ai.configure("https://example.invalid/v1", "other", "", false);
       queue.syncConnection(2);
+      assert.equal(queue.session.enabled, false);
       assert.equal(queue.session.turns.length, 0);
       await send("Fresh start?", 2);
       assert.deepEqual(scenes.at(-1).conversation, []);

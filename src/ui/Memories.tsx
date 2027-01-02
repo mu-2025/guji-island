@@ -14,7 +14,8 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { useConnection } from "../bridge/browserAI";
+import { useConnection, usingSite } from "../bridge/browserAI";
+import { lite } from "../edition";
 import { colorName, colors, cottage } from "../engine/colors";
 import type { Game } from "../engine/game";
 import { sourceOf } from "../engine/memories";
@@ -22,7 +23,7 @@ import { noteId, type Note } from "../engine/notebook";
 import { eventLabel, houseLabel, stillHere, paintingText } from "../engine/shared";
 import { visible } from "../engine/types";
 import { Sheet } from "./Sheet";
-import { SettingsButton } from "./primitives/configuration";
+import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
 import { Button } from "./primitives/functional";
 import "./memories.css";
 
@@ -166,7 +167,7 @@ export function Memories({ g }: { g: Game }) {
                   <Summary g={g} note={note} />
                 )}
                 <p>
-                  只保存在这个浏览器的这座岛，同用这里的人也能看到。启用自选 AI 且未暂停记忆时，已核对的摘要会供持续对话参考；暂停后立即停止发送。普通对话照常保留。
+                  只保存在这个浏览器的这座岛，同用这里的人也能看到。默认不发给 AI，仅在你主动开启「允许当前 AI 参考本岛记忆」后才发送已核对的只读摘要。普通对话照常保留。
                 </p>
                 <div className="note-actions">
                   <SettingsButton variant="pale" onClick={back}>
@@ -232,7 +233,7 @@ export function Memories({ g }: { g: Game }) {
             ) : (
               <>
                 <p className="note-privacy">
-                  仅保存在此浏览器的这座岛，同用的人也能看到。未暂停时，已核对的偏好、约定和共同经历摘要可供持续对话和本机问答参考；点「暂停记忆」即停止向 AI 发送。不随备份或分支复制。
+                  仅保存在此浏览器的这座岛，同用的人也能看到。默认不发给 AI，不随备份或分支复制。未暂停时可直接本机问答或点「这次用一下」；如需让自选 AI 参考，可在下方按需开启。
                 </p>
                 {!busy && !notes.editable && (
                   <p role="alert">当前只能查看。请在持有小岛写入权限的窗口管理记忆。</p>
@@ -271,6 +272,33 @@ export function Memories({ g }: { g: Game }) {
                       )}
                       {page.paused ? "恢复记忆" : "暂停记忆"}
                     </SettingsButton>
+                  </div>
+                )}
+                {notes.enabled && (
+                  <div className="note-ai-share">
+                    {lite && usingSite() ? (
+                      <small>本站 AI 不支持携带本岛记忆；未暂停时仍可在本机问答或点「这次用一下」。</small>
+                    ) : lite && !connection ? (
+                      <small>
+                        离线或未配置 AI 时不发送任何记忆，仍可直接在输入框提问或点「这次用一下」。配置自选 AI 后可在此按需开启参考。
+                      </small>
+                    ) : (
+                      <>
+                        <div className="note-ai-share-row">
+                          <strong>允许当前 AI 参考本岛记忆</strong>
+                          <SettingsSwitch
+                            label="允许当前 AI 参考本岛记忆"
+                            checked={notes.shareWithAI}
+                            disabled={!page.items.length}
+                            aria-describedby="note-ai-share-desc"
+                            onCheckedChange={(next) => notes.setShareWithAI(next, connection?.id)}
+                          />
+                        </div>
+                        <small id="note-ai-share-desc">
+                          默认关闭，仅当前页面与当前 AI 有效。开启后只发送已核对的颜色偏好、在岛约定和共同改色摘要；暂停记忆、切换 AI、换岛或刷新后自动关闭。
+                        </small>
+                      </>
+                    )}
                   </div>
                 )}
                 {!page.items.length ? (

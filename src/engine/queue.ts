@@ -99,6 +99,7 @@ export class CreationQueue {
     this.offer = undefined;
   }
   syncConnection = (connectionId?: number) => {
+    this.game.notes?.syncShareConnection(connectionId);
     const had = this.session.sync(connectionId);
     if (!had) return;
     this.sessionVersion++;
@@ -107,6 +108,48 @@ export class CreationQueue {
     if (this.game.notes) this.game.notes.pendingColor = undefined;
     if (this.game.replyTo) this.game.cancelReply();
     this.game.notify();
+  };
+  toggleContinue = (connectionId?: number) => {
+    const g = this.game;
+    if (g.recording || g.switching || g.atHome) return;
+    if (this.session.enabled) {
+      this.stopSession(true);
+      return;
+    }
+    this.session.start(connectionId, g.replyTo);
+    g.notify();
+  };
+  endChat = () => {
+    this.stopSession(false);
+  };
+  private stopSession(keepReply: boolean) {
+    const g = this.game;
+    if (g.recording || g.switching) return;
+    const had = this.session.enabled;
+    this.clearOffer();
+    this.follow.clear();
+    if (g.notes) g.notes.pendingColor = undefined;
+    this.session.stop();
+    if (had) this.sessionVersion++;
+    if (!keepReply) {
+      if (g.failed?.replyTo) g.failed = undefined;
+      g.replyTo = undefined;
+      g.error = "";
+      if (g.draft === acceptRemoval || g.draft === keepObject) g.draftText("");
+      g.retain("");
+    }
+    g.notify();
+  }
+  cancelSeededSession = (quote: ReplyTo) => {
+    if (!this.session.enabled) return;
+    const turns = this.session.turns;
+    if (
+      turns.length === 0 ||
+      (turns.length === 1 && turns[0].request === quote.request && turns[0].answer === quote.answer)
+    ) {
+      this.session.stop();
+      this.sessionVersion++;
+    }
   };
   newTopic = () => {
     const g = this.game;
@@ -350,7 +393,11 @@ export class CreationQueue {
       this.session.sync(source?.connectionId);
       const color = chosenColor(this.session.turns, replyTo, this.game.notes?.rememberedColor());
       if (!color) {
-        this.game.warn("请先说清一种颜色，或选中小屋后直接说 Paint it teal.");
+        this.game.warn(
+          this.session.enabled
+            ? "请先说清一种颜色，或选中小屋后直接说 Paint it teal."
+            : "请先在回复里点「接着聊」说明颜色，或选中小屋后直接说 Paint it teal.",
+        );
         return;
       }
       if (canPropose(source?.connectionId) && this.follow.askHouse()) {
@@ -514,7 +561,7 @@ export class CreationQueue {
     const j = (this.game.active = this.game.queue.shift()!);
     const quote = j.replyTo;
     const epoch = this.sessionVersion;
-    const { conversation, isolated } = this.session.contextFor(j.connectionId, quote);
+    const { conversation, isolated, latestQuote } = this.session.contextFor(j.connectionId, quote);
     j.start = performance.now();
     const signal = j.abort.signal;
     const status = (label: string) => {
@@ -607,6 +654,7 @@ export class CreationQueue {
           conversation,
           isolated,
           memories,
+          latestQuote,
           signal,
           progress(n, h, p) {
             j.length = n;

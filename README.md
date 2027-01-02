@@ -50,9 +50,9 @@
 
 官网用[自选 API 密钥](docs/cloudflare.md#创作模型)接入模型。本机轻量版还支持[订阅授权](docs/providers.md#本机轻量版连接-codex)。自托管可选用[世界服务 HTTP v1](docs/world-service.md#同源-http-接口)进行创作、造型修复和英语学习。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
-**持续和咕叽对话。** 启用 AI 后直接接着说即可，无需切换单次或连续模式；选中岛上物体只是指明目标，不会打断对话。当前页内存滑动窗口会自动保留最近最多 6 轮问答，刷新、换岛、切换 AI 或在对话顶部点「新话题」后清零，不把旧存档历史静默外发；已确认且未暂停的[本岛记忆](docs/world-service.md#咕叽记住的事)摘要会自然接入持续对话和离线问答，暂停即停止发送。详见[各类 AI 会收到哪些问答](docs/world-service.md#持续对话)。
+**和咕叽接着聊。** 默认保持单次发送，不自动多带历史或旧存档。点咕叽回复旁的「回复」只引用当前这一条；点回复栏里紧凑的「接着聊」后才开启当前页内存滑动窗口（最多保留最近 6 轮问答，选中其他物体不会打断对话），并显示轮次、「新话题」和「结束」按钮；刷新、换岛或切换 AI 后自动关闭。[本岛记忆](docs/world-service.md#咕叽记住的事)默认不发给 AI，离线可本机问答，如需让自选 AI 参考可在记忆面板按需开启。详见[各类 AI 会收到哪些问答](docs/world-service.md#持续对话)。
 
-选中初始小屋 Nest，说 `My favorite color is purple.`，接着问 `What color did I say?`。想换成绿色，直接说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
+选中初始小屋 Nest，说 `My favorite color is purple.`。点回复栏里的「接着聊」后，接着问 `What color did I say?`，再说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
 
 ## 一起共建
 
