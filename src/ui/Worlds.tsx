@@ -291,6 +291,49 @@ function DeleteWorld({
   );
 }
 
+function CloudConflict({ useLatest }: { useLatest: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <p>两台设备的进度不同。可先在「世界备份」导出本机进度，再打开云端版本。</p>
+      <SettingsButton
+        wide
+        variant="pale"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
+      >
+        使用云端版本
+      </SettingsButton>
+      {createPortal(
+        <dialog
+          ref={dialog}
+          className="repair"
+          aria-labelledby="cloud-conflict-title"
+          aria-describedby="cloud-conflict-description"
+          onCancel={(e) => e.stopPropagation()}
+        >
+          <div className="repair-heading">
+            <h2 id="cloud-conflict-title">使用云端版本？</h2>
+          </div>
+          <div className="repair-content" id="cloud-conflict-description">
+            <p>确认后将返回云存档列表。下次进入这座岛时，云端进度将替换本机未同步的更改。</p>
+            <p>想保留本机进度，请先取消，再到「世界备份」导出。</p>
+          </div>
+          <div className="repair-actions">
+            <SettingsButton variant="pale" onClick={() => dialog.current?.close()}>
+              取消
+            </SettingsButton>
+            <SettingsButton variant="danger" onClick={useLatest}>
+              确认使用
+            </SettingsButton>
+          </div>
+        </dialog>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 function WorldList({ g }: { g: Game }) {
   const [editing, edit] = useState(false);
   const cloud = g.cloud?.id === g.book.id ? g.cloud : undefined;
@@ -380,19 +423,7 @@ function WorldList({ g }: { g: Game }) {
       {cloud ? (
         <div className="cloud-save-actions">
           {cloud.conflict ? (
-            <>
-              <p>两台设备的进度不同。可先在「世界备份」导出本机进度，再打开云端版本。</p>
-              <SettingsButton
-                wide
-                variant="pale"
-                onClick={() => {
-                  if (confirm("下次打开将使用云端进度，本机未同步的更改将被替换。确认继续？"))
-                    cloud.useLatest();
-                }}
-              >
-                使用云端版本
-              </SettingsButton>
-            </>
+            <CloudConflict key={cloud.id} useLatest={cloud.useLatest} />
           ) : (
             <div className="split">
               <SettingsButton variant="pale" disabled={saving} onClick={() => void sync(false)}>
