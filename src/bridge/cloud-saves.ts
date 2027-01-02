@@ -1,4 +1,5 @@
 import { restoreCopy } from "../engine/backup";
+import { recipe } from "../engine/recipes";
 import { native } from "../engine/library";
 import type { Book, Library, Species } from "../engine/types";
 import { session } from "./save-session";
@@ -17,14 +18,18 @@ const expired = () => {
   leave();
   throw Error("账号已变化");
 };
+class ServiceUnavailable extends Error {}
 async function request(url: string, init: RequestInit = {}) {
   const r = await fetch(api + url, {
     cache: "no-store",
     credentials: "same-origin",
     signal: AbortSignal.timeout(12000),
     ...init,
+  }).catch(() => {
+    throw new ServiceUnavailable("连接云端失败");
   });
   if (r.status === 401 || r.status === 403) expired();
+  if (r.status >= 500 || r.status === 408) throw new ServiceUnavailable("云端暂不可用");
   return r;
 }
 function project(book: Book, lib: Library) {
@@ -42,6 +47,11 @@ function project(book: Book, lib: Library) {
   for (const e of world.entities) {
     include(e.kind);
     if (e.visual) include(e.visual);
+  }
+  // Keep quoted species dependencies even when the last instance has disappeared.
+  for (const law of world.laws) {
+    for (const kind of recipe(world, law, lib).needs) include(kind);
+    for (const match of law.code.matchAll(/`([A-Za-z][\w-]{0,56})`/g)) include(match[1]);
   }
   // A cloud profile holds only this island's dependencies. Never attach a
   // different local book, its timeline, notes, voice blobs or preferences.
@@ -69,6 +79,7 @@ export function cloudSaves(notify: () => void) {
   let cursor: Cursor = { revision: 0, digest: "", dirty: false };
   let status = "正在连接云端",
     conflict = false,
+    recovering = false,
     pending: Blob | undefined,
     unconfirmed: Blob | undefined,
     running: Promise<void> | undefined;
@@ -88,8 +99,25 @@ export function cloudSaves(notify: () => void) {
     lib: Library,
     fresh: () => Book,
   ): Promise<{ book: Book; assets?: Species[] }> {
-    await check();
     const prior = JSON.parse(localStorage.getItem(key) ?? "null") as Cursor | null;
+    try {
+      return await connected(local, lib, fresh, prior);
+    } catch (error) {
+      // Never substitute cached data for rejected credentials, a missing slot or corrupt cloud data.
+      if (!(error instanceof ServiceUnavailable) || !local || local.id !== id || !prior) throw error;
+      cursor = prior;
+      recovering = true;
+      set("连接中断，改动仅保存在本机");
+      return { book: local };
+    }
+  }
+  async function connected(
+    local: Book | undefined,
+    lib: Library,
+    fresh: () => Book,
+    prior: Cursor | null,
+  ) {
+    await check();
     const r = await request(url, { headers });
     if (r.status === 404 && name && !prior?.revision) {
       const book = local ?? fresh();
@@ -146,6 +174,26 @@ export function cloudSaves(notify: () => void) {
     return { book: { id, world, paused: data.book.paused }, assets };
   }
   async function drain() {
+    if (recovering && pending && !conflict) {
+      await check();
+      const r = await request(url, { headers });
+      const rev = Number(r.headers.get("x-save-revision"));
+      const sha = r.headers.get("x-save-digest");
+      await r.body?.cancel();
+      if (r.status === 404 && name && !cursor.revision) {
+        // First upload was interrupted before creation.
+      } else if (!r.ok || !Number.isSafeInteger(rev) || rev < 1 || !sha) {
+        set("无法核对云端版本，改动仅保存在本机");
+        return;
+      } else if (rev === cursor.revision + 1 && sha === cursor.sending) {
+        cursor = { revision: rev, digest: sha, dirty: true };
+      } else if (rev !== cursor.revision || sha !== cursor.digest) {
+        conflict = true;
+        set("云端有新进度，本机未覆盖");
+        return;
+      }
+      recovering = false;
+    }
     while (pending && !conflict) {
       // Resolve a dropped acknowledgement with the original payload before
       // sending a more recent edit against the next revision.
@@ -230,7 +278,7 @@ export function cloudSaves(notify: () => void) {
       return conflict;
     },
     get saved() {
-      return !conflict && !cursor.dirty && cursor.revision > 0;
+      return !recovering && !conflict && !cursor.dirty && cursor.revision > 0;
     },
     prepare(book: Book, lib: Library) {
       if (book.id !== id || conflict) return;

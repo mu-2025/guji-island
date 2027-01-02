@@ -21,15 +21,30 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(navigator, "onLine", { value: true, configurable: true, writable: true });
 let drop = false;
+let failure = "";
+let writes = 0;
 let calls = 0,
   version = 0,
   saved;
 globalThis.fetch = async (url, init) => {
   calls++;
+  if (failure === "network") throw new TypeError("offline");
+  if (failure === "denied") return new Response(null, { status: 401 });
+  if (failure === "other") return Response.json({ userId: "another" });
   if (url === "/api/saas/v1/me") return Response.json({ userId: owner });
   assert.equal(url, "/api/saas/v1/saves/" + id);
   assert.equal(init.headers["x-guji-bind-account"], owner);
-  if (!init.method) return new Response(null, { status: 404 });
+  if (!init.method) {
+    if (failure === "server") return new Response(null, { status: 503 });
+    if (!version) return new Response(null, { status: 404 });
+    return new Response(saved, {
+      headers: {
+        "x-save-revision": String(version),
+        "x-save-digest": createHash("sha256").update(saved).digest("hex"),
+      },
+    });
+  }
+  writes++;
   assert.equal(init.method, "POST");
   assert.equal(init.headers["x-guji-sync"], "save-v1");
   const next = await init.body.text();
@@ -90,7 +105,14 @@ for (const [target, origin, enabled] of [
       take: "private-replay",
     });
     book.world.entities.push({ kind: "selected" });
+    book.world.laws.push({
+      title: "Return",
+      code: 'return [{op:"spawn",kind:"firefly"}]',
+      request: "hidden",
+    });
     const lib = {
+      firefly: { kind: "firefly", source: "demo", family: "insect" },
+      insect: { kind: "insect", source: "demo" },
       selected: { kind: "selected", source: "demo" },
       hidden: { kind: "hidden", source: "unselected" },
     };
@@ -101,7 +123,7 @@ for (const [target, origin, enabled] of [
     await cloud.flush();
     assert.equal(version, 1);
     assert.doesNotMatch(saved, /private-audio|private-replay|unselected/);
-    assert.deepEqual(JSON.parse(saved).library, [lib.selected]);
+    assert.deepEqual(JSON.parse(saved).library, [lib.selected, lib.firefly, lib.insect]);
     cloud.prepare(book, lib)();
     await cloud.flush();
     assert.equal(version, 1);
@@ -124,12 +146,40 @@ for (const [target, origin, enabled] of [
     await cloud.flush();
     assert.equal(version, 4);
     assert.equal(cloud.saved, true);
+    const resume = (instance) => instance.open(book, lib, () => assert.fail("unexpected new world"));
+    const before = writes;
+    failure = "network";
+    const recovering = cloudSaves(() => {});
+    assert.equal((await resume(recovering)).book, book);
+    book.world.name = "Recovered";
+    recovering.prepare(book, lib)();
+    await recovering.flush();
+    failure = "server";
+    await recovering.flush();
+    assert.equal(writes, before);
+    failure = "";
+    await recovering.flush();
+    assert.equal(writes, before + 1);
+    assert.equal(JSON.parse(saved).book.world.name, "Recovered");
+    failure = "server";
+    const stale = cloudSaves(() => {});
+    assert.equal((await resume(stale)).book, book);
     version++;
+    book.world.name = "Offline edit";
+    stale.prepare(book, lib)();
+    failure = "";
+    await stale.flush();
+    assert.ok(stale.conflict);
+    assert.equal(writes, before + 1);
     book.world.name = "Stale";
     cloud.prepare(book, lib)();
     await cloud.flush();
     assert.ok(cloud.conflict);
-    assert.equal(JSON.parse(saved).book.world.name, "Next");
+    assert.equal(JSON.parse(saved).book.world.name, "Recovered");
+    for (failure of ["denied", "other"]) {
+      await assert.rejects(resume(cloudSaves(() => {})), /账号已变化/);
+    }
+    failure = "";
   } finally {
     await server.close();
   }
