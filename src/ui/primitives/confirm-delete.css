@@ -87,3 +87,34 @@ dialog.confirm-delete[data-skin="companion"] .action.danger {
 dialog.confirm-delete[data-skin="companion"] .action.danger:hover:not(:disabled) {
   background: #fad7c5;
 }
+
+/* The world trash can is on the right. Keep that side safe across rotations. */
+.confirm-delete[data-guard] .repair-actions .danger {
+  grid-column: 1;
+  grid-row: 1;
+}
+.confirm-delete[data-guard] .repair-content b {
+  color: var(--ink);
+}
+.confirm-delete[data-guard] b.delete-scope,
+.confirm-delete[data-guard] b.keep-scope {
+  display: block;
+  color: #933c25;
+}
+.confirm-delete[data-guard] b.keep-scope {
+  color: #286758;
+}
+@media (max-height: 510px) {
+  dialog.repair.confirm-delete[data-guard][open] {
+    width: min(620px, calc(100vw - var(--left) - var(--right) - 36px));
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  .confirm-delete[data-guard] .repair-content {
+    gap: 5px;
+  }
+  .confirm-delete[data-guard] b:is(.delete-scope, .keep-scope) {
+    display: inline;
+    margin-right: 8px;
+  }
+}

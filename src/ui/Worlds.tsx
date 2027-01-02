@@ -39,8 +39,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
+import { ConfirmDelete } from "./primitives/ConfirmDelete";
 import type { Game } from "../engine/game";
 import { BACKUP_APP } from "../engine/backup";
 import { capture, getTake } from "../engine/storage";
@@ -230,60 +230,39 @@ function DeleteWorld({
   world: { id: string; title: string; current: boolean };
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return createPortal(
-    <dialog
-      className="repair"
-      ref={dialog}
-      aria-labelledby="delete-world-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
+  return (
+    <ConfirmDelete
+      title={`删除${world.current ? "当前世界" : "世界"}「${world.title}」？`}
+      cancelLabel="取消"
+      confirmLabel="删除世界"
+      guardOpeningTap
+      failure="未能删除，请关闭后检查当前世界再试。"
+      onConfirm={async () => {
+        if (!(await g.deleteWorld(world.id))) throw Error("World deletion failed");
       }}
-      onClick={(e) => {
-        if (e.target !== e.currentTarget || busy) return;
-        const b = e.currentTarget.getBoundingClientRect();
-        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
-          close();
+      onClose={(deleted) => {
+        close();
+        if (deleted && !world.current) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) {
+              document.querySelector<HTMLButtonElement>(".world-tabs [aria-pressed=true]")?.focus();
+            }
+          });
+        }
       }}
     >
-      <div className="repair-heading">
-        <h2 id="delete-world-title">删除「{world.title}」？</h2>
-      </div>
-      <div className="repair-content">
-        <p>这个世界的存档、时间线、快照、书签和咕叽记住的事会一起删除，无法恢复。</p>
-        <p>只被这个世界使用的回放和录音也会清理；仍被其他世界或快照使用的媒体会保留。</p>
-        <p>
-          造物库、法则库和其他世界不受影响。世界备份不含「咕叽记住的事」。
-          {world.current
-            ? "删除前建议先在「世界备份」里导出。这是当前世界，删除后会打开最近保存的其他世界；没有其他世界时会新建一座小岛。"
-            : "如需保留，请先切换到该世界，在「世界备份」导出后再删除。"}
-        </p>
-      </div>
-      <div className="repair-actions">
-        <SettingsButton variant="pale" disabled={busy} onClick={close}>
-          取消
-        </SettingsButton>
-        <SettingsButton
-          variant="danger"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void g.deleteWorld(world.id).finally(close);
-          }}
-        >
-          {busy ? "正在删除…" : "删除世界"}
-        </SettingsButton>
-      </div>
-    </dialog>,
-    document.body,
+      <p><b className="delete-scope">一起删除，无法恢复</b>存档、时间线、快照、时光书签和咕叽记住的事。</p>
+      <p>会尝试清理仅这座岛使用的回放和录音。其他世界或快照还在使用的会保留。</p>
+      <p><b className="keep-scope">仍会保留</b>其他世界、造物库和法则库。</p>
+      <p><b>删除前</b>，如需备份，请先取消{world.current ? "" : "，切换到这座岛"}，从「世界备份」导出。备份不含录音、记忆、快照、时光书签、本岛目标和未完成的创作。</p>
+      <p><b>删除后</b>，{world.current ? "打开最近保存的其他世界。没有其他世界就新建一座岛。" : "继续留在当前世界。"}</p>
+    </ConfirmDelete>
   );
+}
+
+// A held key can otherwise reopen the prompt after cancel restores focus.
+function preventRepeat(event: React.KeyboardEvent) {
+  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
 }
 
 function WorldList({ g }: { g: Game }) {
@@ -323,6 +302,7 @@ function WorldList({ g }: { g: Game }) {
           </button>
           <button
             className="ghost world-delete"
+            onKeyDown={preventRepeat}
             aria-label="删除当前世界"
             data-tip="删除当前世界"
             disabled={g.switching}
@@ -447,6 +427,7 @@ function WorldList({ g }: { g: Game }) {
               <button
                 type="button"
                 className="ghost world-delete"
+                onKeyDown={preventRepeat}
                 aria-label={"删除世界 " + m.title}
                 data-tip="删除世界"
                 disabled={g.switching}

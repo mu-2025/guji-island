@@ -85,7 +85,12 @@ async (page) => {
   await b("跳到高光").click({ timeout: 15000 });
   const sound = page.getByLabel("回放声音");
   if (await sound.inputValue() !== "original") throw Error("Missing original after reload");
+  const checkAudio = async (label) => {
+    await page.locator(".movie-foot").getByText(label, { exact: true }).waitFor();
+  };
+  await checkAudio("含录音");
   await sound.selectOption("silent");
+  await checkAudio("不含录音");
   await b("返回对话").click();
   await b("删除这句原声").click();
   await b("确认删除这句原声").click();
@@ -98,6 +103,7 @@ async (page) => {
   await page.waitForTimeout(1100);
   await b("保存").click();
   await page.waitForFunction(() => document.querySelector('[aria-label="回放声音"]')?.value === "retake");
+  await checkAudio("含录音");
   await b("返回对话").click();
   await b("收起对话").click();
   await b("我的世界").click();
