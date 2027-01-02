@@ -102,12 +102,19 @@ export async function checkTopics({ load, fixture, reply, scenes, connectionId, 
       if (control.startsWith("Slow")) assert.equal(g.playing, 1);
     }
     assert.equal(commits.length, 0);
-    // When paused, Continue. resumes time locally.
+    // When paused, Continue. resumes time locally (even when replying to a quote).
     await send("Pause time.", answer);
     assert.equal(g.speed, 0);
     assert.equal(await send("Continue.", answer), 0);
     assert.equal(g.paused, false);
     assert.equal(g.speed, 1);
+    await send("Pause time.", answer);
+    assert.equal(g.speed, 0);
+    g.replyTo = { request: "Why?", answer: "Because.", original: "Why?" };
+    assert.equal(await send("Continue.", answer), 0);
+    assert.equal(g.paused, false);
+    assert.equal(g.speed, 1);
+    g.replyTo = undefined;
     // When playing with an active conversation, Continue. and Go on. talk to Guji.
     for (const line of ["Continue.", "Go on.", "Resume time?", "Please continue the story."]) {
       assert.equal(await send(line, answer), 1, line);

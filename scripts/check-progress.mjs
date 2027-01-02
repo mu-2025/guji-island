@@ -36,6 +36,15 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
   await read(f, /Tofu reached Nest/);
   f.g.w.archive = [];
   await read(f, /Tofu reached Nest/, "Continue.");
+  // When the world is paused, Continue. must resume time even while tracking an action.
+  f.g.pause();
+  f.g.words = undefined;
+  assert.equal(await f.send("Continue.", reply([move], lie)), 0);
+  assert.equal(f.g.paused, false);
+  assert.equal(f.g.speed, 1);
+  assert.equal(f.g.words, undefined);
+  // Once playing again, Continue. resumes reporting the tracked action's status.
+  await read(f, /Tofu reached Nest/, "Continue.");
   // Unrelated conversation works naturally and clears the completed action tracker.
   assert.equal(await f.send("Why is the wind warm?", reply([], "Summer breeze.", "夏天的微风。")), 1);
   assert.equal(f.queue.follow.action, undefined);

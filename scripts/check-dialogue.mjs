@@ -20,7 +20,7 @@ async function check(mode, site = false) {
     const { start, make, native } = await load("engine/library");
     const { edit } = await load("engine/changes");
     const { CreationQueue } = await load("engine/queue");
-    const { conversationLimit } = await load("engine/dialogue");
+    const { conversationChars, conversationLimit, DialogueWindow } = await load("engine/dialogue");
     const { quick } = await load("bridge/fast");
     const ai = await load("bridge/browserAI");
     const lite = mode === "lite";
@@ -172,6 +172,40 @@ async function check(mode, site = false) {
     await send("What happened?");
     assert.equal(queue.session.turns.length, beforeFail + 1);
     assert.equal(queue.session.turns.at(-1).request, "What happened?");
+
+    // A single oversized exchange must still honor the 2,500-char total budget
+    // and deduplicate cleanly if quoted on the following turn.
+    const huge = "Tell me why " + "x".repeat(10000) + "?";
+    respond = () => '@@reply {"en":"Short.","cn":"简短回答。"}\n@@world\n[]';
+    await send(huge);
+    const totalChars = (list) => list.reduce((n, q) => n + q.request.length + q.answer.length, 0);
+    assert.equal(queue.session.turns.length, 1);
+    assert(totalChars(queue.session.turns) <= conversationChars);
+    assert.equal(queue.session.turns[0].answer, "Short.");
+    respond = undefined;
+    await send("And then?");
+    assert(totalChars(scenes.at(-1).conversation) <= conversationChars);
+    if (!site) {
+      assert.equal(scenes.at(-1).conversation.length, 1);
+      assert.equal(scenes.at(-1).conversation[0].answer, "Short.");
+    }
+    respond = () => '@@reply {"en":"Short.","cn":"简短回答。"}\n@@world\n[]';
+    await send(huge);
+    respond = undefined;
+    g.replyTo = g.quote(w.archive.at(-1));
+    await send("Can you summarize?");
+    assert.deepEqual(scenes.at(-1).conversation, []);
+    assert.equal(queue.session.turns.length, 1);
+    assert.equal(queue.session.turns[0].request, "Can you summarize?");
+    // Oversized answer and oversized both sides also stay within the 2,500-char budget.
+    const win = new DialogueWindow();
+    win.push("Why?", "b".repeat(4000), connectionId);
+    assert.equal(win.turns.length, 1);
+    assert.equal(win.turns[0].request, "Why?");
+    assert(totalChars(win.turns) <= conversationChars);
+    win.push("a".repeat(4000), "b".repeat(4000), connectionId);
+    assert.equal(win.turns.length, 1);
+    assert(totalChars(win.turns) <= conversationChars);
 
     await checkIntent(load, connectionId, scenes, (fn) => {
       respond = fn;

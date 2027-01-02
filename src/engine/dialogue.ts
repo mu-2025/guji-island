@@ -5,6 +5,21 @@ export const conversationLimit = 6;
 export const conversationChars = 2500;
 export type Exchange = Pick<ReplyTo, "request" | "answer">;
 
+function clip(text: string, max: number) {
+  if (text.length <= max) return text;
+  if (max <= 1) return text.slice(0, Math.max(0, max));
+  return text.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
+}
+
+function bound(request: string, answer: string): Exchange {
+  if (request.length + answer.length <= conversationChars) return { request, answer };
+  const half = Math.floor(conversationChars / 2);
+  const answerLimit =
+    request.length <= half ? conversationChars - request.length : Math.min(answer.length, half);
+  const requestLimit = conversationChars - answerLimit;
+  return { request: clip(request, requestLimit), answer: clip(answer, answerLimit) };
+}
+
 // In-memory sliding conversation window scoped to one page, one world and one
 // AI connection. Never serialized into saves, backups, takes or wire metadata.
 export class DialogueWindow {
@@ -42,12 +57,9 @@ export class DialogueWindow {
 
   push(request: string, answer: string, connectionId?: number) {
     this.sync(connectionId);
-    this.items.push({ request, answer });
+    this.items.push(bound(request, answer));
     const chars = () => this.items.reduce((n, q) => n + q.request.length + q.answer.length, 0);
-    while (
-      this.items.length > conversationLimit ||
-      (this.items.length > 1 && chars() > conversationChars)
-    )
+    while (this.items.length > conversationLimit || chars() > conversationChars)
       this.items.shift();
   }
 
@@ -65,7 +77,8 @@ export class DialogueWindow {
     const list = [...this.items];
     // Avoid sending the exact quoted turn twice when replying to the latest answer.
     const last = list.at(-1);
-    if (quote && last && last.request === quote.request && last.answer === quote.answer) list.pop();
+    const quoted = quote && bound(quote.request, quote.answer);
+    if (quoted && last && last.request === quoted.request && last.answer === quoted.answer) list.pop();
     return { conversation: list, isolated: this.isolated };
   }
 }

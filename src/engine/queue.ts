@@ -338,7 +338,7 @@ export class CreationQueue {
     }
     if (replyTo && !work && !audio) {
       const s = command(text);
-      const control = !/[?？]/.test(text) && s !== "continue" && playback(s);
+      const control = !/[?？]/.test(text) && (s !== "continue" || this.game.speed === 0) && playback(s);
       if (control) {
         this.control(control);
         if (!source?.dictated) this.game.draftText("");

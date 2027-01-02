@@ -1,4 +1,5 @@
 import type { Game } from "./game";
+import { command, playback } from "../bridge/fast";
 import { colorName, colors, cottage, lighter, paintIssue } from "./colors";
 import { observeAction, progress, progressQuestion } from "./progress";
 import { blank } from "./proposal";
@@ -221,6 +222,8 @@ export class FollowUp {
     }
 
     if (progressQuestion(text)) {
+      // Let paused-world playback controls resume time instead of reporting an old action.
+      if (g.speed === 0 && !/[?？]/.test(text) && playback(command(text)) === "play") return false;
       if (this.action) {
         const latest = progress(g.w, this.action);
         g.error = "";
