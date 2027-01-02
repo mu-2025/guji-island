@@ -25,6 +25,12 @@ async (page) => {
   await button("我的世界").click();
   await button("修改世界名称").click();
   if (!(await button("改名").isDisabled())) throw Error("Unchanged title should disable rename");
+  const renameInput = page.getByLabel("当前世界名称");
+  await renameInput.fill("草稿名称");
+  await renameInput.press("Escape");
+  if ((await renameInput.count()) !== 0 || !(await button("收起侧栏").isVisible()))
+    throw Error("Escape in rename input should exit rename without closing shelf");
+  await button("修改世界名称").click();
   await page.getByLabel("当前世界名称").fill("测试世界");
   await button("改名").press("Enter");
   await page.locator(".current-world b").filter({ hasText: "测试世界" }).waitFor();
@@ -51,9 +57,20 @@ async (page) => {
   if ((await snapshots.count()) !== count + 1) throw Error("Expected one new snapshot");
   await button("从现在分支").click();
   await button("进入新分支").waitFor();
+  const branchInput = page.getByLabel("分支名称");
+  await branchInput.fill("测试分支草稿");
+  await branchInput.press("Escape");
+  if (!(await button("收起侧栏").isVisible()) || (await branchInput.inputValue()) !== "测试分支草稿")
+    throw Error("Escape in branch input should blur and preserve draft");
   await button("收起侧栏").click();
 
   await button("法则").click();
+  const lawInput = page.getByLabel("用一句话定法则");
+  await lawInput.fill("天黑后点亮星灯");
+  await lawInput.press("Escape");
+  if (!(await button("收起侧栏").isVisible()) || (await lawInput.inputValue()) !== "天黑后点亮星灯")
+    throw Error("Escape in law composer should blur and preserve draft");
+  await lawInput.fill("");
   await page.locator(".law-advanced > summary").click();
   await page.locator(".relation-editor summary").click();
   const add = button("添加法则");

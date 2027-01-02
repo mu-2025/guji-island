@@ -19,6 +19,32 @@ html[data-layout="portrait"] .inspecting .shelf {
 html[data-layout="portrait"] .inspecting .composer {
   bottom: calc(var(--shelf-height) + 8px + var(--bottom));
 }
+@media (max-height: 460px) {
+  html[data-layout="portrait"] .inspecting,
+  html[data-layout="portrait"] main.inspecting:has(.shelf.tab-worlds) {
+    --shelf-height: min(84%, calc(100dvh - var(--top) - var(--bottom) - 16px));
+  }
+  html[data-layout="portrait"] main.inspecting:has(.shelf.tab-english) {
+    --shelf-height: min(86%, calc(100dvh - var(--top) - var(--bottom) - 16px));
+  }
+  html[data-layout="portrait"] .inspecting .pane-head {
+    padding: 7px 10px 7px 14px;
+    margin-bottom: 8px;
+  }
+  html[data-layout="portrait"] .inspecting .pane-head .fold {
+    width: 36px;
+    height: 36px;
+  }
+  html[data-layout="portrait"] .inspecting .shelf-body {
+    padding: 0 14px 14px;
+  }
+  html[data-layout="portrait"] .inspecting:not(.clean) header {
+    display: none;
+  }
+  html[data-layout="portrait"] .inspecting .composer {
+    bottom: min(calc(var(--shelf-height) + 8px + var(--bottom)), calc(100dvh - var(--top) - 54px));
+  }
+}
 html[data-layout="portrait"] .inspecting .composer > :not(.feedback),
 html[data-layout="portrait"] .inspecting:not(.clean) :is(.views, .immerse, .rail) {
   display: none;
@@ -323,6 +349,22 @@ html[data-layout="landscape"] .inspecting .playfield {
     padding-block: 3px 4px;
     height: 43px;
   }
+  html[data-layout="landscape"] .clock .playback {
+    margin-inline: 4px;
+  }
+  html[data-layout="landscape"] .clock .playback::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+  html[data-layout="landscape"] .clock .rate {
+    margin-inline: 3px;
+  }
+  html[data-layout="landscape"] .clock .rate::after {
+    content: "";
+    position: absolute;
+    inset: -2px -3.5px;
+  }
   html[data-layout="landscape"] .rail {
     /* Center the five tools between the header and view controls, including safe areas. */
     top: calc((100% + var(--top) - var(--bottom)) / 2 + 4px);
@@ -357,21 +399,31 @@ html[data-layout="landscape"] .inspecting .playfield {
   html[data-layout="landscape"] .views .tool {
     width: 30px;
     height: 36px;
+    margin-inline: 3.5px;
+  }
+  html[data-layout="landscape"] .views .tool::after {
+    content: "";
+    position: absolute;
+    inset: 0 -3px;
   }
   html[data-layout="landscape"] .views .divider {
     width: 1px;
     height: 16px;
+    margin-inline: 0;
   }
   html[data-layout="landscape"] .composer {
-    --input-width: min(510px, 100% - 278px - var(--left) - var(--right));
+    --input-width: min(510px, 100% - 308px - var(--left) - var(--right));
     width: var(--input-width);
-    left: min(50%, 100% - 222px - var(--right) - var(--input-width) / 2);
+    left: min(50%, 100% - 252px - var(--right) - var(--input-width) / 2);
     bottom: calc(var(--bottom) + 7px);
     gap: 6px;
   }
   html[data-layout="landscape"] .answer {
     padding: 3px 8px;
     min-height: 34px;
+    gap: 3px;
+    width: max-content;
+    max-width: min(460px, calc(100cqw - 216px - var(--left) - var(--right)));
   }
   html[data-layout="landscape"] .portrait {
     width: 34px;
@@ -396,12 +448,24 @@ html[data-layout="landscape"] .inspecting .playfield {
     width: 34px;
     height: 34px;
   }
+  html[data-layout="landscape"] .mic::after,
+  html[data-layout="landscape"] .send::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+  }
   html[data-layout="landscape"] .mic svg {
     width: 20px;
   }
   html[data-layout="landscape"] .answer .tool {
     height: 27px;
     width: 27px;
+    margin-inline: 3.5px;
+  }
+  html[data-layout="landscape"] .answer .tool::after {
+    content: "";
+    position: absolute;
+    inset: -4.5px;
   }
   html[data-layout="landscape"] .shelf {
     margin: calc(6px + var(--top)) calc(6px + var(--right)) calc(6px + var(--bottom)) 0;

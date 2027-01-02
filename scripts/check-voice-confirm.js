@@ -79,8 +79,25 @@ async (page) => {
   await trigger.press("Enter");
   await page.keyboard.press("Escape");
   check((await count()) === 0 && await focused(trigger), "Escape must cancel");
+  await trigger.click();
+  check(await confirm.isDisabled(), "Opening tap guard must disable immediate confirm");
+  await keep.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+  await page.waitForTimeout(650);
+  await keep.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+  await keep.dispatchEvent("click", { detail: 1 });
+  await dialog.waitFor({ state: "detached" });
+  check(await focused(trigger), "Long-press on cancel should dismiss and restore focus");
+  await trigger.click();
+  await dialog.evaluate((el) => el.close());
+  await dialog.waitFor({ state: "detached" });
+  await trigger.click();
+  check(await dialog.isVisible(), "Native dialog close must reset state so trigger can reopen");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
   for (const key of ["Tab", "Shift+Tab"]) {
     await trigger.press("Enter");
+    check(await confirm.isDisabled(), "Opening tap guard should arm before Tab");
+    await page.waitForTimeout(600);
     await page.keyboard.press(key);
     await page.waitForTimeout(120);
     if (key === "Tab") check(await focused(confirm), "Missing confirmation focus");
@@ -92,6 +109,10 @@ async (page) => {
   }
   await trigger.click();
   check((await dialog.innerText()).includes("补录台词"), "Missing edited dialogue scope");
+  check((await dialog.innerText()).includes("此浏览器（当前档案）"), "Missing browser scope copy");
+  check(await confirm.isDisabled(), "Opening tap guard must disable immediate confirm");
+  await page.waitForTimeout(600);
+  check(await confirm.isEnabled(), "Confirm must arm after opening tap guard");
   check(await sample() === original, "Cancel changed recordings");
   const twice = (el) => { el.click(); el.click(); };
   await confirm.evaluate(twice);

@@ -64,7 +64,71 @@ async (page) => {
   check(await focused(b("我的世界")), "Missing world focus");
   await b("游玩指南").press("Enter");
   await close.waitFor();
+  const helpEmColor = await page.locator(".help-item em").first().evaluate((el) => getComputedStyle(el).color);
+  check(helpEmColor === "rgb(23, 119, 105)", "Expected --teal color for .help-item em, got " + helpEmColor);
   await page.keyboard.press("Escape");
   await close.waitFor({ state: "hidden" });
   check(await focused(b("游玩指南")), "Escape lost help launcher");
+  check(await page.evaluate(() => !("viewportShort" in document.documentElement.dataset)),
+    "Dead data-viewport-short attribute should be removed");
+  // IME composing Escape in composer must not clear selection.
+  await b("找到咕叽").click();
+  await close.waitFor();
+  await close.click();
+  await page.locator(".target-name").waitFor();
+  const compose = page.locator(".compose textarea");
+  await compose.focus();
+  await compose.evaluate((el) => {
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }));
+  });
+  check(await page.locator(".target-name").isVisible(), "Composing Escape cleared selected object");
+  await page.keyboard.press("Escape");
+  await page.locator(".target-name").waitFor({ state: "hidden" });
+  // Keyboard-opened Sheet must close on first Escape; active hover still respects WCAG 1.4.13.
+  await b("我的世界").press("Enter");
+  await b("设置").click();
+  await b("存储管理").press("Enter");
+  const sheet = page.locator("dialog.island-sheet[open]");
+  await sheet.waitFor();
+  await page.waitForTimeout(100);
+  check(!(await page.locator("#game-tip").count()), "Keyboard Sheet should not show immediate close tooltip");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await b("存储管理").press("Enter");
+  await sheet.waitFor();
+  await sheet.locator(".storage-list").waitFor();
+  const sheetClose = sheet.getByRole("button", { name: "关闭", exact: true });
+  await page.mouse.move(10, 10);
+  await sheetClose.hover();
+  await page.waitForTimeout(550);
+  check(await page.locator("#game-tip").isVisible(), "Active hover in Sheet should show tooltip");
+  await page.keyboard.press("Escape");
+  check(!(await page.locator("#game-tip").count()) && (await sheet.isVisible()),
+    "First Escape on active hover tooltip must dismiss tooltip only (WCAG 1.4.13)");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await close.click();
+  // Desktop stationary pointer after clicking Help must close on first Escape.
+  const savedViewport = page.viewportSize();
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(200);
+    await b("游玩指南").click();
+    await close.waitFor();
+    await page.waitForTimeout(550);
+    check(!(await page.locator("#game-tip").count()), "Stationary pointer reflow should not show tooltip");
+    await page.keyboard.press("Escape");
+    await close.waitFor({ state: "hidden" });
+    // Short portrait shelf body must remain readable without half-covering the top HUD.
+    await page.setViewportSize({ width: 360, height: 260 });
+    await page.waitForTimeout(200);
+    await b("我的世界").click();
+    const bodyHeight = await page.locator(".shelf-body").evaluate((el) => el.getBoundingClientRect().height);
+    check(bodyHeight >= 140, "Short portrait shelf body collapsed: " + bodyHeight);
+    check(!(await b("我的世界").isVisible()), "Short portrait drawer should hide covered top HUD");
+    await close.click();
+    check(await b("我的世界").isVisible(), "Closing short portrait drawer should restore top HUD");
+  } finally {
+    if (savedViewport) await page.setViewportSize(savedViewport);
+  }
 }

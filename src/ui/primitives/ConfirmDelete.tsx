@@ -26,6 +26,7 @@ export function ConfirmDelete({
   const modal = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const locked = useRef(false);
+  const closed = useRef(false);
   const touchStart = useRef<number | null>(null);
   const [phase, setPhase] = useState<"ask" | "busy" | "failed">("ask");
   const busy = phase === "busy";
@@ -39,15 +40,24 @@ export function ConfirmDelete({
 
   useLayoutEffect(() => {
     const node = modal.current!;
+    closed.current = false;
     node.showModal();
-    return () => node.close();
+    return () => {
+      closed.current = true;
+      node.close();
+    };
   }, []);
   useLayoutEffect(() => {
     if (phase !== "busy") cancel.current?.focus();
   }, [phase]);
 
+  function finish(completed: boolean) {
+    if (closed.current) return;
+    closed.current = true;
+    onClose(completed);
+  }
   function dismiss() {
-    if (!locked.current) onClose(false);
+    if (!locked.current) finish(false);
   }
   async function submit() {
     // A second activation can arrive before React paints the disabled state.
@@ -58,10 +68,16 @@ export function ConfirmDelete({
       await onConfirm();
     } catch {
       locked.current = false;
+      const node = modal.current;
+      if (node?.isConnected && !node.open) {
+        try {
+          node.showModal();
+        } catch {}
+      }
       setPhase("failed");
       return;
     }
-    onClose(true);
+    finish(true);
   }
 
   return createPortal(
@@ -83,6 +99,19 @@ export function ConfirmDelete({
         event.stopPropagation();
         dismiss();
       }}
+      onClose={() => {
+        if (closed.current) return;
+        const node = modal.current;
+        if (locked.current) {
+          if (node?.isConnected && !node.open) {
+            try {
+              node.showModal();
+            } catch {}
+          }
+          return;
+        }
+        finish(false);
+      }}
       // A second press at the launch position may now hit the dialog or its actions.
       onPointerDownCapture={(event) => {
         touchStart.current = event.pointerType === "touch" ? event.timeStamp : null;
@@ -91,10 +120,11 @@ export function ConfirmDelete({
         if (event.detail > 1 || !(event.target as Element).closest("button")) event.preventDefault();
       }}
       onClickCapture={(event) => {
-        // Keep long-press safe even in hosts without the game's Tooltip.
+        // Keep long-press on the destructive action safe even in hosts without the game's Tooltip.
         const held = touchStart.current !== null && event.timeStamp - touchStart.current >= 550;
         touchStart.current = null;
-        if (event.detail > 1 || (event.detail && held)) event.stopPropagation();
+        const destructive = event.target instanceof Element && !!event.target.closest(".danger");
+        if (event.detail > 1 || (event.detail && held && destructive)) event.stopPropagation();
       }}
       onKeyDown={(event) => {
         if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();

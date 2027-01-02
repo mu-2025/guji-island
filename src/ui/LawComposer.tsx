@@ -231,6 +231,18 @@ export function LawComposer({
             value={text}
             onChange={(e) => change(e.target.value)}
             onKeyDown={(e) => {
+              if (
+                e.key === "Escape" &&
+                !e.nativeEvent.isComposing &&
+                e.keyCode !== 229 &&
+                !e.currentTarget.readOnly
+              ) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.nativeEvent.stopPropagation();
+                e.currentTarget.blur();
+                return;
+              }
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 draft();
