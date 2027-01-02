@@ -9,6 +9,7 @@ import {
   isNight,
   type Library,
   type Recipe,
+  type ReplyTo,
   sky,
   type World,
 } from "../engine/types";
@@ -22,13 +23,19 @@ const words = (s: string) =>
       .match(/[a-z]{3,}|[\u3400-\u9fff]/g)
       ?.map((x) => x.replace(/s$/, "")) || [],
   );
+export type ContextOptions = {
+  readOnly?: boolean;
+  replyTo?: ReplyTo;
+};
 export function context(
   w: World,
   lib: Library,
   selected?: string,
   request = "",
   recipes: Recipe[] = [],
+  options: ContextOptions = {},
 ) {
+  const { readOnly = false, replyTo } = options;
   const query = words(request);
   const items = Object.values(lib);
   const live = new Set(w.entities.flatMap((e) => [e.kind, e.visual || e.kind]));
@@ -50,13 +57,18 @@ export function context(
   );
   const round = (v: unknown) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v);
   const entities = w.entities.map((e) => {
-    const { base, d, ...visible } = describe(e);
+    const { base, d, offers, ...visible } = describe(e);
     return {
       ...visible,
-      x: +e.x.toFixed(4),
-      z: +e.z.toFixed(4),
+      ...(offers.length ? { offers } : {}),
+      x: +e.x.toFixed(2) || 0,
+      z: +e.z.toFixed(2) || 0,
       visual: e.visual,
-      d: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, round(v)])),
+      d: Object.fromEntries(
+        Object.entries(d)
+          .filter(([k, v]) => !(k === "size" && v === 1))
+          .map(([k, v]) => [k, round(v)]),
+      ),
     };
   });
   // Ship source only for likely edit targets. For raw audio prioritize selection and recent additions.
@@ -70,13 +82,37 @@ export function context(
       (e.role === "walker" ? 2 : 0)
     );
   };
+  const replyText = replyTo
+    ? [replyTo.original, replyTo.request, replyTo.answer].filter(Boolean).join(" ")
+    : "";
+  const replyLower = replyText.toLowerCase();
+  const replyWords = replyText ? words(replyText) : undefined;
   const editableModels = [];
   let budget = 30000;
   const seen = new Set<string>();
   for (const e of custom.reverse().sort((a, b) => weight(b) - weight(a))) {
     const s = lib[e.visual ?? e.kind];
-    if (seen.has(s.kind) || !s.source || (s.source.length > budget && e.id !== selected)) continue;
     if (
+      seen.has(s.kind) ||
+      !s.source ||
+      (s.source.length > budget && e.id !== selected && e.id !== replyTo?.selected)
+    )
+      continue;
+    const instances = custom.filter((q) => (q.visual ?? q.kind) === s.kind);
+    if (readOnly) {
+      const speciesKeys = words([s.en, ...s.tags, ...(s.aliases ?? []), s.title].join(" "));
+      const aliasHit = [...words((s.aliases ?? []).join(" "))].some((k) => query.has(k));
+      const matched =
+        instances.some(
+          (q) =>
+            q.id === selected ||
+            q.id === replyTo?.selected ||
+            weight(q) >= 100 ||
+            aliasHit ||
+            (!!q.name && !!replyLower && replyLower.includes(q.name.toLowerCase())),
+        ) || (!!replyWords && [...speciesKeys].some((k) => replyWords.has(k)));
+      if (!matched) continue;
+    } else if (
       request &&
       weight(e) < 100 &&
       custom.length > 1 &&
@@ -87,24 +123,33 @@ export function context(
     budget -= s.source.length;
     seen.add(s.kind);
     editableModels.push({
-      targets: custom.filter((q) => (q.visual ?? q.kind) === s.kind).map((q) => q.id),
+      targets: instances.map((q) => q.id),
       version: s.kind,
       source: s.source,
     });
     if (editableModels.length >= 3 || budget < 1) break;
   }
   return {
-    editableModels,
-    capacity: capacity(w),
-    name: w.name,
+    ecology: {
+      sky: "weather cycle",
+      life: "residents forage, rest and shelter",
+      garden: "growth, nectar and ripening",
+      travel: "wings pollinate plants and spread seeds",
+      balance: "plant vigor and wild offspring lifecycle",
+      enabled: w.traits,
+    },
+    library,
     mode: w.mode,
+    name: w.name,
     day: dayNo(w.minute),
     now: w.minute,
     time: clock(w.minute),
     night: isNight(w.minute),
     ...sky(w),
     selected: selected || null,
+    capacity: capacity(w),
     entities,
+    editableModels,
     reusable: recipes
       .filter((r) => !w.laws.some((l) => l.code === r.code))
       .map(({ code, ...r }) => r)
@@ -114,14 +159,6 @@ export function context(
         return score(b) - score(a);
       })
       .slice(0, 22),
-    ecology: {
-      sky: "weather cycle",
-      life: "residents forage, rest and shelter",
-      garden: "growth, nectar and ripening",
-      travel: "wings pollinate plants and spread seeds",
-      balance: "plant vigor and wild offspring lifecycle",
-      enabled: w.traits,
-    },
     programs: w.programs?.map(({ id, kind, name, on, spec }) => ({ id, kind, name, on, spec })),
     laws: w.laws.map(({ id, en, on, count, title, last, affected, warning, cues }) => ({
       id,
@@ -141,7 +178,6 @@ export function context(
       .filter((i) => i.origin !== "control")
       .slice(-5)
       .map(({ request, answer }) => ({ request, answer })),
-    library,
     moreKinds: ranked.slice(36, 200).map(({ s }) => [s.kind, s.en, s.tags.slice(0, 5)]),
   };
 }
@@ -165,6 +201,7 @@ export async function browserTurn(
   selected: string | undefined,
   signal: AbortSignal,
   reply?: Reply,
+  readOnly = false,
 ) {
   const { session, replyTo, target } = projectReply(reply, selected, id);
   const conversation = usingSite() ? [] : session?.earlier ?? [];
@@ -173,7 +210,7 @@ export async function browserTurn(
     active[e.kind] = lib[e.kind];
     if (e.visual) active[e.visual] = lib[e.visual];
   }
-  const scene = context(w, active, target, text);
+  const scene = context(w, active, target, text, [], { readOnly, replyTo });
   return complete(
     id,
     text,
@@ -193,11 +230,15 @@ export async function requestRaw(
   recipes: Recipe[] = [],
   repair?: Record<string, unknown>,
   reply?: Reply,
+  readOnly = false,
 ) {
   if (lite) throw Error("轻量版不连接 AI 服务。");
   const { session, replyTo, target } = projectReply(reply, selected);
   const query = replyTo ? [replyTo.original, replyTo.answer, text].join(" ") : text;
-  const scene = context(w, lib, target, repair ? String(repair.original) : query, recipes);
+  const scene = context(w, lib, target, repair ? String(repair.original) : query, recipes, {
+    readOnly: !repair && !audio && readOnly,
+    replyTo,
+  });
   if (session) scene.conversation = session.earlier;
   if (session?.isolated) scene.recent = [];
   if (repair) {

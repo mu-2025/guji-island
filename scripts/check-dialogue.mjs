@@ -16,7 +16,7 @@ async function check(mode, site = false) {
   });
   try {
     const load = (name) => server.ssrLoadModule("/src/" + name + ".ts");
-    const { start, native } = await load("engine/library");
+    const { start, make, native } = await load("engine/library");
     const { edit } = await load("engine/changes");
     const { CreationQueue } = await load("engine/queue");
     const { dialogue, setDialogue } = await load("engine/dialogue");
@@ -119,6 +119,99 @@ async function check(mode, site = false) {
     assert.equal(dialogue(g.replyTo).earlier.length, 2);
     await checkIntent(load, connectionId, scenes, (fn) => { respond = fn; }, site);
     respond = undefined;
+    {
+      // Verify readOnly editableModels scoping vs creative @@revise preservation with a custom @@asset.
+      const whaleSpec = {
+        kind: "glass_whale",
+        title: "琉璃鲸",
+        en: "Blue glass whale",
+        role: "object",
+        radius: 1.1,
+        height: 1.4,
+        tags: ["whale", "glass", "ocean"],
+        aliases: ["leviathan"],
+        defaults: { y: 2.6 },
+        source:
+          "const body = new THREE.Group(); root.add(body); /* fin:#7fe7ff */ return { update() {} };",
+      };
+      const whaleWorld = start("whale-world", "island", 12345);
+      const whaleLib = { ...native, glass_whale: whaleSpec };
+      make(whaleWorld, whaleSpec, 1.4, -2.1, { id: "whale_1", name: "Splash" });
+      const cottageId = whaleWorld.entities.find((e) => e.kind === "cottage").id;
+      const whaleGame = {
+        w: whaleWorld,
+        library: whaleLib,
+        recipes: [],
+        queue: [],
+        selected: undefined,
+        selectionVersion: 0,
+        repair: { resolveMatching() {} },
+        notify() {},
+        toast() {},
+        warn() {},
+        draftText() {},
+        cancelReply() {
+          this.replyTo = undefined;
+        },
+        retain() {},
+        quote({ request, answer, replyOnly }) {
+          return {
+            request,
+            answer,
+            original: replyOnly.original || request,
+            selected: replyOnly.selected,
+          };
+        },
+        commit(work, title, lib = whaleLib) {
+          edit(whaleWorld, lib, work, title);
+        },
+      };
+      const whaleQueue = new CreationQueue(whaleGame);
+      const askWhaleIsland = async (text, selectedId, replyQuote) => {
+        const beforeCount = scenes.length;
+        whaleGame.selected = selectedId;
+        whaleGame.replyTo = replyQuote;
+        whaleQueue.enqueue(text, undefined, false, selectedId, replyQuote, { connectionId });
+        for (let i = 0; whaleGame.active && i < 300; i++)
+          await new Promise((r) => setTimeout(r, 3));
+        assert(!whaleGame.active);
+        assert.equal(scenes.length, beforeCount + 1, text);
+        return scenes.at(-1);
+      };
+      // 1. Read-only roof question & generic pronoun question: strip unrelated 3D source.
+      assert.deepEqual((await askWhaleIsland("What color is the roof?")).editableModels, []);
+      assert.deepEqual((await askWhaleIsland("Why is it orange?", cottageId)).editableModels, []);
+      // 2. Selected custom whale read-only question (no name/tag in utterance): retain source.
+      assert.equal(
+        (await askWhaleIsland("What color are the fins?", "whale_1")).editableModels[0]?.version,
+        "glass_whale",
+      );
+      // 3. Named / tag / alias read-only questions without selection: retain source.
+      for (const question of [
+        "What color are Splash's fins?",
+        "How big is the whale?",
+        "Where is the leviathan?",
+      ]) {
+        const captured = await askWhaleIsland(question);
+        assert.equal(captured.editableModels.length, 1, question);
+        assert.equal(captured.editableModels[0].version, "glass_whale", question);
+      }
+      // 4. Unselected follow-up via replyTo quoting a whale turn: retain source.
+      const whaleTurn = whaleWorld.archive.at(-2);
+      const whaleReply = whaleGame.quote(whaleTurn);
+      setDialogue(whaleReply, true, connectionId);
+      assert.equal(
+        (await askWhaleIsland("What color are its fins?", undefined, whaleReply)).editableModels[0]
+          ?.version,
+        "glass_whale",
+      );
+      // 5. Single-custom-asset creative edit without name or pronoun ("Make the tail longer."): retain source!
+      respond = () => '@@reply {"en":"How much longer?","cn":"要长多少？"}\n@@world\n[]';
+      const creativeScene = await askWhaleIsland("Make the tail longer.");
+      assert.equal(creativeScene.editableModels.length, 1);
+      assert.equal(creativeScene.editableModels[0].version, "glass_whale");
+      respond = undefined;
+    }
     if (!lite) {
       const { studioStatus, requestRaw } = await load("bridge/protocol");
       assert.equal(typeof studioStatus, "function", "Bind follow-ups to this process");

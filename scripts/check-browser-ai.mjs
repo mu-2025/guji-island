@@ -38,6 +38,8 @@ try {
     switchProfile,
     removeProfile,
     getProfiles,
+    getTokenUsage,
+    resetTokenUsage,
   } = await server.ssrLoadModule("/src/bridge/browserAI.ts");
   const { translate, ideas, revise } = await server.ssrLoadModule("/src/bridge/english.ts");
   const { readSetting, writeSetting } = await server.ssrLoadModule("/src/engine/settings.ts");
@@ -47,8 +49,9 @@ try {
   assert.equal((await readSetting("phrases"))[0].text, "hello");
   await writeSetting("chinese", false);
   assert.equal(await readSetting("chinese"), false);
-  const { browserTurn, parse, requestModelFix } = await server.ssrLoadModule("/src/bridge/protocol.ts");
-  const { start, native } = await server.ssrLoadModule("/src/engine/library.ts");
+  const { browserTurn, context, parse, requestModelFix } =
+    await server.ssrLoadModule("/src/bridge/protocol.ts");
+  const { start, make, native } = await server.ssrLoadModule("/src/engine/library.ts");
   const world = start("private-world", "island", 42);
   world.history.push({ title: "private-event" });
   world.archive.push({
@@ -132,13 +135,21 @@ try {
     assert.equal(calls, 1 + index);
     await browserTurn(index + 3, world, library, "Hello", undefined, new AbortController().signal);
     assert.equal(body.url, provider.endpoint);
+    const payload = JSON.parse(body.options.body);
     if (provider.name === "Claude") {
       assert.equal(body.options.headers["x-api-key"], "fake-key-" + index);
       assert.equal(body.options.headers.Authorization, undefined);
-      assert.equal(JSON.parse(body.options.body).messages[0].role, "user");
-      assert(JSON.parse(body.options.body).system);
-    } else assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
-    const payload = JSON.parse(body.options.body);
+      assert.equal(payload.messages[0].role, "user");
+      assert(Array.isArray(payload.system) && payload.system.length === 1);
+      assert.equal(payload.system[0].type, "text");
+      assert(payload.system[0].text.length > 1000);
+      assert.deepEqual(payload.system[0].cache_control, { type: "ephemeral" });
+    } else {
+      assert.equal(body.options.headers.Authorization, "Bearer fake-key-" + index);
+      assert.equal(payload.system, undefined);
+      assert.equal(payload.messages[0].role, "system");
+      assert.equal(typeof payload.messages[0].content, "string");
+    }
     assert.equal(payload.model, provider.models[0]);
     if (provider.name === "DeepSeek") assert.deepEqual(payload.thinking, { type: "disabled" });
     else assert(!("thinking" in payload));
@@ -422,7 +433,10 @@ try {
   assert.equal(await translate("下雨", signal, active + 1), "Make it rain.");
   assert.equal(body.url, claude.endpoint);
   assert.equal(body.payload.model, claude.models[0]);
-  assert.match(body.payload.system, /Translate/);
+  assert.deepEqual(body.payload.system, [
+    { type: "text", text: body.payload.system[0].text, cache_control: { type: "ephemeral" } },
+  ]);
+  assert.match(body.payload.system[0].text, /Translate/);
   const previous = count;
   await assert.rejects(translate("下雨", signal, active));
   await assert.rejects(translate("下雨", AbortSignal.abort(), active + 1));
@@ -483,6 +497,154 @@ try {
     }
   }
   await disconnect();
+  {
+    // Verify cross-turn static JSON prefix (ecology + 12 native species) and entity micro-slimming.
+    const whaleSpec = {
+      kind: "glass_whale",
+      title: "琉璃鲸",
+      en: "Blue glass whale",
+      role: "object",
+      radius: 1.1,
+      height: 1.4,
+      tags: ["whale", "glass", "ocean"],
+      aliases: ["leviathan"],
+      defaults: { y: 2.6 },
+      source: "const body = new THREE.Group(); root.add(body); return { update() {} };",
+    };
+    const islandA = start("demo", "island", 12345);
+    const islandB = structuredClone(islandA);
+    islandB.minute = 1385;
+    islandB.env.weather = "rain";
+    islandB.entities[0].x = -2.3456;
+    const libWithWhale = { ...native, glass_whale: whaleSpec };
+    make(islandB, whaleSpec, 1.2345, -2.6789, { id: "whale_1", name: "Splash" });
+    const sceneA = context(islandA, native, undefined, "What color is the roof?", [], { readOnly: true });
+    const sceneB = context(islandB, libWithWhale, "guji", "Why is Guji sleepy?", [], { readOnly: true });
+    assert.deepEqual(Object.keys(sceneA).slice(0, 3), ["ecology", "library", "mode"]);
+    const jsonA = JSON.stringify(sceneA);
+    const jsonB = JSON.stringify(sceneB);
+    let shared = 0;
+    while (shared < jsonA.length && jsonA[shared] === jsonB[shared]) shared++;
+    const prefix = jsonA.slice(0, shared);
+    assert(shared > 2800, "Expected >2.8KB shared static scene prefix, got " + shared);
+    assert.equal(jsonA[shared], "]");
+    assert(jsonB.slice(shared).startsWith(',{"kind":"glass_whale"'));
+    assert(prefix.startsWith('{"ecology":{'));
+    for (const kind of Object.keys(native)) assert(prefix.includes('"kind":"' + kind + '"'), kind);
+    const cottage = sceneA.entities.find((e) => e.kind === "cottage");
+    assert.equal(cottage.d.color, "#ef7846");
+    assert.equal(typeof cottage.d.yaw, "number");
+    assert.equal(typeof cottage.born, "number");
+    assert.deepEqual(cottage.offers, ["shelter", "rest"]);
+    assert(!("size" in cottage.d));
+    const whaleEntity = sceneB.entities.find((e) => e.id === "whale_1");
+    assert(!("offers" in whaleEntity));
+    const grove = sceneA.entities.find((e) => e.kind === "grove" && e.name === "Maple");
+    assert.equal(grove.d.size, 0.86);
+    assert(Array.isArray(grove.offers) && grove.offers.includes("food"));
+    for (const e of sceneB.entities) {
+      assert.equal(e.x, +e.x.toFixed(2));
+      assert.equal(e.z, +e.z.toFixed(2));
+    }
+
+    // Verify 4-provider usage accounting in pure memory with zero persistence or text/key leak.
+    globalThis.location = new URL("http://127.0.0.1:8787/");
+    resetTokenUsage();
+    assert.deepEqual(getTokenUsage(), {
+      calls: 0,
+      inputTokens: 0,
+      cachedTokens: 0,
+      cacheCreationTokens: 0,
+      outputTokens: 0,
+    });
+    const okText = '@@reply {"en":"Orange.","cn":"橙色。"}\n@@world\n[]';
+    const providerPayloads = [
+      [
+        providers.find((p) => p.name === "OpenAI").endpoint,
+        {
+          choices: [{ finish_reason: "stop", message: { content: okText } }],
+          usage: {
+            prompt_tokens: 7200,
+            completion_tokens: 80,
+            prompt_tokens_details: { cached_tokens: 5504 },
+          },
+        },
+      ],
+      [
+        providers.find((p) => p.name === "Claude").endpoint,
+        {
+          stop_reason: "end_turn",
+          content: [{ type: "text", text: okText }],
+          usage: {
+            input_tokens: 2500,
+            cache_read_input_tokens: 4671,
+            cache_creation_input_tokens: 120,
+            outputTokens: 999,
+            output_tokens: 90,
+          },
+        },
+      ],
+      [
+        providers.find((p) => p.name === "DeepSeek").endpoint,
+        {
+          choices: [{ finish_reason: "stop", message: { content: okText } }],
+          usage: {
+            prompt_tokens: 7100,
+            prompt_cache_hit_tokens: 5568,
+            completion_tokens: 70,
+          },
+        },
+      ],
+      [
+        providers.find((p) => p.name === "Gemini").endpoint,
+        {
+          choices: [{ finish_reason: "stop", message: { content: okText } }],
+          usageMetadata: {
+            promptTokenCount: 7050,
+            cachedContentTokenCount: 5400,
+            candidatesTokenCount: 60,
+          },
+        },
+      ],
+    ];
+    let stepNo = 0;
+    for (const [endpoint, mocked] of providerPayloads) {
+      globalThis.fetch = async () => Response.json(mocked);
+      await configure(endpoint, "usage-test-model", "secret-usage-key-" + stepNo, false);
+      const current = providers.length + 20;
+      // Find active connection id via permitted().
+      let connId = 1;
+      while (!permitted(connId) && connId < current + 30) connId++;
+      assert(permitted(connId));
+      await browserTurn(
+        connId,
+        islandA,
+        native,
+        "Private roof question " + stepNo++,
+        undefined,
+        new AbortController().signal,
+        undefined,
+        true,
+      );
+    }
+    const snapshotUsage = getTokenUsage();
+    assert.deepEqual(snapshotUsage, {
+      calls: 4,
+      inputTokens: 7200 + (2500 + 4671 + 120) + 7100 + 7050,
+      cachedTokens: 5504 + 4671 + 5568 + 5400,
+      cacheCreationTokens: 120,
+      outputTokens: 80 + 90 + 70 + 60,
+    });
+    assert.doesNotMatch(JSON.stringify(snapshotUsage), /Private roof|secret-usage-key/);
+    assert.equal(await readSetting("ai"), undefined);
+    assert(!("usage" in islandA) && !("tokenUsage" in islandA));
+    const mutated = { ...snapshotUsage, calls: 999 };
+    assert.notEqual(getTokenUsage().calls, mutated.calls);
+    resetTokenUsage();
+    assert.equal(getTokenUsage().calls, 0);
+    assert.equal(getTokenUsage().inputTokens, 0);
+    await disconnect();
+  }
   console.log("English: scoped requests, provider selection, output checks and cancellation passed.");
   console.log(
     "Browser AI: settings migration, encrypted restore, clear, consent and stale queue checks passed.",

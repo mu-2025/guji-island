@@ -14,6 +14,7 @@ type Turn = {
   audio?: string;
   recipes: Recipe[];
   replyTo?: Reply;
+  readOnly?: boolean;
   signal: AbortSignal;
   progress: (length: number, heard: string, preview: string) => void;
 };
@@ -23,7 +24,7 @@ export function canPropose(id?: number) {
 }
 
 export async function requestProposal(turn: Turn) {
-  const { connectionId, world, library, text, selected, signal, replyTo } = turn;
+  const { connectionId, world, library, text, selected, signal, replyTo, readOnly } = turn;
   signal.throwIfAborted();
   if (!lite)
     return requestRaw(
@@ -37,9 +38,19 @@ export async function requestProposal(turn: Turn) {
       turn.recipes,
       undefined,
       replyTo,
+      readOnly,
     );
   if (connectionId == null || !permitted(connectionId)) throw Error("AI 配置已变更，请重新发送。");
-  const result = await browserTurn(connectionId, world, library, text, selected, signal, replyTo);
+  const result = await browserTurn(
+    connectionId,
+    world,
+    library,
+    text,
+    selected,
+    signal,
+    replyTo,
+    readOnly,
+  );
   signal.throwIfAborted();
   if (!permitted(connectionId)) throw Error("AI 配置已变更，请重新发送。");
   return result;

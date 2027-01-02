@@ -605,6 +605,7 @@ export class CreationQueue {
           audio: j.audio,
           recipes: this.game.recipes,
           replyTo: j.replyTo,
+          readOnly: !j.audio && scope?.kind === "chat",
           signal,
           progress(n, h, p) {
             j.length = n;
