@@ -174,7 +174,7 @@ async (page) => {
     );
     // Export the confirmed world and reload a distinct copy without a model request.
     await b("我的世界").click();
-    await test.locator(".world-backup > summary").click();
+    await b("世界备份").click();
     const pending = test.waitForEvent("download");
     await b("导出", test.locator(".world-backup")).click();
     const copy = await pending;
