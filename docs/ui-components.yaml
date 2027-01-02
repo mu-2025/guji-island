@@ -44,7 +44,7 @@ controls:
   delete_confirmation:
     source: src/ui/primitives/ConfirmDelete.tsx
     required: [title, children, cancelLabel, confirmLabel, failure, onConfirm, onClose]
-    optional: [confirmName]
+    optional: [confirmName, guardOpeningTap]
     example: src/ui/VoiceTracks.tsx
     initial_focus: cancel
     pending: block_duplicate_and_dismiss

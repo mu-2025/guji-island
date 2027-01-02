@@ -86,6 +86,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
     if (state.loaded && p) change(p.text);
   }, [p, state.loaded]);
   const opts = p?.options;
+  const withRecording = p?.mode === "original" || p?.mode === "retake";
   const writing = state.record != null;
   const disabled = writing || recording || !state.loaded || !!state.error;
   const dirty = !!p && p.text !== text.trim();
@@ -336,6 +337,11 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
               <CirclePlay size={18} />
               从头播放
             </button>
+            {state.loaded && !state.error && (
+              <span id="film-audio-scope" role="status" className="film-audio-scope">
+                {withRecording ? "含录音" : "不含录音"}
+              </span>
+            )}
             {state.file ? (
               <>
                 <button
@@ -343,6 +349,7 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
                   className="redo-film"
                   disabled={disabled}
                   aria-label="重新录制"
+                  aria-describedby="film-audio-scope"
                   onClick={() => p?.record()}
                 >
                   <RotateCcw size={17} />
@@ -355,12 +362,13 @@ export default memo(function Film({ g, line }: { g: Game; line: Line }) {
             ) : (
               <Button
                 className="capture"
+                aria-describedby="film-audio-scope"
                 disabled={disabled || dirty}
                 data-tip={dirty ? "请先应用片中台词" : "录制 1080p 视频"}
                 onClick={() => p?.record()}
               >
                 <CircleDot size={17} />
-                {p?.mode === "original" || p?.mode === "retake" ? "录制视频（含录音）" : "录制视频"}
+                录制视频
               </Button>
             )}
           </>

@@ -303,9 +303,7 @@ export function VoiceSource({
       )}
       {!rec && (
         <small>
-          补录和导入仅存本机。{p.mode === "original" || p.mode === "retake"
-            ? "导出视频会包含所选录音。"
-            : "导出视频不含你的录音。"}
+          补录和导入仅存本机。
         </small>
       )}
       {rec && <p className="read-quote">{p.text}</p>}
