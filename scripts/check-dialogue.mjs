@@ -312,6 +312,97 @@ async function check(mode, site = false) {
       instance = "b".repeat(32);
       await assert.rejects(sendQuote, /重新打开/);
       assert.equal(posts, 1);
+
+      // Full build with GENESIS_PROVIDER=off must answer saved memory questions locally
+      // both on startup race (/imagine disabled error) and once /status reports provider:"off".
+      const { canPropose } = await load("bridge/creation");
+      const { IslandMemories } = await load("engine/memories");
+      let statusProvider = "agent";
+      let imagineCalls = 0;
+      globalThis.fetch = async (url) => {
+        if (url === "/status") return Response.json({ creationInstance: "a".repeat(32), provider: statusProvider });
+        imagineCalls++;
+        return new Response(
+          JSON.stringify({ error: "尚未接入 AI。可试试 Make it rain. 或按 README 配置创作服务。" }) + "\n",
+        );
+      };
+      const offW = start("Offline", "blank", 52);
+      const offToasts = [];
+      const offG = {
+        book: { id: "full-off-test" },
+        w: offW,
+        library: native,
+        recipes: [],
+        queue: [],
+        selected: "guji",
+        selectionVersion: 0,
+        speed: 1,
+        playing: 1,
+        draft: "",
+        words: undefined,
+        repair: { resolveMatching() {} },
+        notify() {},
+        toast(msg) {
+          offToasts.push(msg);
+        },
+        warn(msg) {
+          this.error = msg;
+        },
+        say(en, cn, _no, localOnly) {
+          this.words = { en, cn, localOnly };
+        },
+        draftText(t) {
+          this.draft = t;
+        },
+        cancelReply() {
+          this.replyTo = undefined;
+        },
+        retain() {},
+        commit(work, title) {
+          return edit(offW, native, work, title);
+        },
+      };
+      offG.notes = new IslandMemories(offG);
+      offG.notes.page = {
+        version: 1,
+        revision: 1,
+        paused: false,
+        items: [{ id: "pref", kind: "color", word: "purple", source: "setting", time: 1 }],
+      };
+      const offQ = new CreationQueue(offG);
+      // 1) Startup race before /status reported "off": /imagine returns disabled error -> falls back locally.
+      assert.equal(canPropose(), true);
+      offG.draft = "What color do I like?";
+      offQ.enqueue("What color do I like?");
+      for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(!offG.active);
+      assert.equal(imagineCalls, 1);
+      assert.equal(offG.failed, undefined);
+      assert.equal(offG.words?.en, "You like purple.");
+      assert.equal(offG.words?.localOnly, true);
+      assert.equal(offG.draft, "");
+      assert.equal(canPropose(), false);
+      // 2) Once known disabled (via /status provider:"off"), subsequent memory questions never hit /imagine.
+      statusProvider = "off";
+      await studioStatus();
+      assert.equal(canPropose(), false);
+      offG.words = undefined;
+      offG.draft = "What color do I like?";
+      offQ.enqueue("What color do I like?");
+      for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(!offG.active);
+      assert.equal(imagineCalls, 1, "Disabled studio must answer locally without calling /imagine");
+      assert.equal(offG.words?.en, "You like purple.");
+      assert.equal(offG.draft, "");
+      // 3) When memory is paused, disabled full build does not leak memory and shows README hint.
+      offG.notes.page.paused = true;
+      offG.words = undefined;
+      offQ.enqueue("What color do I like?");
+      for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(!offG.active);
+      assert.equal(imagineCalls, 1);
+      assert.equal(offG.words, undefined);
+      assert.match(offToasts.at(-1) || "", /尚未接入 AI/);
     }
 
     if (lite) {

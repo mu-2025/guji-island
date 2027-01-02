@@ -240,10 +240,17 @@ export function requestModelFix(
 // remount must not silently adopt a replacement process at the same URL.
 let observing = false;
 let instance: string | null | undefined;
+let studioProvider: string | undefined;
 export class StudioChanged extends Error {
   constructor() {
     super("本机创作服务已更换。请重新打开小岛，确认服务后再说。");
   }
+}
+export function studioAvailable() {
+  return studioProvider !== "off";
+}
+export function markStudioDisabled() {
+  studioProvider = "off";
 }
 export async function studioStatus(signal?: AbortSignal) {
   observing = true;
@@ -256,6 +263,7 @@ export async function studioStatus(signal?: AbortSignal) {
     throw Error("无法核对本机创作服务。");
   if (instance !== undefined && instance !== label) throw new StudioChanged();
   instance = label;
+  if (typeof info.provider === "string") studioProvider = info.provider;
   return info;
 }
 

@@ -3,7 +3,7 @@ import type { MemorySummary } from "../engine/memories";
 import type { Library, Recipe, ReplyTo, World } from "../engine/types";
 import { lite } from "../edition";
 import { permitted } from "./browserAI";
-import { browserTurn, requestRaw } from "./protocol";
+import { browserTurn, requestRaw, studioAvailable } from "./protocol";
 
 // In-process dispatch only. Adapters project the snapshot before transport.
 type Turn = {
@@ -23,7 +23,7 @@ type Turn = {
 };
 
 export function canPropose(id?: number) {
-  return !lite || permitted(id);
+  return !lite ? studioAvailable() : permitted(id);
 }
 
 export async function requestProposal(turn: Turn) {

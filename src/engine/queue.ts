@@ -23,7 +23,7 @@ import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
 import { bindOrder, staleConfirmation } from "./outcomes";
 import { command, mealCommand, playback, quick } from "../bridge/fast";
-import { StudioChanged, hear } from "../bridge/protocol";
+import { markStudioDisabled, StudioChanged, hear } from "../bridge/protocol";
 import { blank, parse } from "./proposal";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
 import { message, type FailedFrame } from "../repair/types";
@@ -615,8 +615,17 @@ export class CreationQueue {
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
           if (j.voice) {
             this.game.failed = j;
-            this.game.warn("未执行。试试「英语助手」里的例句，或点星光配置 AI。");
-          } else this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
+            this.game.warn(
+              lite
+                ? "未执行。试试「英语助手」里的例句，或点星光配置 AI。"
+                : "未执行。尚未接入 AI，可试试「英语助手」里的例句，或按 README 配置创作服务。",
+            );
+          } else
+            this.game.toast(
+              lite
+                ? "试试「英语助手」里的例句，或点星光配置 AI 自由创作。"
+                : "尚未接入 AI。试试「英语助手」里的例句，或按 README 配置创作服务。",
+            );
           return;
         }
         if (!j.voice && !j.replace) this.game.retain(j.text, quote);
@@ -624,28 +633,44 @@ export class CreationQueue {
         if (!j.audio || j.heard) scope = readIntent(j.heard || j.text);
         if (j.replace && !this.current(j.replace)) throw new Refused();
         const marks: [number, number][] = [];
-        raw = await requestProposal({
-          connectionId: j.connectionId,
-          world: snapshot,
-          library: this.game.library,
-          text: j.text,
-          selected: j.selected,
-          audio: j.audio,
-          recipes: this.game.recipes,
-          replyTo: j.replyTo,
-          conversation,
-          isolated,
-          memories,
-          signal,
-          progress(n, h, p) {
-            j.length = n;
-            const stamp = Math.round(performance.now() - j.start);
-            if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
-            if (marks.length > 144) marks.splice(1, 1);
-            if (j.audio && h && !j.heard) j.heard = h;
-            status(p && scope?.kind !== "chat" ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
-          },
-        });
+        try {
+          raw = await requestProposal({
+            connectionId: j.connectionId,
+            world: snapshot,
+            library: this.game.library,
+            text: j.text,
+            selected: j.selected,
+            audio: j.audio,
+            recipes: this.game.recipes,
+            replyTo: j.replyTo,
+            conversation,
+            isolated,
+            memories,
+            signal,
+            progress(n, h, p) {
+              j.length = n;
+              const stamp = Math.round(performance.now() - j.start);
+              if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
+              if (marks.length > 144) marks.splice(1, 1);
+              if (j.audio && h && !j.heard) j.heard = h;
+              status(p && scope?.kind !== "chat" ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
+            },
+          });
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!lite && error instanceof Error && error.message.startsWith("尚未接入 AI")) {
+            markStudioDisabled();
+            const local =
+              !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
+            if (local) {
+              this.game.say(local.en, local.cn, 0, true);
+              if (!j.voice) this.game.draftText("");
+              this.game.retain("");
+              return;
+            }
+          }
+          throw error;
+        }
         signal.throwIfAborted();
         try {
           work = parse(raw);
