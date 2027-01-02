@@ -652,12 +652,14 @@ export class CreationQueue {
           signal.throwIfAborted();
           if (!lite && error instanceof Error && error.message.startsWith("尚未接入 AI")) {
             markStudioDisabled();
-            const local =
-              !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
-            if (local) {
-              this.game.say(local.en, local.cn, 0, true);
-              this.game.retain("");
-              return;
+            if (!stale() && !this.game.atHome) {
+              const local =
+                !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
+              if (local) {
+                this.game.say(local.en, local.cn, 0, true);
+                this.game.retain("");
+                return;
+              }
             }
           }
           throw error;

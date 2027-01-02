@@ -395,6 +395,29 @@ async function check(mode, site = false) {
       assert.equal(offG.words?.localOnly, true);
       assert.equal(offG.draft, "Make it rain.", "Offline fallback must preserve newly typed draft");
       assert.equal(canPropose(), false);
+      // 1b) If New topic. runs while /imagine is pending, the async fallback must discard the stale turn.
+      statusProvider = "agent";
+      await studioStatus();
+      assert.equal(canPropose(), true);
+      offQ.session.push("Actually, green instead.", "Got it, green.");
+      offG.words = undefined;
+      offG.failed = undefined;
+      finishImagine = undefined;
+      releaseImagine = (resolve) => {
+        finishImagine = resolve;
+      };
+      offQ.enqueue("What color do I like?");
+      for (let i = 0; !finishImagine && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(finishImagine, "expected second /imagine to be pending");
+      offQ.newTopic();
+      finishImagine();
+      releaseImagine = undefined;
+      for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(!offG.active);
+      assert.equal(imagineCalls, 2);
+      assert.equal(offG.words, undefined, "Stale topic must not speak discarded color via async fallback");
+      assert.equal(offG.failed, undefined);
+      assert.equal(canPropose(), false);
       // 2) Once known disabled (via /status provider:"off"), subsequent memory questions never hit /imagine.
       statusProvider = "off";
       await studioStatus();
@@ -404,7 +427,7 @@ async function check(mode, site = false) {
       offQ.enqueue("What color do I like?");
       for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
       assert(!offG.active);
-      assert.equal(imagineCalls, 1, "Disabled studio must answer locally without calling /imagine");
+      assert.equal(imagineCalls, 2, "Disabled studio must answer locally without calling /imagine");
       assert.equal(offG.words?.en, "You like purple.");
       assert.equal(offG.draft, "");
       // 3) When memory is paused, disabled full build does not leak memory and shows README hint.
@@ -413,7 +436,7 @@ async function check(mode, site = false) {
       offQ.enqueue("What color do I like?");
       for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
       assert(!offG.active);
-      assert.equal(imagineCalls, 1);
+      assert.equal(imagineCalls, 2);
       assert.equal(offG.words, undefined);
       assert.match(offToasts.at(-1) || "", /尚未接入 AI/);
     }
