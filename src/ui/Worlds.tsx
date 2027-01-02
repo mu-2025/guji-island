@@ -1,4 +1,7 @@
-import { cloudEnabled } from "../bridge/save-session";
+import { WorldAccount } from "./WorldAccount";
+import island from "./island.webp";
+import "./world-account.css";
+import { cloudEnabled, returnToWorlds } from "../bridge/save-session";
 import { createPortal } from "react-dom";
 import { usePanelFocus } from "./usePanelFocus";
 import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
@@ -25,13 +28,13 @@ import {
   Globe2,
   HardDrive,
   History,
-  Leaf,
   Sprout,
   Cherry,
   Trees,
   Feather,
   Cog,
   MapPinned,
+  Leaf,
   Scan,
   MessageCircle,
   Mic,
@@ -188,12 +191,7 @@ async function saveCopy(g: Game) {
 function Backup({ g }: { g: Game }) {
   const file = useRef<HTMLInputElement>(null);
   return (
-    <details className="world-backup">
-      <summary data-tip="导入或导出">
-        <Archive size={17} />
-        世界备份
-        <Chevron />
-      </summary>
+    <div className="world-backup" id="world-backup">
       <p>
         {g.cloud?.id === g.book.id
           ? "导出可在单机版恢复的副本。"
@@ -225,7 +223,7 @@ function Backup({ g }: { g: Game }) {
       <p>
         备份包含当前世界、最近对话、回放画面和本机自创物种，不含录音、咕叽记住的事和其他世界的时间线。请只导入自己的备份。
       </p>
-    </details>
+    </div>
   );
 }
 
@@ -293,7 +291,7 @@ function CloudConflict({ useLatest }: { useLatest: () => void }) {
             <h2 id="cloud-conflict-title">使用云端版本？</h2>
           </div>
           <div className="repair-content" id="cloud-conflict-description">
-            <p>确认后将返回云存档列表。下次进入这座岛时，云端进度将替换本机未同步的更改。</p>
+            <p>确认后将返回本机的「我的世界」。从云存档再次进入这座岛时，云端进度将替换本机未同步的更改。</p>
             <p>想保留本机进度，请先取消，再到「世界备份」导出。</p>
           </div>
           <div className="repair-actions">
@@ -318,6 +316,8 @@ function preventRepeat(event: React.KeyboardEvent) {
 
 function WorldList({ g }: { g: Game }) {
   const [editing, edit] = useState(false);
+  const [backup, setBackup] = useState(false);
+  const backupButton = useRef<HTMLButtonElement>(null);
   const cloud = g.cloud?.id === g.book.id ? g.cloud : undefined;
   const [saving, setSaving] = useState(false);
   async function sync(leave: boolean) {
@@ -327,7 +327,7 @@ function WorldList({ g }: { g: Game }) {
       if (leave) g.pause();
       await g.persist();
       await cloud.flush();
-      if (leave && cloud.saved && !g.unsaved) location.replace("/cloud/");
+      if (leave && cloud.saved && !g.unsaved) returnToWorlds();
     } finally {
       setSaving(false);
     }
@@ -345,91 +345,117 @@ function WorldList({ g }: { g: Game }) {
     .sort((a, b) => (sort === "name" ? byName(a, b) : b.saved - a.saved || byName(a, b)));
   return (
     <>
-      <div className="current-world">
-        <div className="split">
-          <i className="emblem grove">
-            <Leaf size={20} />
-          </i>
-          <div>
-            <b>{g.w.name}</b>
-            <small>
-              {g.unsaved ? "尚未保存" : g.storing ? "保存中" : (cloud?.status ?? "已保存在本机浏览器")}
-            </small>
-          </div>
-          <button
-            className="ghost"
-            aria-label="修改世界名称"
-            aria-expanded={editing}
-            onClick={() => {
-              setTitle(g.w.name);
-              edit(!editing);
-            }}
-          >
-            <Pencil size={16} />
-          </button>
-          {!cloud && (
+      <div className="world-dashboard">
+        <div className="current-world">
+          <div className="split">
+            <img className="world-picture" src={island} alt="" />
+            <div>
+              <b>{g.w.name}</b>
+              <small>
+                {g.unsaved
+                  ? "尚未保存"
+                  : g.storing
+                    ? "保存中"
+                    : (cloud?.status ?? (cloudEnabled ? "本机存档" : "已保存在本机浏览器"))}
+              </small>
+            </div>
             <button
-              className="ghost world-delete"
-              onKeyDown={preventRepeat}
-              aria-label="删除当前世界"
-              data-tip="删除当前世界"
-              disabled={g.switching}
-              onClick={() => setRemoving({ id: g.book.id, title: g.w.name, current: true })}
-            >
-              <Trash2 size={16} />
-            </button>
-          )}
-        </div>
-        {editing && (
-          <div className="inline">
-            <input
-              className="field"
-              autoFocus
-              aria-label="当前世界名称"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={30}
-            />
-            <SettingsButton
-              disabled={!title.trim() || title === g.w.name}
+              className="ghost"
+              aria-label="修改世界名称"
+              aria-expanded={editing}
               onClick={() => {
-                g.rename(title);
-                edit(false);
-                g.toast("已修改世界名称。");
+                setTitle(g.w.name);
+                edit(!editing);
               }}
             >
-              改名
-            </SettingsButton>
+              <Pencil size={16} />
+            </button>
+            {!cloud && (
+              <button
+                className="ghost world-delete"
+                onKeyDown={preventRepeat}
+                aria-label="删除当前世界"
+                data-tip="删除当前世界"
+                disabled={g.switching}
+                onClick={() => setRemoving({ id: g.book.id, title: g.w.name, current: true })}
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
           </div>
-        )}
-      </div>
-      {cloud ? (
-        <div className="cloud-save-actions">
-          {cloud.conflict ? (
-            <CloudConflict key={cloud.id} useLatest={cloud.useLatest} />
-          ) : (
-            <div className="split">
-              <SettingsButton variant="pale" disabled={saving} onClick={() => void sync(false)}>
-                立即同步
-              </SettingsButton>
-              <SettingsButton disabled={saving} onClick={() => void sync(true)}>
-                保存并返回
+          {editing && (
+            <div className="inline">
+              <input
+                className="field"
+                autoFocus
+                aria-label="当前世界名称"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={30}
+              />
+              <SettingsButton
+                disabled={!title.trim() || title === g.w.name}
+                onClick={() => {
+                  g.rename(title);
+                  edit(false);
+                  g.toast("已修改世界名称。");
+                }}
+              >
+                改名
               </SettingsButton>
             </div>
           )}
         </div>
-      ) : (
-        cloudEnabled && (
-          <SettingsButton wide variant="pale" onClick={() => location.assign("/cloud/")}>
-            登录 / 云存档
+        {cloud ? (
+          <div className="cloud-save-actions">
+            {cloud.conflict ? (
+              <CloudConflict key={cloud.id} useLatest={cloud.useLatest} />
+            ) : (
+              <div className="split">
+                <SettingsButton variant="pale" disabled={saving} onClick={() => void sync(false)}>
+                  立即同步
+                </SettingsButton>
+                <SettingsButton disabled={saving} onClick={() => void sync(true)}>
+                  保存并返回
+                </SettingsButton>
+              </div>
+            )}
+          </div>
+        ) : (
+          cloudEnabled && !g.cloud && <WorldAccount g={g} />
+        )}
+        <div className="world-tools">
+          <Button variant="pale" onClick={() => g.openOverview()}>
+            <Scan size={17} />
+            俯视这座岛
+          </Button>
+          <SettingsButton
+            variant="pale"
+            aria-expanded={backup}
+            aria-controls={backup ? "world-backup" : undefined}
+            ref={backupButton}
+            onClick={() => {
+              setBackup(!backup);
+              if (!backup)
+                requestAnimationFrame(() => {
+                  const el = document.getElementById("world-backup");
+                  if (
+                    el &&
+                    el.getBoundingClientRect().bottom >
+                      (el.closest(".shelf-body")?.getBoundingClientRect().bottom ?? innerHeight)
+                  ) {
+                    backupButton.current?.closest(".world-tools")?.scrollIntoView({ block: "start" });
+                  }
+                });
+            }}
+          >
+            <Archive size={17} />
+            世界备份
+            <Chevron />
           </SettingsButton>
-        )
-      )}
-      <Button wide variant="pale" onClick={() => g.openOverview()}>
-        <Scan size={17} />
-        俯视这座岛
-      </Button>
-      <Backup g={g} />
+        </div>
+        {backup && <Backup g={g} />}
+      </div>
       {others.length > 0 && (
         <>
           {section("切换世界与分支")}
@@ -490,9 +516,7 @@ function WorldList({ g }: { g: Game }) {
               role="status"
               aria-live="polite"
             >
-              {shown.length > 0
-                ? `找到 ${shown.length} 个世界或分支。`
-                : "没有找到匹配的世界或分支。"}
+              {shown.length > 0 ? `找到 ${shown.length} 个世界或分支。` : "没有找到匹配的世界或分支。"}
             </p>
           )}
           {shown.map((m) => (
@@ -530,20 +554,17 @@ function WorldList({ g }: { g: Game }) {
           ))}
         </>
       )}
-      {lite && (
-        <>
-          <button
-            className="link world-home"
-            onClick={() => {
-              if (cloud && !cloud.conflict) void sync(true);
-              else if (g.cloud) location.assign("/cloud/");
-              else location.hash = "";
-            }}
-          >
-            <House size={16} />
-            {g.cloud ? "返回云存档" : "返回首页"}
-          </button>
-        </>
+      {lite && (!cloud || cloud.conflict) && (
+        <button
+          className="link world-home"
+          onClick={() => {
+            if (g.cloud) returnToWorlds();
+            else location.hash = "";
+          }}
+        >
+          <House size={16} />
+          {g.cloud ? "返回本机小岛" : "返回首页"}
+        </button>
       )}
       {removing && <DeleteWorld g={g} world={removing} close={() => setRemoving(undefined)} />}
     </>
@@ -722,7 +743,7 @@ export function Worlds({ g }: { g: Game }) {
           ))}
       </div>
       {page === "世界" ? (
-        <WorldList g={g} />
+        <WorldList key={g.book.id} g={g} />
       ) : page === "新建" ? (
         <NewWorld g={g} />
       ) : (
