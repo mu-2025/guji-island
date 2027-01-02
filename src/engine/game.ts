@@ -1192,11 +1192,9 @@ export class Game {
   };
   cancelReply = () => {
     if (!this.replyTo || (this.recording && !this.atHome)) return;
-    const prev = this.replyTo;
     this.work.clearOffer();
     this.follow.cancelHouse();
-    this.work.cancelSeededSession(prev);
-    if (this.failed?.replyTo === prev) this.failed = undefined;
+    if (this.failed?.replyTo === this.replyTo) this.failed = undefined;
     this.replyTo = undefined;
     if (this.draft === acceptRemoval || this.draft === keepObject) this.draft = "";
     if (!this.active) this.retain("");
@@ -1341,14 +1339,6 @@ export class Game {
   get hasSession() {
     return this.work.session.active;
   }
-  get continuing() {
-    return this.work.session.enabled;
-  }
-  get dialogueTurns() {
-    return this.work.session.turns.length;
-  }
-  toggleContinue = this.work.toggleContinue;
-  endChat = this.work.endChat;
   newTopic = this.work.newTopic;
   syncConnection = this.work.syncConnection;
   leaveReplies = this.work.leaveReplies;

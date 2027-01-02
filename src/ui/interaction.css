@@ -471,62 +471,6 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
   height: 30px;
   padding: 0;
 }
-.reply-continue {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  margin-top: 6px;
-}
-.reply-continue .continue-toggle {
-  flex: none;
-  font-size: 13px;
-  min-height: 30px;
-  border-radius: 14px;
-  padding: 4px 10px;
-  gap: 5px;
-}
-.reply-continue .continue-toggle.active,
-.reply-continue .continue-toggle[aria-pressed="true"] {
-  background: var(--teal);
-  color: white;
-}
-.reply-scope {
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--dim);
-}
-.dialogue-bar {
-  max-width: 100%;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: 5px 6px 5px 12px;
-  background: var(--cream);
-  border-radius: 24px;
-  color: var(--teal);
-  gap: 6px 8px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.dialogue-bar > span {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.dialogue-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-}
-.dialogue-bar .action {
-  flex: none;
-  font-size: 13px;
-  min-height: 30px;
-  border-radius: 16px;
-  padding: 4px 10px;
-}
 
 .study-more {
   margin-bottom: 4px;

@@ -70,27 +70,6 @@
   margin-left: auto;
   white-space: nowrap;
 }
-.note-ai-share {
-  display: grid;
-  gap: 6px;
-  padding: 11px 13px;
-  border-radius: 14px;
-  background: #f2f8f4;
-  border: 1px solid #d4e6dd;
-}
-.note-ai-share-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.note-ai-share-row strong {
-  font-size: 14px;
-  color: var(--ink);
-}
-.note-ai-share-row .switch {
-  flex: none;
-}
 .island-notes .note-empty,
 .island-notes [role="alert"],
 .island-notes [role="status"] {

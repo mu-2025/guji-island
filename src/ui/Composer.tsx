@@ -4,8 +4,7 @@ import { Memories, NoteUse } from "./Memories";
 import { AISettings } from "./AISettings";
 import { useDictation } from "../bridge/dictation";
 import { Dictation } from "./Dictation";
-import { useConnection, usingSite } from "../bridge/browserAI";
-import { conversationLimit } from "../engine/dialogue";
+import { useConnection } from "../bridge/browserAI";
 import { lite } from "../edition";
 import {
   ArrowUp,
@@ -16,7 +15,6 @@ import {
   ChevronUp,
   Reply,
   LoaderCircle,
-  MessageCirclePlus,
   Mic,
   Sparkles,
   BookOpen,
@@ -294,21 +292,6 @@ export function Composer({ g }: { g: Game }) {
   const pendingColor = g.notes.pendingColor;
   const savedColor = g.notes.preference?.word;
   const houses = g.follow.houses;
-  const canContinue = lite ? !!connection : !!service && !offline;
-  const siteMode = lite && usingSite();
-  const recipient = siteMode ? "本站 AI" : lite ? "当前 AI" : "本机 AI";
-  const continuing = g.continuing;
-  const turns = g.dialogueTurns;
-  const showDialogueBar =
-    continuing &&
-    !reply &&
-    !memory &&
-    !g.active &&
-    !g.moving &&
-    !g.error &&
-    !rec &&
-    g.tab !== "log" &&
-    !houses.length;
   const showMemoryUpdate =
     !!pendingColor &&
     !!savedColor &&
@@ -405,32 +388,6 @@ export function Composer({ g }: { g: Game }) {
           <div>
             <small>{rec ? "回复咕叽 · 正在听你说" : "回复咕叽"}</small>
             {houseChoice || <strong lang="en">{reply.answer}</strong>}
-            {!rec && !removalQuestion && !houses.length && canContinue && (
-              <div className="reply-continue">
-                <Button
-                  variant="pale"
-                  className={"continue-toggle" + (continuing ? " active" : "")}
-                  aria-pressed={continuing}
-                  aria-describedby="dialogue-scope"
-                  onClick={() => {
-                    g.toggleContinue(lite ? connection?.id : undefined);
-                    ref.current?.focus();
-                  }}
-                >
-                  <MessageCirclePlus size={14} aria-hidden />
-                  接着聊
-                </Button>
-                <span id="dialogue-scope" className="reply-scope">
-                  {continuing
-                    ? siteMode
-                      ? "已开启 · 向本站 AI 发送原问题和上轮问答"
-                      : `已开启 · 向${recipient} 携带最近 ${conversationLimit} 轮问答`
-                    : siteMode
-                      ? "默认单次；开启后向本站 AI 发送原问题和上轮问答"
-                      : `默认单次；开启后向${recipient} 携带最近 ${conversationLimit} 轮问答`}
-                </span>
-              </div>
-            )}
             {removalQuestion && !rec && !g.draft && (
               <div className="reply-suggestions">
                 <button onClick={() => suggest(acceptRemoval)}>同意并继续</button>
@@ -478,39 +435,6 @@ export function Composer({ g }: { g: Game }) {
         !memory && g.showHint && <Answers g={g} />
       )}
       {memory && !rec && !g.tab && <NoteUse g={g} />}
-      {showDialogueBar && (
-        <div className="dialogue-bar shell" role="status">
-          <span>
-            {turns > 0
-              ? siteMode
-                ? `接着聊 · 第 ${turns} 轮 · 向本站 AI 附带原问题与上轮`
-                : `接着聊 · ${turns}/${conversationLimit} 轮 · ${recipient}`
-              : `接着聊 · 新话题 · ${recipient}`}
-          </span>
-          <div className="dialogue-bar-actions">
-            {turns > 0 && (
-              <Button
-                variant="pale"
-                onClick={() => {
-                  g.newTopic();
-                  ref.current?.focus();
-                }}
-              >
-                新话题
-              </Button>
-            )}
-            <Button
-              variant="pale"
-              onClick={() => {
-                g.endChat();
-                ref.current?.focus();
-              }}
-            >
-              结束
-            </Button>
-          </div>
-        </div>
-      )}
       {showMemoryUpdate && (
         <div className="memory-update shell" role="status">
           <span>

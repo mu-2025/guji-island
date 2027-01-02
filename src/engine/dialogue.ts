@@ -5,63 +5,25 @@ export const conversationLimit = 6;
 export const conversationChars = 2500;
 export type Exchange = Pick<ReplyTo, "request" | "answer">;
 
-// Opt-in in-memory sliding conversation window scoped to one page, one world
-// and one AI connection. Default is single-turn (off); never serialized into
-// saves, backups, takes or wire metadata.
+// In-memory sliding conversation window scoped to one page, one world and one
+// AI connection. Never serialized into saves, backups, takes or wire metadata.
 export class DialogueWindow {
   private items: Exchange[] = [];
   private connectionId?: number;
   private bound = false;
   private isolated = false;
-  private on = false;
-  private origin?: string;
 
-  get enabled() {
-    return this.on;
-  }
   get turns(): Exchange[] {
-    return this.on ? [...this.items] : [];
+    return [...this.items];
   }
   get active() {
-    return this.on && this.items.length > 0;
+    return this.items.length > 0;
   }
   get fresh() {
     return this.isolated;
   }
   get connection() {
     return this.connectionId;
-  }
-
-  private trim() {
-    const chars = () => this.items.reduce((n, q) => n + q.request.length + q.answer.length, 0);
-    while (
-      this.items.length > conversationLimit ||
-      (this.items.length > 1 && chars() > conversationChars)
-    )
-      this.items.shift();
-  }
-
-  start(connectionId?: number, seed?: ReplyTo) {
-    this.sync(connectionId);
-    this.on = true;
-    this.bound = true;
-    this.connectionId = connectionId;
-    this.isolated = false;
-    if (seed) {
-      this.origin ??= seed.original || seed.request;
-      const last = this.items.at(-1);
-      if (!last || last.request !== seed.request || last.answer !== seed.answer) {
-        this.items.push({ request: seed.request, answer: seed.answer });
-        this.trim();
-      }
-    }
-  }
-
-  stop() {
-    this.on = false;
-    this.items = [];
-    this.isolated = false;
-    this.origin = undefined;
   }
 
   sync(connectionId?: number) {
@@ -71,30 +33,28 @@ export class DialogueWindow {
       return false;
     }
     if (this.connectionId === connectionId) return false;
-    const had = this.on || this.items.length > 0;
-    this.on = false;
+    const had = this.items.length > 0;
     this.items = [];
-    this.origin = undefined;
     this.connectionId = connectionId;
-    this.isolated = had;
+    this.isolated = true;
     return had;
   }
 
   push(request: string, answer: string, connectionId?: number) {
-    if (!this.on) return;
     this.sync(connectionId);
-    if (!this.on) return;
-    this.origin ??= request;
     this.items.push({ request, answer });
-    this.trim();
+    const chars = () => this.items.reduce((n, q) => n + q.request.length + q.answer.length, 0);
+    while (
+      this.items.length > conversationLimit ||
+      (this.items.length > 1 && chars() > conversationChars)
+    )
+      this.items.shift();
   }
 
   reset(isolated = true) {
     this.items = [];
     this.isolated = isolated;
-    this.origin = undefined;
     if (!isolated) {
-      this.on = false;
       this.bound = false;
       this.connectionId = undefined;
     }
@@ -102,22 +62,11 @@ export class DialogueWindow {
 
   contextFor(connectionId?: number, quote?: ReplyTo) {
     this.sync(connectionId);
-    if (!this.on)
-      return { conversation: [] as Exchange[], isolated: this.isolated, latestQuote: undefined };
     const list = [...this.items];
     // Avoid sending the exact quoted turn twice when replying to the latest answer.
     const last = list.at(-1);
     if (quote && last && last.request === quote.request && last.answer === quote.answer) list.pop();
-    const latestQuote: ReplyTo | undefined =
-      quote ??
-      (last
-        ? {
-            original: this.origin || last.request,
-            request: last.request,
-            answer: last.answer,
-          }
-        : undefined);
-    return { conversation: list, isolated: this.isolated, latestQuote };
+    return { conversation: list, isolated: this.isolated };
   }
 }
 

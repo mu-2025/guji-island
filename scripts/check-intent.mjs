@@ -106,12 +106,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     };
     const queue = new CreationQueue(g);
     if (mode === "dialogue") {
-      queue.session.start(connectionId, {
-        original: first,
-        request: first,
-        answer: "You like purple.",
-        selected: "house",
-      });
+      queue.session.push(first, "You like purple.", connectionId);
     } else if (mode === "manual") {
       g.replyTo = { request: first, original: first, selected: "house", answer: "You like purple." };
     }
@@ -167,7 +162,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     assert.equal(g.w.archive.at(-1).answer, explanation);
     assert.equal(g.w.archive.at(-1).status, "chat");
     assert.equal(g.replyTo, undefined);
-    assert.equal(queue.session.turns.length, beforeTurns + (mode === "dialogue" ? 1 : 0));
+    assert.equal(queue.session.turns.length, beforeTurns + 1);
     await blocked(mode, why, reply([paint("tree")]));
     await blocked(mode, why, reply([paint("house")], claim));
     await blocked(mode, why, reply([], claim));
@@ -675,7 +670,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     assert.equal(commits.length, 0);
     await send(why, reply());
     assert.equal(commits.length, 1);
-    assert.equal(queue.session.turns.length, before + (mode === "dialogue" ? 1 : 0));
+    assert.equal(queue.session.turns.length, before + 1);
   }
   {
     const { g, send, commits } = fixture();

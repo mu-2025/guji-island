@@ -103,37 +103,20 @@ export function sourceOf(note: Note) {
 export class IslandMemories {
   private epoch = 0;
   private book = "";
-  private shareConnectionId?: number;
   page?: Notebook;
   panel?: Card;
   selected?: Use;
   pendingColor?: string;
-  shareWithAI = false;
   busy = false;
   failure = "";
   message = "";
   constructor(private g: Game) {}
 
-  private localColor(): string | undefined {
-    return this.page && !this.page.paused ? this.preference?.word : undefined;
-  }
-  setShareWithAI = (next: boolean, connectionId?: number) => {
-    if (next && (!this.enabled || !this.page?.items.length)) return;
-    if (this.shareWithAI === next && (!next || this.shareConnectionId === connectionId)) return;
-    this.shareWithAI = next;
-    this.shareConnectionId = next ? connectionId : undefined;
-    this.g.notify();
-  };
-  syncShareConnection(connectionId?: number) {
-    if (!this.shareWithAI || this.shareConnectionId === connectionId) return;
-    this.shareWithAI = false;
-    this.shareConnectionId = undefined;
-  }
   project(w: World = this.g.w): MemorySummary | undefined {
-    return this.shareWithAI ? projectMemories(w, this.page) : undefined;
+    return projectMemories(w, this.page);
   }
   rememberedColor(): string | undefined {
-    return this.shareWithAI ? this.localColor() : undefined;
+    return this.page && !this.page.paused ? this.preference?.word : undefined;
   }
   suggestColor(text: string) {
     if (!this.enabled || !this.preference) return;
@@ -164,7 +147,7 @@ export class IslandMemories {
       );
     const colorQ = colorQuestion(line);
     if (colorQ && !colorQ[1]) {
-      const choice = chosenColor(history, quote, this.localColor());
+      const choice = chosenColor(history, quote, this.rememberedColor());
       if (choice === undefined) return;
       return choice
         ? { en: "You like " + choice + ".", cn: "你当前偏好的颜色是" + colorName(choice) + "。" }
@@ -220,8 +203,6 @@ export class IslandMemories {
 
   async load() {
     this.clear();
-    this.shareWithAI = false;
-    this.shareConnectionId = undefined;
     const book = (this.book = this.g.book.id),
       epoch = ++this.epoch;
     this.page = undefined;
@@ -270,8 +251,6 @@ export class IslandMemories {
   reset = () => {
     this.clear();
     this.pendingColor = undefined;
-    this.shareWithAI = false;
-    this.shareConnectionId = undefined;
     this.panel = undefined;
     this.message = "";
   };
@@ -307,14 +286,10 @@ export class IslandMemories {
       if (!current()) return;
       this.page = next;
       this.pendingColor = undefined;
-      if (paused || !items.length) {
-        this.shareWithAI = false;
-        this.shareConnectionId = undefined;
-      }
       if (deleting) this.message = "已从本岛记忆中忘掉。";
       else if (paused)
         this.message = ""; // The persistent pause notice stays visible.
-      else if (page.paused) this.message = "已恢复，可在本机使用或按需开启 AI 参考。";
+      else if (page.paused) this.message = "已恢复，可在持续对话和本机问答中使用。";
       else if (prompt?.kind === "save" && prompt.note.kind === "color") {
         const changed = page.items.some((item) => item.kind === "color");
         this.message = (changed ? "已更正为" : "已记住你喜欢") + colorName(prompt.note.word) + "。";
