@@ -20,7 +20,6 @@ Object.assign(globalThis, {
   sessionStorage: storage(),
 });
 Object.defineProperty(navigator, "onLine", { value: true, configurable: true, writable: true });
-sessionStorage.setItem("guji-save-v1", JSON.stringify({ owner, id, name: "Sample" }));
 let drop = false;
 let calls = 0,
   version = 0,
@@ -49,10 +48,21 @@ globalThis.fetch = async (url, init) => {
     revision: version,
   });
 };
-for (const enabled of [false, true]) {
+for (const [target, origin, enabled] of [
+  ["0", "https://example.test", false],
+  ["example.test", "https://preview.example.test", false],
+  ["example.test", "http://example.test", false],
+  ["example.test", "https://example.test", true],
+  ["1", "http://localhost", true],
+]) {
+  globalThis.location.origin = origin;
+  version = 0;
+  calls = 0;
+  globalThis.localStorage = storage();
+  sessionStorage.setItem("guji-save-v1", JSON.stringify({ owner, id, name: "Sample" }));
   const server = await createServer({
     mode: "lite",
-    define: { "import.meta.env.VITE_CLOUD_SAVES": JSON.stringify(enabled ? "1" : "0") },
+    define: { "import.meta.env.VITE_CLOUD_SAVES": JSON.stringify(target) },
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: "custom",
     optimizeDeps: { noDiscovery: true },

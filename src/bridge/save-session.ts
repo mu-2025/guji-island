@@ -1,6 +1,8 @@
 // Only a build with an account service can opt in. An ordinary profile or a
 // copied link alone never grants access to a cloud save.
-export const cloudEnabled = import.meta.env?.VITE_CLOUD_SAVES === "1";
+const target = import.meta.env?.VITE_CLOUD_SAVES;
+export const cloudEnabled =
+  target === "1" || (!!target && globalThis.location?.origin === "https://" + target);
 type Session = { owner: string; id: string; name?: string };
 function launch(): Session | undefined {
   if (!cloudEnabled || !globalThis.location || new URLSearchParams(location.search).get("sync") !== "1")

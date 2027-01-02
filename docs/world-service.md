@@ -653,7 +653,7 @@ watch.stop();
 
 ## 可选云存档接口
 
-默认构建保留原有本机存档，不发起账号或云存档请求。仅在同源站点已经提供账号页和接口时使用 `VITE_CLOUD_SAVES=1 pnpm build:lite`。账号页位于 `/cloud/`。玩家选择新建或续玩后，账号页将 `{owner,id,name?}` 写入当前标签页的 `sessionStorage["guji-save-v1"]`，再打开 `/?sync=1#play`。仅首次创建传入名称，存档 ID 使用随机 UUID v4。服务端从会话核对账号，页面参数不能授予权限。
+默认构建保留原有本机存档，不发起账号或云存档请求。仅在同源站点已经提供账号页和接口时使用 `VITE_CLOUD_SAVES=1 pnpm build:lite`。也可将变量设为指定主机名，仅在对应 HTTPS 来源启用入口。官网构建仅在 `https://guji-island.online` 启用。账号页位于 `/cloud/`。玩家选择新建或续玩后，账号页将 `{owner,id,name?}` 写入当前标签页的 `sessionStorage["guji-save-v1"]`，再打开 `/?sync=1#play`。仅首次创建传入名称，存档 ID 使用随机 UUID v4。服务端从会话核对账号，页面参数不能授予权限。
 
 | 同源接口 | 行为 |
 | --- | --- |
