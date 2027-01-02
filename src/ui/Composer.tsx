@@ -386,7 +386,7 @@ export function Composer({ g }: { g: Game }) {
       ) : reply ? (
         <div className="rehearsal shell reply-context">
           <div>
-            <small>回复咕叽 · {rec ? "正在听你说" : "用英语打字或说话"}</small>
+            <small>{rec ? "回复咕叽 · 正在听你说" : "回复咕叽"}</small>
             {houseChoice || <strong lang="en">{reply.answer}</strong>}
             {removalQuestion && !rec && !g.draft && (
               <div className="reply-suggestions">
