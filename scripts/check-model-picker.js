@@ -4,7 +4,7 @@ async (page) => {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(base) || base.endsWith(":4397/"))
     throw Error("Use a separate local test port.");
   const test = await page.context().newPage();
-  const button = (name) => test.getByRole("button", { name, exact: true });
+  const button = (name, owner = test) => owner.getByRole("button", { name, exact: true });
   const key = test.locator('[name="key"]');
   const model = test.locator('[name="model"]');
   const lookup = button("刷新模型列表");
@@ -195,11 +195,27 @@ async (page) => {
       throw Error("Relay edit");
     await model.fill("relay-updated");
     await button("保存并启用").click();
+    await button("清除全部配置").click();
+    const clearConfirm = test.locator("dialog.confirm-delete");
+    await clearConfirm.waitFor();
+    if (!(await clearConfirm.innerText()).includes("保留全部世界存档"))
+      throw Error("Missing clear-all confirmation scope");
+    await button("保留", clearConfirm).click();
+    await clearConfirm.waitFor({ state: "detached" });
     await button("配置 new.invalid").click();
     if ((await model.inputValue()) !== "relay-updated" || (await dialog.locator("select").count()))
       throw Error("Duplicate profiles on edit");
-    test.once("dialog", (d) => d.accept());
     await button("删除配置").click();
+    const deleteConfirm = test.locator("dialog.confirm-delete");
+    await deleteConfirm.waitFor();
+    if (!(await deleteConfirm.innerText()).includes("保留全部世界存档"))
+      throw Error("Missing single-profile confirmation scope");
+    await button("保留", deleteConfirm).click();
+    await deleteConfirm.waitFor({ state: "detached" });
+    await button("删除配置").click();
+    await deleteConfirm.waitFor();
+    await button("确认删除", deleteConfirm).click();
+    await deleteConfirm.waitFor({ state: "detached" });
     await button("OpenAI").waitFor();
     if ((await dialog.locator(".ai-tick").count()) || (await button("new.invalid").count()))
       throw Error("Removing active relay must leave AI off");
@@ -210,8 +226,10 @@ async (page) => {
     await button("OpenAI").click();
     await dialog.getByRole("button", { name: "OpenAI", exact: true, pressed: true }).waitFor();
     await button("配置 OpenAI").click();
-    test.once("dialog", (d) => d.accept());
     await button("删除配置").click();
+    await deleteConfirm.waitFor();
+    await button("确认删除", deleteConfirm).click();
+    await deleteConfirm.waitFor({ state: "detached" });
     await button("OpenAI").waitFor();
     if (await dialog.locator(".ai-tick, .ai-card[data-ready=true]").count())
       throw Error("Deleting the last key must leave no active or configured provider");
