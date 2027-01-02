@@ -9,16 +9,18 @@ const house = (g) => g.w.entities.find((e) => e.id === "house");
 export async function checkFollow({ fixture, reply, make, native, connectionId }) {
   const malicious = reply([paint("tree", "#77c745")]);
 
-  // 1. Continuous dialogue: prefer green -> paint roof -> brighten locally -> summarize ->
-  // and immediately chat about something unrelated without being trapped in a roof mode.
+  // 1. Continuous dialogue: prefer green -> paint roof -> unrelated chat -> brighten locally ->
+  // unrelated chat -> summarize, without losing follow-up state or trapping the player.
   const f = fixture();
   await f.send("Actually, green instead.", reply());
   await f.send("What color did I choose?", reply());
   await f.send(roof, reply([paint("house", "#77c745")]));
   assert.equal(f.g.replyTo, undefined);
+  assert.equal(await f.send("Why is the sky blue?", reply([], "Sunlight scatters.", "阳光散射。")), 1);
+  assert.equal(f.g.w.archive.at(-1).answer, "Sunlight scatters.");
   const green = structuredClone(f.g.w);
   const calls = await f.send(brighter, malicious);
-  assert.equal(calls, 0, "A second edit must stay local");
+  assert.equal(calls, 0, "A second edit must stay local even after unrelated dialogue");
   assert.equal(house(f.g).data.color, "#92d26a");
   assert.equal(f.g.w.history.length, green.history.length + 1);
   const last = f.g.w.archive.at(-1);
@@ -28,13 +30,11 @@ export async function checkFollow({ fixture, reply, make, native, connectionId }
   house({ w: green }).data.color = "#92d26a";
   house({ w: green }).cause = last.turn;
   assert.deepEqual(f.g.w.entities, green.entities);
+  assert.equal(await f.send("What about the sea?", reply([], "The sea is calm.", "海面很平静。")), 1);
   const before = structuredClone(f.g.w);
   assert.equal(await f.send("What did we change?", malicious), 0);
   assert.match(f.g.words.en, /Nest.*green.*brighter/i);
   assert.deepEqual(f.g.w, before);
-  // Unrelated questions continue seamlessly without needing to exit a follow-up mode!
-  assert.equal(await f.send("Why is the sky blue?", reply([], "Sunlight scatters.", "阳光散射。")), 1);
-  assert.equal(f.g.w.archive.at(-1).answer, "Sunlight scatters.");
 
   // 2. Any mutation to the cottage invalidates local brightening.
   const edited = async () => {

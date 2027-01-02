@@ -4,7 +4,7 @@ import { command, playback } from "../bridge/fast";
 import { colorName, colors, cottage, lighter, paintIssue } from "./colors";
 import { observeAction, progress, progressQuestion } from "./progress";
 import { blank } from "./proposal";
-import { one, visible, type Entity, type Work } from "./types";
+import { one, visible, visual, type Entity, type Work, type World } from "./types";
 
 const identify = (e: Entity) => ({ e, id: e.id, name: e.name, born: e.born, color: e.data.color });
 type Home = ReturnType<typeof identify>;
@@ -84,6 +84,59 @@ export class FollowUp {
     this.action = undefined;
     this.houses = [];
   };
+
+  // Preserve verified follow-up targets across unrelated commits when Game.commit()
+  // replaces the world with a fresh snapshot clone, while dropping invalidated targets.
+  rebind(prior: World, next: World, affected: readonly string[]) {
+    this.houses = [];
+    if (this.roof) {
+      const r = this.roof;
+      const prev = one(prior, r.home.id);
+      const matches = next.entities.filter((x) => x.id === r.home.id);
+      const e = matches.length === 1 ? matches[0] : undefined;
+      if (
+        prev === r.home.e &&
+        !affected.includes(r.home.id) &&
+        e &&
+        e.name === r.home.name &&
+        e.born === r.home.born &&
+        e.data.color === r.home.color &&
+        e.cause === r.turn &&
+        cottage(e) &&
+        visible(e) &&
+        e.fx.color == null &&
+        !e.data.tint
+      )
+        this.roof = { ...r, home: identify(e) };
+      else this.roof = undefined;
+    }
+    if (this.action) {
+      const a = this.action;
+      const actor = one(next, a.actor.id);
+      const target = one(next, a.target.id);
+      const match = (e: Entity | undefined, p: Observed["actor"]) =>
+        !!e && visible(e) && e.name === p.name && e.born === p.born && visual(e) === p.visual;
+      if (
+        one(prior, a.actor.id) === a.actor.ref &&
+        one(prior, a.target.id) === a.target.ref &&
+        next.orders?.some(
+          (o) =>
+            o.turn === a.turn &&
+            o.actor === a.actor.id &&
+            o.target === a.target.id &&
+            o.stock === a.stock,
+        ) &&
+        match(actor, a.actor) &&
+        match(target, a.target)
+      )
+        this.action = {
+          ...a,
+          actor: { ...a.actor, ref: actor! },
+          target: { ...a.target, ref: target! },
+        };
+      else this.action = undefined;
+    }
+  }
 
   askHouse() {
     const g = this.g;

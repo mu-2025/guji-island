@@ -1253,7 +1253,6 @@ export class Game {
     const prior = this.w;
     const snapshot = structuredClone(prior);
     const affected = editSnapshot(snapshot, lib, work, requestText);
-    this.follow.clear();
     this.notes.clear();
     const recording = work.origin === "voice" ? this.newRecording(pcm) : undefined;
     if (work.origin === "voice" && snapshot.archive.length)
@@ -1263,6 +1262,7 @@ export class Game {
     this.revision++;
     this.endObservation();
     this.book.world = snapshot;
+    this.follow.rebind(prior, snapshot, affected);
     const observing = tracking(this.book.goal);
     afterGoalEdit(this.book.goal, snapshot, prior.minute, work.ops);
     if (observing && this.book.goal?.stopped === "clock") {

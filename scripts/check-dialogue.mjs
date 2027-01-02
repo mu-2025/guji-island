@@ -224,6 +224,69 @@ async function check(mode, site = false) {
     });
     respond = undefined;
 
+    // Exercise the real Game.commit() lifecycle (snapshot cloning + follow.rebind)
+    // so roof brightening and ongoing action tracking survive unrelated dialogue commits.
+    {
+      const prevWindow = globalThis.window;
+      const prevDocument = globalThis.document;
+      const prevBroadcast = globalThis.BroadcastChannel;
+      globalThis.BroadcastChannel = undefined;
+      globalThis.window = {
+        addEventListener() {},
+        removeEventListener() {},
+        setTimeout: globalThis.setTimeout.bind(globalThis),
+        clearTimeout: globalThis.clearTimeout.bind(globalThis),
+        location: { origin: "http://127.0.0.1:4398", hash: "" },
+        matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+      };
+      globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+      try {
+        const { Game } = await load("engine/game");
+        const real = new Game();
+        real.persist = async () => {};
+        real.withPin = () => {};
+        real.book = { id: "real-test", world: start("Real", "blank", 52) };
+        make(real.w, native.cottage, -2, 1, { id: "house", name: "Nest" });
+        make(real.w, native.puff, 2, -1, { id: "tofu", name: "Tofu", data: { speed: 0.18, fruit: 1 } });
+        real.selected = "house";
+        const runReal = async (text, replyText) => {
+          respond = replyText ? () => replyText : undefined;
+          real.enqueue(text, undefined, false, undefined, real.replyTo, { connectionId });
+          for (let i = 0; real.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+          assert(!real.active);
+          respond = undefined;
+        };
+        await runReal("Paint Nest green.");
+        assert.equal(real.w.entities.find((e) => e.id === "house").data.color, "#77c745");
+        assert(real.follow.roof);
+        await runReal("Why is the sky blue?", '@@reply {"en":"Sunlight scatters.","cn":"阳光散射。"}\n@@world\n[]');
+        assert(real.follow.roof, "Real Game.commit() must preserve roof follow-up across unrelated chat");
+        await runReal("Make it brighter.");
+        assert.equal(real.w.entities.find((e) => e.id === "house").data.color, "#92d26a");
+        await runReal("What about the clouds?", '@@reply {"en":"Soft and white.","cn":"软软白白的。"}\n@@world\n[]');
+        await runReal("What did we change?");
+        assert.match(real.words.en, /Nest.*green.*brighter/i);
+        real.selected = "tofu";
+        await runReal(
+          "Walk over to Nest.",
+          '@@reply {"en":"On the way.","cn":"出发了。"}\n@@world\n[{"op":"move","id":"tofu","x":-2,"z":1}]',
+        );
+        assert(real.follow.action);
+        await runReal("Why is the wind warm?", '@@reply {"en":"Summer breeze.","cn":"夏天的微风。"}\n@@world\n[]');
+        assert(real.follow.action, "Real Game.commit() must preserve ongoing action tracking across unrelated chat");
+        const beforeCheck = scenes.length;
+        await runReal("Are we there yet?");
+        assert.equal(scenes.length, beforeCheck, "Action progress check must stay local");
+        assert.match(real.words.en, /queued|no steps/i);
+        real.apply("改名", [{ op: "change", id: "house", name: "Cozy" }]);
+        assert.equal(real.follow.roof, undefined);
+      } finally {
+        globalThis.window = prevWindow;
+        globalThis.document = prevDocument;
+        globalThis.BroadcastChannel = prevBroadcast;
+      }
+    }
+
     if (!lite) {
       const { studioStatus, requestRaw } = await load("bridge/protocol");
       assert.equal(typeof studioStatus, "function", "Bind follow-ups to this process");

@@ -97,9 +97,11 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
         return quote;
       },
       commit(work, title, lib) {
-        const next = structuredClone(this.w);
+        const prior = this.w;
+        const next = structuredClone(prior);
         const ids = edit(next, lib, work, title);
         this.w = next;
+        queue.follow.rebind(prior, next, ids);
         commits.push(work);
         return ids;
       },
