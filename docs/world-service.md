@@ -653,11 +653,14 @@ watch.stop();
 
 ## 可选云存档接口
 
-默认构建保留原有本机存档，不发起账号或云存档请求。仅在同源站点已经提供账号页和接口时使用 `VITE_CLOUD_SAVES=1 pnpm build:lite`。也可将变量设为指定主机名，仅在对应 HTTPS 来源启用入口。官网构建仅在 `https://guji-island.online` 启用。账号页位于 `/cloud/`。玩家选择新建或续玩后，账号页将 `{owner,id,name?}` 写入当前标签页的 `sessionStorage["guji-save-v1"]`，再打开 `/?sync=1#play`。仅首次创建传入名称，存档 ID 使用随机 UUID v4。服务端从会话核对账号，页面参数不能授予权限。
+默认构建保留原有本机存档，不发起账号或云存档请求。仅在同源站点已经提供登录和存档接口时使用 `VITE_CLOUD_SAVES=1 pnpm build:lite`。也可将变量设为指定主机名，仅在对应 HTTPS 来源启用入口。官网构建仅在 `https://guji-island.online` 启用。玩家主动点击「我的世界」里的「登录 / 注册」后，在游戏内弹窗完成邮箱验证。关闭弹窗不会离开小岛，登录本身不会上传存档。玩家选择云端新建、确认同步或续玩后，客户端将 `{owner,id,name?}` 写入当前标签页的 `sessionStorage["guji-save-v1"]`，再打开 `/?sync=1#play`。仅首次创建传入名称，存档 ID 使用随机 UUID v4。服务端从会话核对账号，页面参数不能授予权限。
 
 | 同源接口 | 行为 |
 | --- | --- |
-| GET `/api/saas/v1/me` | 读取当前身份的 `userId` |
+| POST `/api/auth/email-otp/send-verification-otp` | 发送邮箱验证码，提交 `email` 和 `type: "sign-in"` |
+| POST `/api/auth/sign-in/email-otp` | 使用 `email` 和 `otp` 登录或注册，由服务端设置同源会话 |
+| POST `/api/auth/sign-out` | 退出当前账号 |
+| GET `/api/saas/v1/me` | 读取当前身份的 `userId` 和 `email` |
 | GET `/api/saas/v1/saves` | 列出自己的云存档，响应含 `version: 1` 和 `saves` |
 | GET `/api/saas/v1/saves/{id}` | 返回版本 2 的 JSON 存档及 `x-save-revision`、`x-save-digest` 响应头 |
 | POST 同一路径 | 提交 `application/json`，请求头 `x-guji-sync: save-v1` 和 `x-save-revision` 指定原版本，首次写入为 0 |

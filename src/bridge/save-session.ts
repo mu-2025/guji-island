@@ -4,6 +4,21 @@ const target = import.meta.env?.VITE_CLOUD_SAVES;
 export const cloudEnabled =
   target === "1" || (!!target && globalThis.location?.origin === "https://" + target);
 type Session = { owner: string; id: string; name?: string };
+export function returnToWorlds() {
+  sessionStorage.removeItem("guji-save-v1");
+  const localProfile = sessionStorage.getItem("guji-return-profile");
+  sessionStorage.removeItem("guji-return-profile");
+  const profile =
+    localProfile && /^[a-z0-9-]{1,36}$/.test(localProfile) ? "&profile=" + localProfile : "";
+  location.replace("/?worlds=1" + profile + "#play");
+}
+export function playSave(value: Session) {
+  const profile = new URLSearchParams(location.search).get("profile");
+  if (profile) sessionStorage.setItem("guji-return-profile", profile);
+  else sessionStorage.removeItem("guji-return-profile");
+  sessionStorage.setItem("guji-save-v1", JSON.stringify(value));
+  location.assign("/?sync=1#play");
+}
 function launch(): Session | undefined {
   if (!cloudEnabled || !globalThis.location || new URLSearchParams(location.search).get("sync") !== "1")
     return;
@@ -19,6 +34,6 @@ function launch(): Session | undefined {
     )
       return s;
   } catch {}
-  location.replace("/cloud/");
+  returnToWorlds();
 }
 export const session = launch();

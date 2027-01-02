@@ -73,6 +73,7 @@ for (const [target, origin, enabled] of [
   globalThis.location.origin = origin;
   version = 0;
   calls = 0;
+  writes = 0;
   globalThis.localStorage = storage();
   sessionStorage.setItem("guji-save-v1", JSON.stringify({ owner, id, name: "Sample" }));
   const server = await createServer({
@@ -83,7 +84,7 @@ for (const [target, origin, enabled] of [
     optimizeDeps: { noDiscovery: true },
   });
   try {
-    const { cloudSaves } = await server.ssrLoadModule("/src/bridge/cloud-saves.ts");
+    const { cloudSaves, copyForCloud } = await server.ssrLoadModule("/src/bridge/cloud-saves.ts");
     const { profileId } = await server.ssrLoadModule("/src/engine/settings.ts");
     const cloud = cloudSaves(() => {});
     if (!enabled) {
@@ -116,6 +117,15 @@ for (const [target, origin, enabled] of [
       selected: { kind: "selected", source: "demo" },
       hidden: { kind: "hidden", source: "unselected" },
     };
+    assert.throws(() => copyForCloud(book, lib), /动态规则/);
+    const copy = copyForCloud(book, {
+      selected: lib.selected, firefly: lib.firefly, insect: lib.insect,
+    });
+    assert.notEqual(copy.id, id);
+    assert.equal(book.id, id);
+    assert.equal(JSON.parse(await copy.body.text()).book.id, copy.id);
+    assert.doesNotMatch(await copy.body.text(), /private-audio|private-replay|unselected/);
+    assert.equal(writes, 0);
     assert.equal(cloud.prepare({ ...book, id: "other" }, lib), undefined);
     const commit = cloud.prepare(book, lib);
     assert.equal(version, 0);
