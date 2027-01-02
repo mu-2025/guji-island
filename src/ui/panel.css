@@ -1198,3 +1198,18 @@ pre {
   border-radius:10px;
   padding:7px;
 }
+
+.cloud-save-actions {
+  margin: 12px 0;
+}
+.cloud-save-actions .split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.cloud-save-actions p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0 0 10px;
+  color: var(--dim);
+}

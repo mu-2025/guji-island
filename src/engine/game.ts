@@ -1,3 +1,4 @@
+import { cloudSaves } from "../bridge/cloud-saves";
 import { designs } from "../collection";
 import { wav } from "../bridge/pcm";
 import { remember, type Line } from "../cinema/memory";
@@ -86,6 +87,7 @@ function seed() {
 }
 export { acceptRemoval, keepObject };
 export class Game {
+  readonly cloud = cloudSaves(() => this.notify());
   book: Book = { id: "loading", world: start(initialIsland, "island", 1) };
   get w() {
     return this.book.world;
@@ -406,12 +408,15 @@ export class Game {
       }
       this.metas = worlds;
       this.recipes = recipes;
-      const first = id ? await store.getWorld(id) : undefined;
-      const book = first || {
-        id: store.uuid(),
-        world: start(initialIsland, "island", seed()),
-      };
-      await this.openBook(book, !first);
+      const fresh = () => ({ id: store.uuid(), world: start(initialIsland, "island", seed()) });
+      const active = this.cloud?.id ?? id;
+      const first = active ? await store.getWorld(active) : undefined;
+      if (this.cloud) {
+        const { book, assets } = await this.cloud.open(first, this.library, fresh);
+        for (const asset of assets ?? []) this.library[asset.kind] = asset;
+        await this.openBook(book, !first, assets);
+        if (first && assets?.length) await this.persist({ assets });
+      } else await this.openBook(first || fresh(), !first);
       window.addEventListener("pagehide", () => {
         this.abortAll();
         this.persist();
@@ -431,6 +436,10 @@ export class Game {
       this.notify();
     } catch (e) {
       this.status = "broken";
+      if (this.cloud) {
+        this.warn("无法打开云存档，原进度保留。" + String(e));
+        return;
+      }
       this.warn("无法打开浏览器的本地存档。请确认允许网站储存数据后刷新。" + String(e));
     }
   }
@@ -737,6 +746,7 @@ export class Game {
     this.lastPersist = performance.now();
     this.storing = true;
     const id = ++this.lockId;
+    const sync = this.cloud?.prepare(this.book, this.library);
     return store
       .write(this.book, part)
       .then(() => {
@@ -749,6 +759,7 @@ export class Game {
         if (id === this.lockId) {
           this.storing = false;
           this.unsaved = false;
+          sync?.();
           this.notify();
         }
       })

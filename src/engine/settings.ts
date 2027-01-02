@@ -1,9 +1,14 @@
+import { session } from "../bridge/save-session";
 import type { Quality } from "../art/quality";
 import type { Tone } from "../bridge/reader";
 import type { Saved } from "../bridge/english";
 
 const profile = new URLSearchParams(globalThis.location?.search).get("profile");
-export const profileId = profile && /^[a-z0-9-]{1,36}$/.test(profile) ? profile : "player";
+export const profileId = session
+  ? "cloud." + session.owner + "." + session.id
+  : profile && /^[a-z0-9-]{1,36}$/.test(profile)
+    ? profile
+    : "player";
 
 // Independent of worlds, so the home page can load settings without opening a game.
 // Each setting has its own key. Adding a preference doesn't require a DB upgrade.
