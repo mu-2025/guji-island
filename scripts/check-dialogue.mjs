@@ -21,6 +21,7 @@ async function check(mode, site = false) {
     const { edit } = await load("engine/changes");
     const { CreationQueue } = await load("engine/queue");
     const { conversationChars, conversationLimit, DialogueWindow } = await load("engine/dialogue");
+    const { blank } = await load("engine/proposal");
     const { quick } = await load("bridge/fast");
     const ai = await load("bridge/browserAI");
     const lite = mode === "lite";
@@ -251,6 +252,21 @@ async function check(mode, site = false) {
     }
 
     if (lite) {
+      // Connectionless local work (Collection / Book / Programs buttons) must not clear
+      // or duplicate the active AI conversation window.
+      assert(queue.session.turns.length > 0);
+      const beforeLocal = structuredClone(queue.session.turns);
+      queue.enqueue("Add a tree", undefined, false, blank("Added.", "已添加。", [{ op: "create", kind: "grove" }]));
+      for (let i = 0; g.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(!g.active);
+      assert.equal(queue.session.connection, connectionId);
+      assert.deepEqual(queue.session.turns, beforeLocal);
+      queue.enqueue("Make it windy.");
+      assert.equal(queue.session.connection, connectionId);
+      assert.equal(queue.session.turns[0].request, beforeLocal[0].request);
+      await send("Still remember?");
+      assert.equal(scenes.at(-1).conversation[0]?.request, site ? undefined : beforeLocal[0].request);
+
       // Switching AI connection resets the sliding window so prior turns never leak across providers.
       assert(queue.session.turns.length > 0);
       await ai.configure("https://example.invalid/v1", "other", "", false);

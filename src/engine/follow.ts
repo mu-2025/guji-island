@@ -1,4 +1,5 @@
 import type { Game } from "./game";
+import type { DialogueWindow } from "./dialogue";
 import { command, playback } from "../bridge/fast";
 import { colorName, colors, cottage, lighter, paintIssue } from "./colors";
 import { observeAction, progress, progressQuestion } from "./progress";
@@ -67,7 +68,10 @@ function verifiedRoof(
 // brightening the just-painted roof, and checking observed action progress).
 // Never locks out unrelated conversation or serializes into world saves.
 export class FollowUp {
-  constructor(private g: Game) {}
+  constructor(
+    private g: Game,
+    private session?: DialogueWindow,
+  ) {}
   roof?: Roof;
   action?: Observed;
   houses: Home[] = [];
@@ -194,6 +198,7 @@ export class FollowUp {
       try {
         const ids = g.commit(work, text, g.library);
         this.roof = verifiedRoof(g, work, ids, connectionId, r);
+        this.session?.recordPaint(g.w, work);
         if (!dictated) g.draftText("");
       } catch (error) {
         g.warn(error instanceof Error ? error.message : "没有改动屋顶。");

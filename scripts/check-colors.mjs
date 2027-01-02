@@ -419,4 +419,29 @@ export async function checkColors({
     assert.equal(f.g.w.archive.at(-1).answer, "Nest's roof is now teal.");
     assert.equal(f.g.w.archive.at(-1).status, "completed");
   }
+  // Verified repaints inside the same chat must not be contradicted by recallColor().
+  {
+    const f = fixture("ordinary");
+    const askNest = "What is my favorite color now, and did you repaint Nest?";
+    await f.send("My favorite color is green.", reply([], "Got it.", "好的。"));
+    assert.equal(await f.send("Paint Nest green.", reply([])), 0);
+    assert.equal(home(f.g).data.color, "#77c745");
+    await f.send(askNest, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green. Yes, Nest's roof is now green.");
+    assert.equal(f.g.w.archive.at(-1).cn, "你说的是绿色。是的，Nest 的屋顶已变成绿色。");
+    // Unpainted objects in the same chat still report that they were not repainted.
+    await f.send(mixed, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green. I didn't repaint Pip in this chat.");
+    // If the painted color is later overridden, omit the repaint claim rather than contradicting or guessing.
+    home(f.g).fx.color = "#ff0000";
+    await f.send(askNest, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green.");
+    assert.equal(f.g.w.archive.at(-1).cn, "你说的是绿色。");
+    // Starting a new topic resets chat repaint tracking.
+    home(f.g).fx.color = undefined;
+    f.queue.newTopic();
+    await f.send("My favorite color is green.", reply([], "Got it.", "好的。"));
+    await f.send(askNest, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green. I didn't repaint Nest in this chat.");
+  }
 }

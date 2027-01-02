@@ -56,6 +56,7 @@ type Offer = {
 export type Task = {
   text: string;
   connectionId?: number;
+  hasConnection?: boolean;
   audio?: string;
   voice: boolean;
   keepClip?: boolean;
@@ -90,7 +91,7 @@ export class CreationQueue {
   readonly follow: FollowUp;
   private sessionVersion = 0;
   constructor(private game: Game) {
-    this.follow = new FollowUp(game);
+    this.follow = new FollowUp(game, this.session);
   }
   // One live capacity question, bound to the committed entry and its first
   // quote. No token in backups, the wire format or a retry draft.
@@ -285,9 +286,11 @@ export class CreationQueue {
     const affected = this.game.commit(result, text, this.game.library, true, this.recording(job));
     const last = this.game.w.archive.at(-1);
     if (last && last.origin !== "control" && last.status !== "failed") {
-      this.session.push(last.request, last.answer, job.connectionId);
+      const preserve = !job.hasConnection;
+      this.session.push(last.request, last.answer, job.connectionId, preserve);
+      this.session.recordPaint(this.game.w, result);
       if (!this.game.atHome && !this.game.queue.length && !job.audio)
-        this.follow.track(result, affected, job.connectionId);
+        this.follow.track(result, affected, preserve ? this.session.connection : job.connectionId);
     }
     // A fast command can finish ahead of the job still occupying the status bar.
     if (this.game.active && this.game.active !== job && this.game.tab !== "log")
@@ -379,6 +382,7 @@ export class CreationQueue {
     const job: Task = {
       text,
       connectionId: source?.connectionId,
+      hasConnection: !!source && "connectionId" in source,
       voice: !!audio || !!source?.dictated,
       audio,
       keepClip: this.game.keepVoice,
@@ -514,7 +518,6 @@ export class CreationQueue {
     const j = (this.game.active = this.game.queue.shift()!);
     const quote = j.replyTo;
     const epoch = this.sessionVersion;
-    const { conversation, isolated } = this.session.contextFor(j.connectionId, quote);
     j.start = performance.now();
     const signal = j.abort.signal;
     const status = (label: string) => {
@@ -563,6 +566,9 @@ export class CreationQueue {
       const remembered = this.game.notes?.rememberedColor();
       const memories = this.game.notes?.project(snapshot);
       const modeling = !work || typeof work === "string";
+      const { conversation, isolated, paints } = modeling
+        ? this.session.contextFor(j.connectionId, quote)
+        : { conversation: [], isolated: false, paints: undefined };
       const readIntent = (text: string): Intent =>
         j.replace
           ? { kind: "replace", id: j.replace.target.id, addition: j.replace.addition }
@@ -651,7 +657,15 @@ export class CreationQueue {
           checkWrites(scope, work);
           offerId = checkAnswer(snapshot, scope, work);
           if (scope.kind === "chat")
-            recallColor(snapshot, conversation, quote, title, work, j.audio ? undefined : remembered);
+            recallColor(
+              snapshot,
+              conversation,
+              quote,
+              title,
+              work,
+              j.audio ? undefined : remembered,
+              paints,
+            );
           if (scope.kind === "single" && scope.change.data?.color && work.ops.length) work.paint = true;
           if (work.ops.some((op) => op.op === "hunt"))
             throw new Refused("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
@@ -861,12 +875,19 @@ export class CreationQueue {
       const affected = this.game.commit(work, title, lib, !j.recovery, this.recording(j));
       const g = this.game;
       const last = g.w.archive.at(-1);
-      if (epoch === this.sessionVersion && !g.atHome) {
+      if (epoch === this.sessionVersion && !g.atHome && work.origin !== "control") {
         if (last && last.origin !== "control" && last.status !== "failed") {
-          this.session.push(last.request, last.answer, j.connectionId);
+          const preserve = !modeling && !j.hasConnection;
+          this.session.push(last.request, last.answer, j.connectionId, preserve);
+          this.session.recordPaint(g.w, work);
           g.notes?.suggestColor(last.request);
         }
-        if (!g.queue.length && !j.audio) this.follow.track(work, affected, j.connectionId);
+        if (!g.queue.length && !j.audio)
+          this.follow.track(
+            work,
+            affected,
+            !modeling && !j.hasConnection ? this.session.connection : j.connectionId,
+          );
       }
       const target = offerId && one(g.w, offerId);
       if (
