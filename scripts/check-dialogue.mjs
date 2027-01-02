@@ -319,9 +319,11 @@ async function check(mode, site = false) {
       const { IslandMemories } = await load("engine/memories");
       let statusProvider = "agent";
       let imagineCalls = 0;
+      let releaseImagine;
       globalThis.fetch = async (url) => {
         if (url === "/status") return Response.json({ creationInstance: "a".repeat(32), provider: statusProvider });
         imagineCalls++;
+        if (releaseImagine) await new Promise((resolve) => releaseImagine(resolve));
         return new Response(
           JSON.stringify({ error: "尚未接入 AI。可试试 Make it rain. 或按 README 配置创作服务。" }) + "\n",
         );
@@ -370,17 +372,28 @@ async function check(mode, site = false) {
         items: [{ id: "pref", kind: "color", word: "purple", source: "setting", time: 1 }],
       };
       const offQ = new CreationQueue(offG);
-      // 1) Startup race before /status reported "off": /imagine returns disabled error -> falls back locally.
+      // 1) Startup race before /status reported "off": /imagine returns disabled error -> falls back locally
+      // without deleting a new unsent draft typed while /imagine was pending.
       assert.equal(canPropose(), true);
+      let finishImagine;
+      releaseImagine = (resolve) => {
+        finishImagine = resolve;
+      };
       offG.draft = "What color do I like?";
       offQ.enqueue("What color do I like?");
+      for (let i = 0; !finishImagine && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+      assert(finishImagine, "expected /imagine to be pending");
+      assert.equal(offG.draft, "");
+      offG.draft = "Make it rain.";
+      finishImagine();
+      releaseImagine = undefined;
       for (let i = 0; offG.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
       assert(!offG.active);
       assert.equal(imagineCalls, 1);
       assert.equal(offG.failed, undefined);
       assert.equal(offG.words?.en, "You like purple.");
       assert.equal(offG.words?.localOnly, true);
-      assert.equal(offG.draft, "");
+      assert.equal(offG.draft, "Make it rain.", "Offline fallback must preserve newly typed draft");
       assert.equal(canPropose(), false);
       // 2) Once known disabled (via /status provider:"off"), subsequent memory questions never hit /imagine.
       statusProvider = "off";

@@ -609,7 +609,6 @@ export class CreationQueue {
           const local = !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
           if (local) {
             this.game.say(local.en, local.cn, 0, true);
-            if (!j.voice) this.game.draftText("");
             return;
           }
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
@@ -664,7 +663,6 @@ export class CreationQueue {
               !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
             if (local) {
               this.game.say(local.en, local.cn, 0, true);
-              if (!j.voice) this.game.draftText("");
               this.game.retain("");
               return;
             }
