@@ -367,10 +367,13 @@ function Body({ item }: { item: ObjectView }) {
         ))}
       </div>
       {item.reason && <p>{item.reason}</p>}
-      <small className="observation-position">
+      <details className="observation-position">
+        <summary>位置与高度</summary>
+        <small>
         X {item.x.toFixed(2)}　Z {item.z.toFixed(2)}　高度 {item.y.toFixed(2)} ·{" "}
         {ground.cell < 0 ? "导航网格外" : ground.land ? "陆地范围" : "陆地范围外"}
       </small>
+      </details>
     </>
   );
 }

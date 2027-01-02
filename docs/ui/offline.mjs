@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 const { outputFiles } = await build({
   entryPoints: ["docs/ui/preview.tsx"],
   bundle: true,
+  loader: { ".png": "dataurl" },
   jsx: "automatic",
   minify: true,
   define: { "process.env.NODE_ENV": '"production"' },

@@ -3,7 +3,10 @@ import { createPortal } from "react-dom";
 
 const selector = "[data-tip],button[aria-label],a[aria-label]";
 function trigger(event: Event) {
-  return event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
+  // These actions describe their own consequences. A duplicate bubble would
+  // cover the scope and intercept the first Escape inside the modal.
+  if (!(event.target instanceof Element) || event.target.closest(".confirm-delete")) return null;
+  return event.target.closest<HTMLElement>(selector);
 }
 
 // One tooltip for the game, including controls inside native modal dialogs.
@@ -22,7 +25,7 @@ export function Tooltip() {
       const item = trigger(event);
       if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
       const keyboard = event.type === "focusin";
-      if (keyboard && !item.matches(":focus-visible")) return;
+      if (keyboard && (!item.matches(":focus-visible") || item.matches(".pane-head .fold"))) return;
       hide();
       timer = window.setTimeout(
         () => {
@@ -61,7 +64,7 @@ export function Tooltip() {
       }
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && bubble.current) {
+      if (event.key === "Escape" && bubble.current && !document.querySelector(".confirm-delete[open]")) {
         event.stopPropagation();
         event.preventDefault();
         hide();
@@ -90,9 +93,18 @@ export function Tooltip() {
     const center = rect.left + rect.width / 2;
     const left = Math.max(8, Math.min(center - el.offsetWidth / 2, innerWidth - el.offsetWidth - 8));
     const above = rect.top >= el.offsetHeight + 16;
-    el.style.left = left + "px";
-    el.style.top = (above ? rect.top - el.offsetHeight - 9 : rect.bottom + 9) + "px";
-    el.dataset.side = above ? "above" : "below";
+    // Under the world launcher a bubble would cover the audio and guide buttons.
+    const world = target.dataset.panel === "worlds" && !above;
+    const clock = target.parentElement?.querySelector(".clock");
+    const room = (clock?.getBoundingClientRect().left ?? innerWidth) - rect.right;
+    if (world && room < el.offsetWidth + 12) {
+      setTarget(null);
+      return;
+    }
+    el.style.left = (world ? rect.right + 7 : left) + "px";
+    el.style.top = (world ? rect.top + (rect.height - el.offsetHeight) / 2 :
+      above ? rect.top - el.offsetHeight - 9 : rect.bottom + 9) + "px";
+    el.dataset.side = world ? "right" : above ? "above" : "below";
     el.style.setProperty("--tip-x", Math.max(12, Math.min(center - left, el.offsetWidth - 12)) + "px");
     const previous = target.getAttribute("aria-describedby");
     target.setAttribute("aria-describedby", [previous, el.id].filter(Boolean).join(" "));

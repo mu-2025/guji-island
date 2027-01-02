@@ -1,4 +1,6 @@
 import { cloudEnabled } from "../bridge/save-session";
+import { createPortal } from "react-dom";
+import { usePanelFocus } from "./usePanelFocus";
 import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
 import { Button } from "./primitives/functional";
 import { StorageSettings } from "./StorageSettings";
@@ -32,6 +34,7 @@ import {
   MapPinned,
   Scan,
   MessageCircle,
+  Mic,
   Monitor,
   Plus,
   Search,
@@ -40,8 +43,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
+import { ConfirmDelete } from "./primitives/ConfirmDelete";
 import type { Game } from "../engine/game";
 import { BACKUP_APP } from "../engine/backup";
 import { capture, getTake } from "../engine/storage";
@@ -59,7 +62,7 @@ export function Time({ g }: { g: Game }) {
         <p>{active.label}</p>
         <div className="paper">
           <b>
-            {active.world.entities.length} 个实体 · {active.world.laws.length} 条自创法则
+            {active.world.entities.length} 件造物 · {active.world.laws.length} 条自创法则
           </b>
           <p>{active.world.history.at(-1)?.title || "最初的世界"}</p>
         </div>
@@ -103,7 +106,7 @@ export function Time({ g }: { g: Game }) {
         </Button>
       </div>
       <p>
-        可以从任意已保存的时刻开始一条新的时间线。改动之前和每天零点会自动留存，最近 35 个自动存档可用。
+        从已保存的时刻开一座新岛，原岛保留。改动前和每天零点自动保存，最近 35 个自动存档可用。
       </p>
       {section("可以重来的时刻")}
       {g.snapshots.map((s) => (
@@ -235,59 +238,33 @@ function DeleteWorld({
   world: { id: string; title: string; current: boolean };
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return createPortal(
-    <dialog
-      className="repair"
-      ref={dialog}
-      aria-labelledby="delete-world-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
+  return (
+    <ConfirmDelete
+      title={`删除${world.current ? "当前世界" : "世界"}「${world.title}」？`}
+      cancelLabel="取消"
+      confirmLabel="删除世界"
+      guardOpeningTap
+      failure="未能删除，请关闭后检查当前世界再试。"
+      onConfirm={async () => {
+        if (!(await g.deleteWorld(world.id))) throw Error("World deletion failed");
       }}
-      onClick={(e) => {
-        if (e.target !== e.currentTarget || busy) return;
-        const b = e.currentTarget.getBoundingClientRect();
-        if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
-          close();
+      onClose={(deleted) => {
+        close();
+        if (deleted && !world.current) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) {
+              document.querySelector<HTMLButtonElement>(".world-tabs [aria-pressed=true]")?.focus();
+            }
+          });
+        }
       }}
     >
-      <div className="repair-heading">
-        <h2 id="delete-world-title">删除「{world.title}」？</h2>
-      </div>
-      <div className="repair-content">
-        <p>这个世界的存档、时间线、快照、书签和咕叽记住的事会一起删除，无法恢复。</p>
-        <p>只被这个世界使用的回放和录音也会清理；仍被其他世界或快照使用的媒体会保留。</p>
-        <p>
-          造物库、法则库和其他世界不受影响。世界备份不含「咕叽记住的事」。
-          {world.current
-            ? "删除前建议先在「世界备份」里导出。这是当前世界，删除后会打开最近保存的其他世界；没有其他世界时会新建一座小岛。"
-            : "如需保留，请先切换到该世界，在「世界备份」导出后再删除。"}
-        </p>
-      </div>
-      <div className="repair-actions">
-        <SettingsButton variant="pale" disabled={busy} onClick={close}>
-          取消
-        </SettingsButton>
-        <SettingsButton
-          variant="danger"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void g.deleteWorld(world.id).finally(close);
-          }}
-        >
-          {busy ? "正在删除…" : "删除世界"}
-        </SettingsButton>
-      </div>
-    </dialog>,
-    document.body,
+      <p><b className="delete-scope">一起删除，无法恢复</b>存档、时间线、快照、时光书签和咕叽记住的事。</p>
+      <p>会尝试清理仅这座岛使用的回放和录音。其他世界或快照还在使用的会保留。</p>
+      <p><b className="keep-scope">仍会保留</b>其他世界、造物库和法则库。</p>
+      <p><b>删除前</b>，如需备份，请先取消{world.current ? "" : "，切换到这座岛"}，从「世界备份」导出。备份不含录音、记忆、快照、时光书签、本岛目标和未完成的创作。</p>
+      <p><b>删除后</b>，{world.current ? "打开最近保存的其他世界。没有其他世界就新建一座岛。" : "继续留在当前世界。"}</p>
+    </ConfirmDelete>
   );
 }
 
@@ -332,6 +309,11 @@ function CloudConflict({ useLatest }: { useLatest: () => void }) {
       )}
     </>
   );
+}
+
+// A held key can otherwise reopen the prompt after cancel restores focus.
+function preventRepeat(event: React.KeyboardEvent) {
+  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
 }
 
 function WorldList({ g }: { g: Game }) {
@@ -388,6 +370,7 @@ function WorldList({ g }: { g: Game }) {
           {!cloud && (
             <button
               className="ghost world-delete"
+              onKeyDown={preventRepeat}
               aria-label="删除当前世界"
               data-tip="删除当前世界"
               disabled={g.switching}
@@ -526,7 +509,7 @@ function WorldList({ g }: { g: Game }) {
                     <Highlight text={m.title} needle={needle} />
                   </b>
                   <small>
-                    {stamp(m.time)} · {m.count} 个实体
+                    {stamp(m.time)} · {m.count} 件造物
                   </small>
                   {m.from && <small>来自 {m.from}</small>}
                 </div>
@@ -535,6 +518,7 @@ function WorldList({ g }: { g: Game }) {
               <button
                 type="button"
                 className="ghost world-delete"
+                onKeyDown={preventRepeat}
                 aria-label={"删除世界 " + m.title}
                 data-tip="删除世界"
                 disabled={g.switching}
@@ -548,9 +532,6 @@ function WorldList({ g }: { g: Game }) {
       )}
       {lite && (
         <>
-          <button className="map-link wide" onClick={() => g.panel("map")}>
-            <MapPinned size={20} /> 世界地图 <small>即将开放</small> <Chevron />
-          </button>
           <button
             className="link world-home"
             onClick={() => {
@@ -707,6 +688,18 @@ const pages = [
   { label: "设置", Icon: Settings2 },
 ] as const;
 
+function MapPreview({ g }: { g: Game }) {
+  const map = usePanelFocus();
+  return (
+    <details className="map-preview">
+      <summary>新玩法预告</summary>
+      <button ref={map} className="map-link wide" onClick={() => g.panel("map")}>
+        <MapPinned size={20} /> 世界地图 <small>尚未开放</small> <Chevron />
+      </button>
+    </details>
+  );
+}
+
 export function Worlds({ g }: { g: Game }) {
   const [page, setPage] = useState<(typeof pages)[number]["label"]>("世界");
   return (
@@ -749,7 +742,6 @@ export function Worlds({ g }: { g: Game }) {
                   <small>只保存在本机这座岛，可更正、暂停或忘掉</small>
                 </span>
               </SettingsButton>
-              <DictationSetting disabled={g.recording} keep={g.keepDictation} />
               {lite && <AISettings g={g} panel />}
               <div className="setting-row setting-toggle">
                 <b>显示中文翻译</b>
@@ -759,6 +751,17 @@ export function Worlds({ g }: { g: Game }) {
                   onCheckedChange={g.toggleChinese}
                 />
               </div>
+            </div>
+          </section>
+          <section className="setting-group" aria-labelledby="settings-audio">
+            <div className="setting-group-head">
+              <i className="setting-group-icon">
+                <Mic size={14} aria-hidden />
+              </i>
+              <h3 id="settings-audio">听写与录音</h3>
+            </div>
+            <div className="setting-card">
+              <DictationSetting disabled={g.recording} keep={g.keepDictation} />
               <VoicePrivacy g={g} />
             </div>
           </section>
@@ -822,6 +825,7 @@ export function Worlds({ g }: { g: Game }) {
             </div>
           </section>
           <EngineVersion />
+          {lite && <MapPreview g={g} />}
         </div>
       )}
     </>

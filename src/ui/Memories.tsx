@@ -127,7 +127,7 @@ export function Memories({ g }: { g: Game }) {
                   {panel.note ? "忘掉这条记忆？" : "忘掉本岛全部 " + page.items.length + " 条记忆？"}
                 </h3>
                 {panel.note && <Summary g={g} note={panel.note} />}
-                <p>忘掉后无法撤销。普通对话、以前的备份和岛上发生过的变化都会保留。</p>
+                <p>忘掉后无法撤销。普通对话、以前的备份和岛上发生过的变化都会保留。已发给服务的内容不会撤回。</p>
                 <div className="note-actions">
                   <SettingsButton variant="pale" onClick={back}>
                     取消
@@ -279,7 +279,7 @@ export function Memories({ g }: { g: Game }) {
                     <small>
                       {page.paused
                         ? "恢复记忆后，可以添加新的偏好或约定。"
-                        : "选一种颜色、约好下次见，或在对话里确认一次刷屋顶的经历。"}
+                        : "刷过屋顶后，还能在对话里记住这次经历。"}
                     </small>
                   </section>
                 ) : (
@@ -347,9 +347,6 @@ export function Memories({ g }: { g: Game }) {
                 {page.items.filter((n) => n.kind === "paint").length >= 8 && (
                   <small>已有 8 段经历。请先忘掉一条，再从对话里选新的。</small>
                 )}
-                <small>
-                  忘掉记忆不会删除普通对话、已有备份或已发给服务的内容。小岛的实际变化仍会出现在场景里。
-                </small>
               </>
             )}
           </fieldset>

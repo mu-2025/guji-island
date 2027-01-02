@@ -68,14 +68,11 @@ export function EngineVersion() {
           <Cpu size={18} aria-hidden />
         </i>
         <div className="engine-copy">
-          <b>
-            造物引擎 <code>{current?.engine ?? "开发中"}</code>
-          </b>
-          <small>
-            {lite ? "轻量版" : "本地完整版"}
-            {current?.run && " · 第 " + current.run + " 版"}
-            {current && " · 构建 " + current.build}
-          </small>
+          <details>
+            <summary>{lite ? "轻量版" : "本地完整版"} · 版本详情</summary>
+            <small>造物引擎 <code>{current?.engine ?? "开发中"}</code></small>
+            {current && <small>构建 {current.build}{current.run && " · 第 " + current.run + " 版"}</small>}
+          </details>
         </div>
         {current && (
           <span role="status" className={"engine-state " + state}>

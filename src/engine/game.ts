@@ -679,7 +679,9 @@ export class Game {
       );
       return true;
     } catch {
-      this.toast("删除失败，请稍后重试。");
+      this.toast(current && this.book.id !== id
+        ? "删除失败，已切换世界。请在「我的世界」查看原岛后重试。"
+        : "删除失败，请稍后重试。");
       return false;
     } finally {
       this.switching = false;
