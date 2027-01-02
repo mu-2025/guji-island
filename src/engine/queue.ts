@@ -112,14 +112,7 @@ export class CreationQueue {
     });
   }
   syncConnection = (connectionId?: number) => {
-    const had = this.session.sync(connectionId);
-    const pending =
-      !!this.offer ||
-      !!this.game.replyTo ||
-      !!this.game.active?.replyTo ||
-      !!this.game.active?.replace ||
-      this.game.queue.some((j) => j.replyTo || j.replace);
-    if (!had && !pending) return;
+    if (!this.session.sync(connectionId)) return;
     this.sessionVersion++;
     this.topicVersion++;
     this.clearOffer();
@@ -365,7 +358,7 @@ export class CreationQueue {
     }
     if (!work && !audio && this.follow.handle(text, source?.connectionId, source?.dictated)) return;
     if (!work && !audio && roofRequest(text)) {
-      this.session.sync(source?.connectionId);
+      if (source && "connectionId" in source) this.syncConnection(source.connectionId);
       const color = chosenColor(this.session.turns, replyTo, this.game.notes?.rememberedColor());
       if (!color) {
         this.game.warn("请先说清一种颜色，或选中小屋后直接说 Paint it teal.");

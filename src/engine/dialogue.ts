@@ -51,6 +51,7 @@ export class DialogueWindow {
     return this.connectionId;
   }
 
+  // Returns true only when switching away from an already-bound connection.
   sync(connectionId?: number) {
     if (!this.bound) {
       this.bound = true;
@@ -58,12 +59,11 @@ export class DialogueWindow {
       return false;
     }
     if (this.connectionId === connectionId) return false;
-    const had = this.items.length > 0 || this.paints.size > 0;
     this.items = [];
     this.paints.clear();
     this.connectionId = connectionId;
     this.isolated = true;
-    return had;
+    return true;
   }
 
   push(request: string, answer: string, connectionId?: number, preserveConnection = false) {

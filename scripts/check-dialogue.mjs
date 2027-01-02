@@ -434,6 +434,36 @@ async function check(mode, site = false) {
       await send("Still remember?");
       assert.equal(scenes.at(-1).conversation[0]?.request, site ? undefined : beforeLocal[0].request);
 
+      // Initial mount and same-connection remount (e.g. entering/exiting immersive mode)
+      // must preserve a restored or active quoted reply; only an actual connection change cancels it.
+      {
+        const restored = g.quote(w.archive.at(-1));
+        const freshQ = new CreationQueue(g);
+        g.replyTo = restored;
+        freshQ.syncConnection(connectionId);
+        assert.equal(g.replyTo, restored, "initial mount binding must preserve restored replyTo");
+        freshQ.syncConnection(connectionId);
+        assert.equal(g.replyTo, restored, "remounting with unchanged connection must preserve replyTo");
+        // Remounting with the same connection while a quoted reply is in flight must not abort it.
+        const beforeRemount = scenes.length;
+        respond = () => {
+          freshQ.syncConnection(connectionId);
+          return '@@reply {"en":"Kept going.","cn":"继续回答。"}\n@@world\n[]';
+        };
+        freshQ.enqueue("Continue?", undefined, true, undefined, restored, { connectionId });
+        for (let i = 0; g.active && i < 300; i++) await new Promise((r) => setTimeout(r, 3));
+        assert(!g.active);
+        respond = undefined;
+        assert.equal(scenes.length, beforeRemount + 1);
+        assert.equal(w.archive.at(-1).answer, "Kept going.");
+        // Switching to a different connection cancels pending replies even if the window is empty.
+        freshQ.newTopic();
+        assert.equal(freshQ.session.turns.length, 0);
+        g.replyTo = restored;
+        freshQ.syncConnection(connectionId + 1);
+        assert.equal(g.replyTo, undefined, "actual connection change must clear pending replyTo");
+      }
+
       // Switching AI connection resets the sliding window so prior turns never leak across providers.
       assert(queue.session.turns.length > 0);
       await ai.configure("https://example.invalid/v1", "other", "", false);
