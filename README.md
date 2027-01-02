@@ -54,6 +54,10 @@
 
 选中初始小屋 Nest，说 `My favorite color is purple.`，打开连续对话，再问 `What color did I say?`。想换成绿色，就说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
 
+### 可选云存档
+
+默认构建无需账号，存档保留在浏览器。接入[云存档接口](docs/world-service.md#可选云存档接口)的站点可从首页登录，新建或复制一座小岛。换设备前在「我的世界」选择「保存并返回」。两端进度冲突时先导出本机副本，避免丢失更改。
+
 ## 一起共建
 
 下雨时，岛上还该发生什么？欢迎带着一句英语、一张造物草图或一段试玩反馈来群里聊，也可以[在 GitHub 提个想法](https://github.com/mu-2025/guji-island/issues/new/choose)。
