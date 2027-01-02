@@ -1,4 +1,3 @@
-import { cloudEnabled } from "../bridge/save-session";
 import { ArrowRight, CircleCheck, LockKeyhole, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
@@ -174,11 +173,6 @@ export function Home({ g }: { g: Game }) {
               进入小岛
               <ArrowRight size={21} />
             </button>
-            {cloudEnabled && (
-              <button className="home-config" onClick={() => location.assign("/cloud/")}>
-                登录 / 云存档
-              </button>
-            )}
             <AISettings g={g} home />
           </div>
           <small>
@@ -188,9 +182,7 @@ export function Home({ g }: { g: Game }) {
             </span>
             <span>
               <LockKeyhole size={14} />
-              {cloudEnabled
-                ? "单机存档保存在本机，云存档可跨设备续玩"
-                : "存档保存在此浏览器，请定期导出"}
+              存档保存在此浏览器，请定期导出
             </span>
           </small>
           {problem && (

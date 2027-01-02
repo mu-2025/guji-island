@@ -2,7 +2,7 @@ import { restoreCopy } from "../engine/backup";
 import { recipe } from "../engine/recipes";
 import { native } from "../engine/library";
 import type { Book, Library, Species } from "../engine/types";
-import { session } from "./save-session";
+import { session, returnToWorlds } from "./save-session";
 
 const api = "/api/saas/v1";
 const digest = async (file: Blob) =>
@@ -10,12 +10,8 @@ const digest = async (file: Blob) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 type Cursor = { revision: number; digest: string; dirty: boolean; sending?: string };
-const leave = () => {
-  sessionStorage.removeItem("guji-save-v1");
-  location.replace("/cloud/");
-};
 const expired = () => {
-  leave();
+  returnToWorlds();
   throw Error("账号已变化");
 };
 class ServiceUnavailable extends Error {}
@@ -32,7 +28,7 @@ async function request(url: string, init: RequestInit = {}) {
   if (r.status >= 500 || r.status === 408) throw new ServiceUnavailable("云端暂不可用");
   return r;
 }
-function project(book: Book, lib: Library) {
+function project(book: Book, lib: Library, copy = false) {
   const world = {
     ...book.world,
     archive: book.world.archive.map(({ recording, take, ...entry }) => entry),
@@ -53,6 +49,13 @@ function project(book: Book, lib: Library) {
     for (const kind of recipe(world, law, lib).needs) include(kind);
     for (const match of law.code.matchAll(/`([A-Za-z][\w-]{0,56})`/g)) include(match[1]);
   }
+  if (
+    copy &&
+    (world.laws.length || world.programs?.length || world.orders?.length) &&
+    Object.values(lib).some((s) => s.source && !kinds.has(s.kind))
+  ) {
+    throw Error("这座岛有动态规则，暂时无法确认要复制哪些造物。请先导出本机备份。");
+  }
   // A cloud profile holds only this island's dependencies. Never attach a
   // different local book, its timeline, notes, voice blobs or preferences.
   const library = [...kinds].map((k) => lib[k]);
@@ -68,6 +71,14 @@ function project(book: Book, lib: Library) {
     ],
     { type: "application/json" },
   );
+}
+
+// Create a separate slot, never overwrite the local book or an existing remote revision.
+export function copyForCloud(book: Book, lib: Library) {
+  const id = crypto.randomUUID();
+  const body = project({ ...book, id }, lib, true);
+  if (body.size > 4194304) throw Error("这座岛超过 4 MiB，请先导出本机备份。");
+  return { id, body };
 }
 
 export function cloudSaves(notify: () => void) {
@@ -266,7 +277,8 @@ export function cloudSaves(notify: () => void) {
   window.addEventListener("focus", () => {
     if (navigator.onLine) void check().catch(() => set("暂时无法验证账号"));
   });
-  if (typeof BroadcastChannel === "function") new BroadcastChannel("island-session").onmessage = leave;
+  if (typeof BroadcastChannel === "function")
+    new BroadcastChannel("island-session").onmessage = returnToWorlds;
   return {
     id,
     open,
@@ -300,7 +312,7 @@ export function cloudSaves(notify: () => void) {
     useLatest() {
       if (!conflict) return;
       localStorage.removeItem(key);
-      location.replace("/cloud/");
+      returnToWorlds();
     },
   };
 }
