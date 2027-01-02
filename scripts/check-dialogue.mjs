@@ -287,6 +287,149 @@ async function check(mode, site = false) {
       }
     }
 
+    {
+      // Verify readOnly editableModels scoping vs creative @@revise preservation with a custom @@asset.
+      const whaleSpec = {
+        kind: "glass_whale",
+        title: "琉璃鲸",
+        en: "Blue glass whale",
+        role: "object",
+        radius: 1.1,
+        height: 1.4,
+        tags: ["whale", "glass", "ocean"],
+        aliases: ["leviathan"],
+        defaults: { y: 2.6 },
+        source:
+          "const body = new THREE.Group(); root.add(body); /* fin:#7fe7ff */ return { update() {} };",
+      };
+      const whaleWorld = start("whale-world", "island", 12345);
+      const whaleLib = { ...native, glass_whale: whaleSpec };
+      make(whaleWorld, whaleSpec, 1.4, -2.1, { id: "whale_1", name: "Splash" });
+      const cottageId = whaleWorld.entities.find((e) => e.kind === "cottage").id;
+      const whaleGame = {
+        w: whaleWorld,
+        library: whaleLib,
+        recipes: [],
+        queue: [],
+        selected: undefined,
+        selectionVersion: 0,
+        speed: 1,
+        playing: 1,
+        repair: { resolveMatching() {} },
+        notify() {},
+        toast() {},
+        warn() {},
+        draftText() {},
+        cancelReply() {
+          this.replyTo = undefined;
+        },
+        retain() {},
+        quote({ request, answer, replyOnly }) {
+          return {
+            request,
+            answer,
+            original: replyOnly?.original || request,
+            selected: replyOnly?.selected,
+          };
+        },
+        commit(work, title, lib = whaleLib) {
+          return edit(whaleWorld, lib, work, title);
+        },
+      };
+      const whaleQueue = new CreationQueue(whaleGame);
+      const askWhaleIsland = async (text, selectedId, replyQuote) => {
+        const beforeCount = scenes.length;
+        whaleGame.selected = selectedId;
+        whaleGame.replyTo = replyQuote;
+        whaleQueue.enqueue(text, undefined, false, selectedId, replyQuote, { connectionId });
+        for (let i = 0; whaleGame.active && i < 300; i++)
+          await new Promise((r) => setTimeout(r, 3));
+        assert(!whaleGame.active);
+        assert.equal(scenes.length, beforeCount + 1, text);
+        return scenes.at(-1);
+      };
+      // 1. Read-only roof question & generic pronoun question: strip unrelated 3D source.
+      assert.deepEqual((await askWhaleIsland("What color is the roof?")).editableModels, []);
+      assert.deepEqual((await askWhaleIsland("Why is it orange?", cottageId)).editableModels, []);
+      // 2. Selected custom whale read-only question (no name/tag in utterance): retain source.
+      assert.equal(
+        (await askWhaleIsland("What color are the fins?", "whale_1")).editableModels[0]?.version,
+        "glass_whale",
+      );
+      // 3. Named / tag / alias read-only questions without selection: retain source.
+      for (const question of [
+        "What color are Splash's fins?",
+        "Where is the leviathan?",
+        "How big is the whale?",
+      ]) {
+        respond = () => '@@reply {"en":"About three meters long.","cn":"大约三米长。"}\n@@world\n[]';
+        const captured = await askWhaleIsland(question);
+        assert.equal(captured.editableModels.length, 1, question);
+        assert.equal(captured.editableModels[0].version, "glass_whale", question);
+      }
+      const whaleTurn = whaleWorld.archive.at(-1);
+      // 4. Consecutive 3+ turn pronoun/ellipsis follow-ups (!site) preserve the whale target even
+      // when intermediate answers omit the name/species, while site mode keeps [] and topic switches
+      // to native objects ("the roof" / "that roof" / "Why is it orange?") or newTopic() strip it.
+      respond = () => '@@reply {"en":"They are cyan.","cn":"它们是青色的。"}\n@@world\n[]';
+      const finFollow = await askWhaleIsland("What color are its fins?");
+      respond = () => '@@reply {"en":"Translucent gold.","cn":"半透明金色。"}\n@@world\n[]';
+      const tailFollow = await askWhaleIsland("What color is its tail?");
+      respond = () => '@@reply {"en":"Softly at dusk.","cn":"黄昏时微微发光。"}\n@@world\n[]';
+      const ellipsisFollow = await askWhaleIsland("And do they glow?");
+      if (!site) {
+        assert.deepEqual(
+          finFollow.editableModels.map((m) => m.version),
+          ["glass_whale"],
+        );
+        assert.deepEqual(
+          tailFollow.editableModels.map((m) => m.version),
+          ["glass_whale"],
+        );
+        assert.deepEqual(
+          ellipsisFollow.editableModels.map((m) => m.version),
+          ["glass_whale"],
+        );
+      } else {
+        assert.deepEqual(finFollow.editableModels, []);
+        assert.deepEqual(tailFollow.editableModels, []);
+        assert.deepEqual(ellipsisFollow.editableModels, []);
+      }
+      respond = () =>
+        '@@reply {"en":"The cottage roof is orange.","cn":"小屋屋顶是橙色的。"}\n@@world\n[]';
+      assert.deepEqual((await askWhaleIsland("What color is the roof?")).editableModels, []);
+      respond = () => '@@reply {"en":"Warm terracotta tiles.","cn":"温暖的陶瓦色。"}\n@@world\n[]';
+      assert.deepEqual((await askWhaleIsland("Why is it orange?")).editableModels, []);
+      respond = () => '@@reply {"en":"Floating near the shore.","cn":"漂在岸边。"}\n@@world\n[]';
+      assert.equal(
+        (await askWhaleIsland("How big is the whale?")).editableModels[0]?.version,
+        "glass_whale",
+      );
+      respond = () => '@@reply {"en":"It is orange.","cn":"它是橙色的。"}\n@@world\n[]';
+      assert.deepEqual((await askWhaleIsland("What color is that roof?")).editableModels, []);
+      assert.deepEqual((await askWhaleIsland("Why is it orange?")).editableModels, []);
+      respond = () => '@@reply {"en":"About three meters.","cn":"大约三米。"}\n@@world\n[]';
+      assert.equal(
+        (await askWhaleIsland("How big is the whale?")).editableModels[0]?.version,
+        "glass_whale",
+      );
+      whaleQueue.newTopic();
+      respond = undefined;
+      assert.deepEqual((await askWhaleIsland("What color is its tail?")).editableModels, []);
+      // 5. Explicit replyTo quoting a whale turn retains source across all transports (including site).
+      const whaleReply = whaleGame.quote(whaleTurn);
+      assert.equal(
+        (await askWhaleIsland("What color are its fins?", undefined, whaleReply)).editableModels[0]
+          ?.version,
+        "glass_whale",
+      );
+      // 6. Single-custom-asset creative edit without name or pronoun ("Make the tail longer."): retain source!
+      respond = () => '@@reply {"en":"How much longer?","cn":"要长多少？"}\n@@world\n[]';
+      const creativeScene = await askWhaleIsland("Make the tail longer.");
+      assert.equal(creativeScene.editableModels.length, 1);
+      assert.equal(creativeScene.editableModels[0].version, "glass_whale");
+      respond = undefined;
+    }
     if (!lite) {
       const { studioStatus, requestRaw } = await load("bridge/protocol");
       assert.equal(typeof studioStatus, "function", "Bind follow-ups to this process");

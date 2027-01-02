@@ -638,6 +638,7 @@ export class CreationQueue {
             conversation,
             isolated,
             memories,
+            readOnly: !j.audio && scope?.kind === "chat",
             signal,
             progress(n, h, p) {
               j.length = n;

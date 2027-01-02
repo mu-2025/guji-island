@@ -24,13 +24,20 @@ const words = (s: string) =>
       .match(/[a-z]{3,}|[\u3400-\u9fff]/g)
       ?.map((x) => x.replace(/s$/, "")) || [],
   );
+export type ContextOptions = {
+  readOnly?: boolean;
+  replyTo?: ReplyTo;
+  conversation?: readonly Exchange[];
+};
 export function context(
   w: World,
   lib: Library,
   selected?: string,
   request = "",
   recipes: Recipe[] = [],
+  options: ContextOptions = {},
 ) {
+  const { readOnly = false, replyTo } = options;
   const query = words(request);
   const items = Object.values(lib);
   const live = new Set(w.entities.flatMap((e) => [e.kind, e.visual || e.kind]));
@@ -52,13 +59,18 @@ export function context(
   );
   const round = (v: unknown) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v);
   const entities = w.entities.map((e) => {
-    const { base, d, ...visible } = describe(e);
+    const { base, d, offers, ...visible } = describe(e);
     return {
       ...visible,
-      x: +e.x.toFixed(4),
-      z: +e.z.toFixed(4),
+      ...(offers.length ? { offers } : {}),
+      x: +e.x.toFixed(2) || 0,
+      z: +e.z.toFixed(2) || 0,
       visual: e.visual,
-      d: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, round(v)])),
+      d: Object.fromEntries(
+        Object.entries(d)
+          .filter(([k, v]) => !(k === "size" && v === 1))
+          .map(([k, v]) => [k, round(v)]),
+      ),
     };
   });
   // Ship source only for likely edit targets. For raw audio prioritize selection and recent additions.
@@ -72,13 +84,138 @@ export function context(
       (e.role === "walker" ? 2 : 0)
     );
   };
+  const hasName = (text: string, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return /^[a-z0-9_](?:[a-z0-9 _-]*[a-z0-9_])?$/i.test(trimmed)
+      ? new RegExp(`\\b${escaped}\\b`, "i").test(text)
+      : text.toLowerCase().includes(trimmed.toLowerCase());
+  };
+  const customKeys = new Map(
+    [...new Set(custom.map((e) => e.visual ?? e.kind))].map((kind) => {
+      const s = lib[kind]!;
+      return [kind, words([s.en, ...s.tags, ...(s.aliases ?? []), s.title].join(" "))];
+    }),
+  );
+  const matchesCustom = (text: string) => {
+    if (!text || !custom.length) return false;
+    const tokens = words(text);
+    return custom.some((e) => {
+      const keys = customKeys.get(e.visual ?? e.kind);
+      return (!!e.name && hasName(text, e.name)) || (!!keys && [...keys].some((k) => tokens.has(k)));
+    });
+  };
+  const broadNativeTags = new Set([
+    "animal",
+    "creature",
+    "water",
+    "sky",
+    "light",
+    "land",
+    "wood",
+    "fruit",
+  ]);
+  const nativeEntities = readOnly
+    ? w.entities.filter((e) => !lib[e.visual ?? e.kind]?.source)
+    : [];
+  const nativeKeys = new Set<string>();
+  for (const e of nativeEntities) {
+    const s = lib[e.visual ?? e.kind];
+    if (!s) continue;
+    for (const k of words(
+      [
+        s.kind,
+        s.en,
+        ...s.tags,
+        ...(s.aliases ?? []),
+        s.title,
+        s.kind === "cottage" ? "roof 屋顶" : "",
+      ].join(" "),
+    )) {
+      if (!broadNativeTags.has(k)) nativeKeys.add(k);
+    }
+  }
+  const matchesNative = (text: string) => {
+    const body = text.replace(/^(?:(?:please|hey)[, ]+)*guji[,! ]+/i, "").trim();
+    if (!body || !nativeEntities.length) return false;
+    const tokens = words(body);
+    return (
+      [...tokens].some((k) => nativeKeys.has(k)) ||
+      nativeEntities.some(
+        (e) =>
+          !!e.name &&
+          !(e.name.toLowerCase() === "mint" && /\bmint green\b/i.test(body)) &&
+          hasName(body, e.name),
+      )
+    );
+  };
+  const isFollowUp = (text: string) => {
+    const pronoun = /\b(it|them|him|her|its|their|they)\b/i.exec(text);
+    return pronoun
+      ? !matchesNative(text.slice(0, pronoun.index))
+      : (/\b(this|that)\b/i.test(text) ||
+          /^(?:and|what about|how about|also)\b/i.test(text.trim())) &&
+          !matchesNative(text);
+  };
+  let followTurn: Exchange | undefined;
+  let followText = "";
+  if (
+    readOnly &&
+    !selected &&
+    !replyTo &&
+    !matchesCustom(request) &&
+    isFollowUp(request) &&
+    options.conversation?.length
+  ) {
+    for (let i = options.conversation.length - 1; i >= 0; i--) {
+      const turn = options.conversation[i];
+      if (matchesCustom(turn.request)) {
+        followTurn = turn;
+        followText = turn.request;
+        break;
+      }
+      if (!matchesNative(turn.request) && matchesCustom(turn.answer)) {
+        followTurn = turn;
+        followText = turn.answer;
+        break;
+      }
+      if (isFollowUp(turn.request)) continue;
+      break;
+    }
+  }
+  const replyText = replyTo
+    ? [replyTo.original, replyTo.request, replyTo.answer].filter(Boolean).join(" ")
+    : followTurn
+      ? followText
+      : "";
+  const replyWords = replyText ? words(replyText) : undefined;
   const editableModels = [];
   let budget = 30000;
   const seen = new Set<string>();
   for (const e of custom.reverse().sort((a, b) => weight(b) - weight(a))) {
     const s = lib[e.visual ?? e.kind];
-    if (seen.has(s.kind) || !s.source || (s.source.length > budget && e.id !== selected)) continue;
     if (
+      seen.has(s.kind) ||
+      !s.source ||
+      (s.source.length > budget && e.id !== selected && e.id !== replyTo?.selected)
+    )
+      continue;
+    const instances = custom.filter((q) => (q.visual ?? q.kind) === s.kind);
+    if (readOnly) {
+      const speciesKeys = customKeys.get(s.kind)!;
+      const aliasHit = [...words((s.aliases ?? []).join(" "))].some((k) => query.has(k));
+      const matched =
+        instances.some(
+          (q) =>
+            q.id === selected ||
+            q.id === replyTo?.selected ||
+            weight(q) >= 100 ||
+            aliasHit ||
+            (!!q.name && !!replyText && hasName(replyText, q.name)),
+        ) || (!!replyWords && [...speciesKeys].some((k) => replyWords.has(k)));
+      if (!matched) continue;
+    } else if (
       request &&
       weight(e) < 100 &&
       custom.length > 1 &&
@@ -89,24 +226,33 @@ export function context(
     budget -= s.source.length;
     seen.add(s.kind);
     editableModels.push({
-      targets: custom.filter((q) => (q.visual ?? q.kind) === s.kind).map((q) => q.id),
+      targets: instances.map((q) => q.id),
       version: s.kind,
       source: s.source,
     });
     if (editableModels.length >= 3 || budget < 1) break;
   }
   return {
-    editableModels,
-    capacity: capacity(w),
-    name: w.name,
+    ecology: {
+      sky: "weather cycle",
+      life: "residents forage, rest and shelter",
+      garden: "growth, nectar and ripening",
+      travel: "wings pollinate plants and spread seeds",
+      balance: "plant vigor and wild offspring lifecycle",
+      enabled: w.traits,
+    },
+    library,
     mode: w.mode,
+    name: w.name,
     day: dayNo(w.minute),
     now: w.minute,
     time: clock(w.minute),
     night: isNight(w.minute),
     ...sky(w),
     selected: selected || null,
+    capacity: capacity(w),
     entities,
+    editableModels,
     reusable: recipes
       .filter((r) => !w.laws.some((l) => l.code === r.code))
       .map(({ code, ...r }) => r)
@@ -116,14 +262,6 @@ export function context(
         return score(b) - score(a);
       })
       .slice(0, 22),
-    ecology: {
-      sky: "weather cycle",
-      life: "residents forage, rest and shelter",
-      garden: "growth, nectar and ripening",
-      travel: "wings pollinate plants and spread seeds",
-      balance: "plant vigor and wild offspring lifecycle",
-      enabled: w.traits,
-    },
     programs: w.programs?.map(({ id, kind, name, on, spec }) => ({ id, kind, name, on, spec })),
     laws: w.laws.map(({ id, en, on, count, title, last, affected, warning, cues }) => ({
       id,
@@ -143,7 +281,6 @@ export function context(
       .filter((i) => i.origin !== "control")
       .slice(-5)
       .map(({ request, answer }) => ({ request, answer })),
-    library,
     moreKinds: ranked.slice(36, 200).map(({ s }) => [s.kind, s.en, s.tags.slice(0, 5)]),
   };
 }
@@ -160,6 +297,7 @@ export async function browserTurn(
   replyTo?: ReplyTo,
   history: Exchange[] = [],
   memories?: MemorySummary,
+  readOnly = false,
 ) {
   const target = replyTo ? replyTo.selected : selected;
   const site = usingSite();
@@ -169,7 +307,7 @@ export async function browserTurn(
     active[e.kind] = lib[e.kind];
     if (e.visual) active[e.visual] = lib[e.visual];
   }
-  const scene = context(w, active, target, text);
+  const scene = context(w, active, target, text, [], { readOnly, replyTo, conversation });
   return complete(
     id,
     text,
@@ -199,11 +337,25 @@ export async function requestRaw(
   history?: Exchange[],
   isolated = false,
   memories?: MemorySummary,
+  readOnly = false,
 ) {
   if (lite) throw Error("轻量版不连接 AI 服务。");
   const target = replyTo ? replyTo.selected : selected;
   const query = replyTo ? [replyTo.original, replyTo.answer, text].join(" ") : text;
-  const scene = context(w, lib, target, repair ? String(repair.original) : query, recipes);
+  const activeReadOnly = !repair && !audio && readOnly;
+  const fallbackConversation =
+    history ??
+    (!isolated
+      ? w.archive
+          .filter((i) => i.origin !== "control")
+          .slice(-5)
+          .map(({ request, answer }) => ({ request, answer }))
+      : undefined);
+  const scene = context(w, lib, target, repair ? String(repair.original) : query, recipes, {
+    readOnly: activeReadOnly,
+    replyTo,
+    conversation: activeReadOnly ? fallbackConversation : undefined,
+  });
   if (history !== undefined) scene.conversation = history;
   if (isolated) scene.recent = [];
   if (repair) {

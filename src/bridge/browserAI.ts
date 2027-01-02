@@ -9,6 +9,65 @@ import { claude, deepSeek, gemini } from "./aiProviders";
 
 type Connection = { uid: string; endpoint: string; model: string; id: number; remembered: boolean };
 type Credentials = { endpoint: string; model: string; key: string };
+export type TokenUsage = {
+  calls: number;
+  inputTokens: number;
+  cachedTokens: number;
+  cacheCreationTokens: number;
+  outputTokens: number;
+};
+const emptyUsage = (): TokenUsage => ({
+  calls: 0,
+  inputTokens: 0,
+  cachedTokens: 0,
+  cacheCreationTokens: 0,
+  outputTokens: 0,
+});
+// Session-only diagnostic counters. Never persist to saves, settings or network requests.
+let tokenUsage: TokenUsage = emptyUsage();
+export const getTokenUsage = (): Readonly<TokenUsage> => ({ ...tokenUsage });
+export function resetTokenUsage() {
+  tokenUsage = emptyUsage();
+}
+const tokenCount = (v: unknown) =>
+  typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+function recordUsage(result: Record<string, unknown>, anthropic: boolean) {
+  tokenUsage.calls++;
+  const u =
+    result.usage && typeof result.usage === "object"
+      ? (result.usage as Record<string, unknown>)
+      : undefined;
+  const m =
+    result.usageMetadata && typeof result.usageMetadata === "object"
+      ? (result.usageMetadata as Record<string, unknown>)
+      : undefined;
+  if (anthropic && u) {
+    const cached = tokenCount(u.cache_read_input_tokens);
+    const created = tokenCount(u.cache_creation_input_tokens);
+    tokenUsage.inputTokens += tokenCount(u.input_tokens) + cached + created;
+    tokenUsage.cachedTokens += cached;
+    tokenUsage.cacheCreationTokens += created;
+    tokenUsage.outputTokens += tokenCount(u.output_tokens);
+  } else if (u) {
+    const details =
+      u.prompt_tokens_details && typeof u.prompt_tokens_details === "object"
+        ? (u.prompt_tokens_details as Record<string, unknown>)
+        : undefined;
+    tokenUsage.inputTokens += tokenCount(u.prompt_tokens);
+    tokenUsage.cachedTokens += tokenCount(
+      details?.cached_tokens ??
+        u.prompt_cache_hit_tokens ??
+        u.cached_tokens ??
+        m?.cachedContentTokenCount,
+    );
+    tokenUsage.cacheCreationTokens += tokenCount(u.prompt_cache_creation_tokens);
+    tokenUsage.outputTokens += tokenCount(u.completion_tokens);
+  } else if (m) {
+    tokenUsage.inputTokens += tokenCount(m.promptTokenCount);
+    tokenUsage.cachedTokens += tokenCount(m.cachedContentTokenCount);
+    tokenUsage.outputTokens += tokenCount(m.candidatesTokenCount);
+  }
+}
 // Only non-secret metadata is published to React. Never attach credentials to Game.
 let connection: Connection | undefined;
 let secret = "";
@@ -523,7 +582,17 @@ async function requestModel(
                   stream: false,
                   ...(config.endpoint === deepSeek.endpoint ? { thinking: { type: "disabled" } } : {}),
                   ...(anthropic
-                    ? { system, max_tokens: learning ? 2048 : 16384, messages: [message] }
+                    ? {
+                        ...(system
+                          ? {
+                              system: [
+                                { type: "text", text: system, cache_control: { type: "ephemeral" } },
+                              ],
+                            }
+                          : {}),
+                        max_tokens: learning ? 2048 : 16384,
+                        messages: [message],
+                      }
                     : { messages: [{ role: "system", content: system }, message] }),
                 },
         ),
@@ -579,6 +648,7 @@ async function requestModel(
       )
         throw Error(invalid);
       timeout.signal.throwIfAborted();
+      recordUsage(result, anthropic);
       return output;
     } catch {
       throw Error(invalid);

@@ -18,6 +18,7 @@ type Turn = {
   conversation?: Exchange[];
   isolated?: boolean;
   memories?: MemorySummary;
+  readOnly?: boolean;
   signal: AbortSignal;
   progress: (length: number, heard: string, preview: string) => void;
 };
@@ -38,6 +39,7 @@ export async function requestProposal(turn: Turn) {
     conversation,
     isolated,
     memories,
+    readOnly,
   } = turn;
   signal.throwIfAborted();
   if (!lite)
@@ -55,6 +57,7 @@ export async function requestProposal(turn: Turn) {
       conversation,
       isolated,
       memories,
+      readOnly,
     );
   if (connectionId == null || !permitted(connectionId)) throw Error("AI 配置已变更，请重新发送。");
   const result = await browserTurn(
@@ -67,6 +70,7 @@ export async function requestProposal(turn: Turn) {
     replyTo,
     conversation,
     memories,
+    readOnly,
   );
   signal.throwIfAborted();
   if (!permitted(connectionId)) throw Error("AI 配置已变更，请重新发送。");
