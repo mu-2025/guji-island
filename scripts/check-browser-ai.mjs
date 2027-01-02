@@ -547,6 +547,82 @@ try {
       assert.equal(e.z, +e.z.toFixed(2));
     }
 
+    // Verify dual-custom species target switching across consecutive pronoun/ellipsis follow-ups
+    // and strict topic isolation when switching to native objects or omitting conversation history.
+    const owlSpec = {
+      kind: "clockwork_owl",
+      title: "发条猫头鹰",
+      en: "Clockwork owl",
+      role: "object",
+      radius: 0.6,
+      height: 0.9,
+      tags: ["owl", "clockwork", "bird"],
+      aliases: ["automaton"],
+      defaults: { y: 1.8 },
+      source:
+        "const owl = new THREE.Group(); root.add(owl); /* wing:#d8a648 */ return { update() {} };",
+    };
+    const dualIsland = structuredClone(islandB);
+    const dualLib = { ...libWithWhale, clockwork_owl: owlSpec };
+    make(dualIsland, owlSpec, -1.8, 2.2, { id: "owl_1", name: "Bolt" });
+    dualIsland.archive.push({ request: "How big is the whale?", answer: "Three meters long." });
+    // Without explicit options.conversation, persisted w.archive never leaks into follow-up targeting.
+    assert.deepEqual(
+      context(dualIsland, dualLib, undefined, "What color is its tail?", [], { readOnly: true })
+        .editableModels,
+      [],
+    );
+    const dualHistory = [
+      { request: "How big is the whale?", answer: "About three meters long." },
+      { request: "What color are its fins?", answer: "They are cyan." },
+    ];
+    assert.deepEqual(
+      context(dualIsland, dualLib, undefined, "What color is its tail?", [], {
+        readOnly: true,
+        conversation: dualHistory,
+      }).editableModels.map((m) => m.version),
+      ["glass_whale"],
+    );
+    dualHistory.push(
+      { request: "What color is its tail?", answer: "Translucent gold." },
+      { request: "How tall is the owl?", answer: "Half a meter tall." },
+      { request: "What color are its eyes?", answer: "They are amber." },
+    );
+    assert.deepEqual(
+      context(dualIsland, dualLib, undefined, "What color are its wings?", [], {
+        readOnly: true,
+        conversation: dualHistory,
+      }).editableModels.map((m) => m.version),
+      ["clockwork_owl"],
+    );
+    dualHistory.push({ request: "What color are its wings?", answer: "Brushed bronze." });
+    assert.deepEqual(
+      context(dualIsland, dualLib, undefined, "And the tail feathers?", [], {
+        readOnly: true,
+        conversation: dualHistory,
+      }).editableModels.map((m) => m.version),
+      ["clockwork_owl"],
+    );
+    // Switching to a native target ("Nest" / "that roof") drops custom models on both the switch turn and follow-ups.
+    assert.deepEqual(
+      context(dualIsland, dualLib, undefined, "Look at Nest, why is it orange?", [], {
+        readOnly: true,
+        conversation: dualHistory,
+      }).editableModels,
+      [],
+    );
+    dualHistory.push({
+      request: "Look at Nest, why is it orange?",
+      answer: "Its roof is painted warm orange.",
+    });
+    assert.deepEqual(
+      context(dualIsland, dualLib, undefined, "Why is it so bright?", [], {
+        readOnly: true,
+        conversation: dualHistory,
+      }).editableModels,
+      [],
+    );
+
     // Verify 4-provider usage accounting in pure memory with zero persistence or text/key leak.
     globalThis.location = new URL("http://127.0.0.1:8787/");
     resetTokenUsage();
