@@ -83,12 +83,13 @@ function StoragePanel({ g, close }: { g: Game; close: () => void }) {
                 </div>
               ))}
             </dl>
-            <p>
+            <details>
+              <summary>网站占用与估算方式</summary>
               {site
                 ? "整个网站已用约 " + bytes(site.usage) + "，浏览器配额约 " + bytes(site.quota) + "。"
                 : "此浏览器未提供网站配额。"}
               档案按未压缩内容估算，不含应用设置和密钥，可能与实际占用不同。
-            </p>
+            </details>
             {site?.high && (
               <p className="sheet-error" role="alert">
                 网站已使用至少 80% 的存储配额，请及时导出重要世界。
@@ -96,9 +97,9 @@ function StoragePanel({ g, close }: { g: Game; close: () => void }) {
             )}
             <section className="storage-clean">
               <strong>可清理约 {bytes(usage.unused)}</strong>
-              <p>
+              {usage.count > 0 && <p>
                 游戏会定期清理无引用的回放、录音、补录和已删岛屿的记忆。手动清理前会再次核对所有世界和快照，保留书签、造物、法则和设置。
-              </p>
+              </p>}
               <button
                 className="sheet-action"
                 disabled={busy || !usage.count}

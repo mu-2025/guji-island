@@ -1,3 +1,4 @@
+import { usePanelFocus } from "./usePanelFocus";
 import { SettingsButton, SettingsSwitch } from "./primitives/configuration";
 import { Button } from "./primitives/functional";
 import { StorageSettings } from "./StorageSettings";
@@ -31,6 +32,7 @@ import {
   MapPinned,
   Scan,
   MessageCircle,
+  Mic,
   Monitor,
   Plus,
   Search,
@@ -58,7 +60,7 @@ export function Time({ g }: { g: Game }) {
         <p>{active.label}</p>
         <div className="paper">
           <b>
-            {active.world.entities.length} 个实体 · {active.world.laws.length} 条自创法则
+            {active.world.entities.length} 件造物 · {active.world.laws.length} 条自创法则
           </b>
           <p>{active.world.history.at(-1)?.title || "最初的世界"}</p>
         </div>
@@ -102,7 +104,7 @@ export function Time({ g }: { g: Game }) {
         </Button>
       </div>
       <p>
-        可以从任意已保存的时刻开始一条新的时间线。改动之前和每天零点会自动留存，最近 35 个自动存档可用。
+        从已保存的时刻开一座新岛，原岛保留。改动前和每天零点自动保存，最近 35 个自动存档可用。
       </p>
       {section("可以重来的时刻")}
       {g.snapshots.map((s) => (
@@ -418,7 +420,7 @@ function WorldList({ g }: { g: Game }) {
                     <Highlight text={m.title} needle={needle} />
                   </b>
                   <small>
-                    {stamp(m.time)} · {m.count} 个实体
+                    {stamp(m.time)} · {m.count} 件造物
                   </small>
                   {m.from && <small>来自 {m.from}</small>}
                 </div>
@@ -441,9 +443,6 @@ function WorldList({ g }: { g: Game }) {
       )}
       {lite && (
         <>
-          <button className="map-link wide" onClick={() => g.panel("map")}>
-            <MapPinned size={20} /> 世界地图 <small>即将开放</small> <Chevron />
-          </button>
           <button
             className="link world-home"
             onClick={() => {
@@ -598,6 +597,18 @@ const pages = [
   { label: "设置", Icon: Settings2 },
 ] as const;
 
+function MapPreview({ g }: { g: Game }) {
+  const map = usePanelFocus();
+  return (
+    <details className="map-preview">
+      <summary>新玩法预告</summary>
+      <button ref={map} className="map-link wide" onClick={() => g.panel("map")}>
+        <MapPinned size={20} /> 世界地图 <small>尚未开放</small> <Chevron />
+      </button>
+    </details>
+  );
+}
+
 export function Worlds({ g }: { g: Game }) {
   const [page, setPage] = useState<(typeof pages)[number]["label"]>("世界");
   return (
@@ -638,7 +649,6 @@ export function Worlds({ g }: { g: Game }) {
                   <small>只保存在本机这座岛，可更正、暂停或忘掉</small>
                 </span>
               </SettingsButton>
-              <DictationSetting disabled={g.recording} keep={g.keepDictation} />
               {lite && <AISettings g={g} panel />}
               <div className="setting-row setting-toggle">
                 <b>显示中文翻译</b>
@@ -648,6 +658,17 @@ export function Worlds({ g }: { g: Game }) {
                   onCheckedChange={g.toggleChinese}
                 />
               </div>
+            </div>
+          </section>
+          <section className="setting-group" aria-labelledby="settings-audio">
+            <div className="setting-group-head">
+              <i className="setting-group-icon">
+                <Mic size={14} aria-hidden />
+              </i>
+              <h3 id="settings-audio">听写与录音</h3>
+            </div>
+            <div className="setting-card">
+              <DictationSetting disabled={g.recording} keep={g.keepDictation} />
               <VoicePrivacy g={g} />
             </div>
           </section>
@@ -711,6 +732,7 @@ export function Worlds({ g }: { g: Game }) {
             </div>
           </section>
           <EngineVersion />
+          {lite && <MapPreview g={g} />}
         </div>
       )}
     </>

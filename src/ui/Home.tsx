@@ -1,4 +1,4 @@
-import { ArrowRight, CircleCheck, LockKeyhole, Pause, Play, Sparkles } from "lucide-react";
+import { ArrowRight, CircleCheck, LockKeyhole, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../engine/game";
 import loop from "./island.mp4";
@@ -157,10 +157,6 @@ export function Home({ g }: { g: Game }) {
       </div>
       <section className="home-hero">
         <div className="home-message">
-          <div className="home-tag">
-            <Sparkles size={18} fill="#ffdb72" />
-            语言即世界
-          </div>
           <h1>
             用英语，
             <br />
@@ -171,7 +167,7 @@ export function Home({ g }: { g: Game }) {
           <IslandLoop />
         </div>
         <div className="home-intro">
-          <p>说一句英语，让小岛下雨，或请一只星空鲸游过树梢。和咕叽一起，看看明早岛上会发生什么。</p>
+          <p>进岛后输入 <em>Add a sky whale.</em> 叫来星空鲸。</p>
           <div className="home-actions">
             <button className="enter-island" onClick={enter}>
               进入小岛

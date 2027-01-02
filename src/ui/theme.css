@@ -529,6 +529,10 @@ header > * {
   top: 100%;
   transform: translate(-50%, -50%) rotate(45deg);
 }
+.game-tip[data-side="right"]::after {
+  top: 50%;
+  left: 0;
+}
 .game-tip[data-side="below"]::after {
   top: 0;
 }

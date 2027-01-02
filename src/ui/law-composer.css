@@ -195,3 +195,23 @@
   outline: 3px solid var(--teal);
   outline-offset: 1px;
 }
+
+.law-advanced > .subhead {
+  margin: 12px 0 7px;
+}
+.law-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.law-goals :is(.set-island-goal, .pack-open) {
+  margin: 0;
+  padding-inline: 6px;
+}
+@media (max-height: 640px) {
+  .shelf .law-advanced {
+    margin-top: 6px;
+    padding-top: 0;
+  }
+}
