@@ -45,14 +45,21 @@ controls:
     source: src/ui/primitives/ConfirmDelete.tsx
     required: [title, children, cancelLabel, confirmLabel, failure, onConfirm, onClose]
     optional: [confirmName, guardOpeningTap]
-    example: src/ui/VoiceTracks.tsx
+    example: [src/ui/VoiceTracks.tsx, src/ui/Worlds.tsx]
+    guard_opening_tap_example: src/ui/Worlds.tsx
     initial_focus: cancel
     pending: block_duplicate_and_dismiss
     on_failure: keep_open_and_allow_retry
+focus:
+  panel_reflow:
+    source: src/ui/usePanelFocus.ts
+    export: usePanelFocus
+    uses: [shelf_controls, settings_reflow]
 preserve:
   icon_toolbar: { module: src/ui/controls, export: Btn }
   native: [download_link, sheet_action, segmented_control, tab, checkbox]
-  styles: [src/ui/theme.css, src/ui/panel.css]
+  # repair.css supplies host dialog styles required by ConfirmDelete.
+  styles: [src/ui/theme.css, src/ui/panel.css, src/ui/repair.css, src/ui/interaction.css, src/ui/small.css]
 ownership:
   caller: [state, commands, persistence, permissions, confirmation]
   control: [markup, accessibility, events]
@@ -66,6 +73,10 @@ checks:
       - playwright-cli run-code --filename=scripts/check-ui-primitives.js
       - playwright-cli run-code --filename=scripts/check-panel-controls.js
       - playwright-cli run-code --filename=scripts/check-voice-confirm.js
+      - playwright-cli run-code --filename=scripts/check-world-confirmation.js
+      - playwright-cli run-code --filename=scripts/check-decision-copy.js
+      - playwright-cli run-code --filename=scripts/check-panel-tasks.js
+      - playwright-cli run-code --filename=scripts/check-guide-paths.js
   preview:
     run:
       - node docs/ui/offline.mjs
