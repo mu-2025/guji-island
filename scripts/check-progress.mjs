@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 export async function checkProgress({ fixture, make, native, load, reply }) {
   const { advance } = await load("engine/rules");
   const move = { op: "move", id: "tofu", x: -2, z: 1 };
@@ -7,15 +8,16 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
   const job = () => {
     const f = fixture();
     make(f.g.w, native.puff, 2, -1, { name: "Tofu", id: "tofu", data: { speed: 0.18, fruit: 1 } });
-    f.g.selected = f.g.replyTo.selected = "tofu";
+    f.g.selected = "tofu";
     return f;
   };
   const read = async (h, pattern, text = "Are we there yet?") => {
     const before = structuredClone(h.g.w);
+    const commits = h.commits.length;
     assert.equal(await h.send(text, reply([move], lie)), 0, "status must not place another order");
     assert.deepEqual(h.g.w, before);
     assert.match(h.g.words.en, pattern);
-    assert.equal(h.commits.length, 1);
+    assert.equal(h.commits.length, commits);
   };
   for (const text of ["Walk over to Nowhere.", "Are we there yet?", "Did we deliver it?"]) {
     const absent = job();
@@ -27,6 +29,9 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
   assert.equal(await f.send(request, reply([move], lie)), 1);
   assert.equal(f.g.w.orders.length, 1);
   assert.equal(f.g.w.archive.at(-1).status, "queued");
+  // An unrelated read-only question must preserve the ongoing action tracker across commits.
+  assert.equal(await f.send("Why is the sky blue?", reply([], "Sunlight scatters.", "阳光散射。")), 1);
+  assert(f.queue.follow.action);
   await read(f, /queued|no steps/i);
   advance(f.g.w, native, []);
   await read(f, /moving/i);
@@ -35,7 +40,18 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
   await read(f, /Tofu reached Nest/);
   f.g.w.archive = [];
   await read(f, /Tofu reached Nest/, "Continue.");
-  assert(!f.queue.follow.active);
+  // When the world is paused, Continue. must resume time even while tracking an action.
+  f.g.pause();
+  f.g.words = undefined;
+  assert.equal(await f.send("Continue.", reply([move], lie)), 0);
+  assert.equal(f.g.paused, false);
+  assert.equal(f.g.speed, 1);
+  assert.equal(f.g.words, undefined);
+  // Once playing again, Continue. resumes reporting the tracked action's status.
+  await read(f, /Tofu reached Nest/, "Continue.");
+  // Unrelated conversation works naturally and clears the completed action tracker.
+  assert.equal(await f.send("Why is the wind warm?", reply([], "Summer breeze.", "夏天的微风。")), 1);
+  assert.equal(f.queue.follow.action, undefined);
 
   for (const ops of [
     [{ ...move, x: 9 }],
@@ -46,8 +62,8 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
     const h = job(),
       initial = structuredClone(h.g.w);
     await h.send(request, reply(ops, lie));
-    assert.deepEqual(h.g.w, initial);
     assert.equal(h.commits.length, 0);
+    assert.deepEqual(h.g.w, initial);
     assert(h.notices.length);
   }
   const missing = job();

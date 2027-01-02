@@ -24,44 +24,17 @@ html[data-layout] .rehearsal.reply-context > div {
   grid-template-rows: auto minmax(0, 1fr) auto;
   max-height: min(180px, 40dvh);
 }
-.reply-context strong span {
-  display: block;
-  color: var(--dim);
-  font-size: 13px;
-  font-weight: 500;
-}
-.reply-context .follow-up {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 0 1px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--teal);
-  cursor: pointer;
-}
-.follow-up input {
-  accent-color: var(--teal);
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  flex: none;
-}
 .reply-context strong {
   display: block;
   overflow: auto;
 }
-.reply-heading,
 .topic-choice > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 10px;
+  margin-top: 6px;
 }
-.reply-heading {
-  justify-content: space-between;
-}
-.reply-heading .new-topic,
 .topic-choice .action {
   font-size: 13px;
   min-height: 32px;
@@ -73,49 +46,9 @@ html[data-layout] .rehearsal.reply-context > div {
   overflow: auto;
   padding-block: 3px;
 }
-.topic-choice > div {
-  margin-top: 6px;
-}
-.follow-line {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 100%;
-  padding: 4px 8px 4px 15px;
-  border-radius: 22px;
-  font-size: 13px;
-}
-.follow-line > span {
-  display: grid;
-  min-width: 0;
-}
-.follow-line b {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.follow-line small {
-  color: var(--teal);
-  font-size: 12px;
-}
-.follow-line .action {
-  flex: none;
-  min-height: 34px;
-  padding: 6px 10px;
-  border-radius: 16px;
-  font-size: 13px;
-}
 .compose .send:disabled {
   opacity: 0.5;
   cursor: default;
-}
-@container game (max-width: 440px) {
-  .reply-heading .new-topic {
-    padding-inline: 7px;
-  }
-  .reply-heading .new-topic svg {
-    display: none;
-  }
 }
 .reply-suggestions button {
   background: #fff;
@@ -506,6 +439,36 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
 }
 .command-target .tool {
   width: 32px;
+  padding: 0;
+}
+.memory-update {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 5px 6px 5px 12px;
+  background: var(--cream);
+  border-radius: 24px;
+  color: var(--ink);
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.memory-update > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.memory-update .action {
+  flex: none;
+  font-size: 13px;
+  min-height: 30px;
+  border-radius: 16px;
+  padding: 4px 10px;
+}
+.memory-update .tool {
+  flex: none;
+  width: 30px;
+  height: 30px;
   padding: 0;
 }
 

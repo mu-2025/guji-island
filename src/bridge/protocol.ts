@@ -1,4 +1,5 @@
-import { dialogue, quoteOf, type Reply } from "../engine/dialogue";
+import type { Exchange } from "../engine/dialogue";
+import type { MemorySummary } from "../engine/memories";
 import { complete, usingSite } from "./browserAI";
 import { lite } from "../edition";
 import { capacity, native } from "../engine/library";
@@ -9,6 +10,7 @@ import {
   isNight,
   type Library,
   type Recipe,
+  type ReplyTo,
   sky,
   type World,
 } from "../engine/types";
@@ -145,18 +147,9 @@ export function context(
     moreKinds: ranked.slice(36, 200).map(({ s }) => [s.kind, s.en, s.tags.slice(0, 5)]),
   };
 }
-// The local start marker has no target or quote. A copy without its live
-// session must not fall back to an ordinary request with archive history.
-function projectReply(reply?: Reply, selected?: string, connectionId?: number) {
-  const session = dialogue(reply);
-  const replyTo = quoteOf(reply);
-  if (reply && !replyTo && !session) throw Error("连聊已结束，请重新开始。");
-  if (session && session.connectionId !== connectionId) throw Error("AI 已切换，请重新选择要回复的对话。");
-  return { session, replyTo, target: reply ? reply.selected : selected };
-}
-
-// Never send the browser archive. Only a chain of explicitly opted-in replies
-// can supply earlier exchanges. The site v1 endpoint accepts a single quote.
+// Never send the persisted browser archive. Only the current page's live
+// in-memory sliding window (and an explicit quote) can supply recent exchanges.
+// The site v1 endpoint accepts a single quote without conversation history.
 export async function browserTurn(
   id: number,
   w: World,
@@ -164,10 +157,13 @@ export async function browserTurn(
   text: string,
   selected: string | undefined,
   signal: AbortSignal,
-  reply?: Reply,
+  replyTo?: ReplyTo,
+  history: Exchange[] = [],
+  memories?: MemorySummary,
 ) {
-  const { session, replyTo, target } = projectReply(reply, selected, id);
-  const conversation = usingSite() ? [] : session?.earlier ?? [];
+  const target = replyTo ? replyTo.selected : selected;
+  const site = usingSite();
+  const conversation = site ? [] : history;
   const active: Library = { ...native };
   for (const e of w.entities) {
     active[e.kind] = lib[e.kind];
@@ -177,7 +173,14 @@ export async function browserTurn(
   return complete(
     id,
     text,
-    { ...scene, name: undefined, conversation, recent: [], replyTo },
+    {
+      ...scene,
+      name: undefined,
+      conversation,
+      recent: [],
+      replyTo,
+      ...(!site && memories ? { memories } : {}),
+    },
     signal,
   );
 }
@@ -192,14 +195,17 @@ export async function requestRaw(
   progress: (n: number, h: string, preview: string) => void,
   recipes: Recipe[] = [],
   repair?: Record<string, unknown>,
-  reply?: Reply,
+  replyTo?: ReplyTo,
+  history?: Exchange[],
+  isolated = false,
+  memories?: MemorySummary,
 ) {
   if (lite) throw Error("轻量版不连接 AI 服务。");
-  const { session, replyTo, target } = projectReply(reply, selected);
+  const target = replyTo ? replyTo.selected : selected;
   const query = replyTo ? [replyTo.original, replyTo.answer, text].join(" ") : text;
   const scene = context(w, lib, target, repair ? String(repair.original) : query, recipes);
-  if (session) scene.conversation = session.earlier;
-  if (session?.isolated) scene.recent = [];
+  if (history !== undefined) scene.conversation = history;
+  if (isolated) scene.recent = [];
   if (repair) {
     scene.conversation = [];
     scene.recent = [];
@@ -208,7 +214,13 @@ export async function requestRaw(
         (item) => selected && item.targets.includes(selected),
       );
   }
-  return streamCreation(text, { ...scene, repair, replyTo }, signal, progress, audio);
+  return streamCreation(
+    text,
+    { ...scene, ...(!repair && memories ? { memories } : {}), repair, replyTo },
+    signal,
+    progress,
+    audio,
+  );
 }
 
 // A follow-up must stay on the original connection. Only the failed factories
@@ -228,10 +240,17 @@ export function requestModelFix(
 // remount must not silently adopt a replacement process at the same URL.
 let observing = false;
 let instance: string | null | undefined;
+let studioProvider: string | undefined;
 export class StudioChanged extends Error {
   constructor() {
     super("本机创作服务已更换。请重新打开小岛，确认服务后再说。");
   }
+}
+export function studioAvailable() {
+  return studioProvider !== "off";
+}
+export function markStudioDisabled() {
+  studioProvider = "off";
 }
 export async function studioStatus(signal?: AbortSignal) {
   observing = true;
@@ -244,6 +263,7 @@ export async function studioStatus(signal?: AbortSignal) {
     throw Error("无法核对本机创作服务。");
   if (instance !== undefined && instance !== label) throw new StudioChanged();
   instance = label;
+  if (typeof info.provider === "string") studioProvider = info.provider;
   return info;
 }
 

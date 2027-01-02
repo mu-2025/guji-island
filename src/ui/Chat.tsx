@@ -5,6 +5,7 @@ import {
   Clapperboard,
   Languages,
   LoaderCircle,
+  MessageCirclePlus,
   Mic,
   Pencil,
   Reply,
@@ -131,7 +132,6 @@ function Turn({
   const study = canStudy(item);
   const voice = item.origin === "voice";
   const reply = study && item.replyOnly && connected;
-  const link = useConnection();
   const pending = item.turn && g.w.orders?.find(o=>o.turn===item.turn);
   return (
     <article ref={turn} className="chat-turn" data-archive>
@@ -216,7 +216,7 @@ function Turn({
       {pending && (
         <div className="chat-reply">
           <Button variant="pale" disabled={g.recording || !!g.active || !!g.queue.length}
-            onClick={()=>g.follow.watch(pending.turn,link?.id)}>跟进这次行动</Button>
+            onClick={()=>g.follow.watch(pending.turn)}>跟进这次行动</Button>
         </div>
       )}
       {reply && (
@@ -353,6 +353,15 @@ export function Chat({ g }: { g: Game }) {
       <div className="chat-head">
         <ChatPortrait />
         <h2>{labels.log}</h2>
+        {g.hasSession && !g.recording && !g.active && !g.queue.length && (
+          <Btn
+            icon={MessageCirclePlus}
+            label="新话题"
+            tip="开启新话题，不再携带之前的对话"
+            fire={g.newTopic}
+            size={17}
+          />
+        )}
         <Btn
           icon={Languages}
           label={g.cn ? "隐藏中文" : "显示中文"}

@@ -60,7 +60,10 @@ function Consent({ recipient }: { recipient: string }) {
           <ChevronRight size={14} />
         </summary>
         <div>
-          创作会发送未匹配的指令、相关对话、场景、造型代码和法则。造型出错时会把代码和诊断发回原模型，每次创作最多自动修复一次，可能额外计费。
+          {recipient === "本站 AI"
+            ? "创作会发送未匹配的指令、当前引用、场景、造型代码和法则（不含多轮旧对话与本岛记忆）。"
+            : "创作会发送未匹配的指令、本页最近最多 6 轮对话（不含旧存档历史）、未暂停的本岛记忆摘要（颜色偏好、小屋约定与共同改色；可在「咕叽记住的事」暂停停发）、场景、造型代码和法则。"}
+          造型出错时会把代码和诊断发回原模型，每次创作最多自动修复一次，可能额外计费。
           英语助手按需发送待译文字、单轮对话或物体、时间和天气信息。
         </div>
       </details>
@@ -216,7 +219,7 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
         locked={locked}
       />
       <p className="ai-disclosure" id="provider-scope">
-        创作会向所选服务发送指令、相关对话、场景、造型代码和法则，可能计费。
+        创作会向所选服务发送指令、本页近期对话（不含旧档）、未暂停的本岛记忆摘要（颜色偏好、小屋约定与共同改色）、场景、造型代码和法则，可能计费。
         造型出错时，代码和诊断会发回该服务，最多自动修复一次，可能额外计费。
       </p>
       <div className="ai-actions">
@@ -302,7 +305,7 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
           <>
             {profiles.some((p) => p.available) && (
               <p className="ai-disclosure">
-                点已配置的服务即可切换。之后的创作会向它发送指令、相关对话、场景和代码，可能计费。
+                点已配置的服务即可切换并清空当前对话窗口。之后的创作会向它发送指令、本页近期对话、未暂停的本岛记忆摘要（颜色偏好、小屋约定与共同改色）、场景和代码，可能计费。
               </p>
             )}
             {special && (

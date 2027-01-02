@@ -23,7 +23,6 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   const { parse } = await load("engine/proposal");
   const { edit, inspectWork } = await load("engine/changes");
   const { CreationQueue } = await load("engine/queue");
-  const { dialogue, setDialogue } = await load("engine/dialogue");
   const waiting = async (done) => {
     for (let n = 0; !done() && n < 500; n++) await delay(2);
     assert(done(), "Queue did not settle");
@@ -41,6 +40,8 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       w,
       selected: "house",
       selectionVersion: 0,
+      speed: 1,
+      playing: 1,
       say(en, cn) { this.words = {en,cn}; },
       library: native,
       recipes: [],
@@ -48,14 +49,16 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       draft: "",
       pause() {
         this.paused = true;
+        this.speed = 0;
       },
       play(speed = 1) {
         this.paused = false;
-        this.playing = speed;
+        this.speed = this.playing = speed;
       },
       undo() {
         this.undone = true;
         this.replyTo = undefined;
+        queue.abortAll();
       },
       repair: {
         resolveMatching() {},
@@ -94,18 +97,21 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
         return quote;
       },
       commit(work, title, lib) {
-        const next = structuredClone(this.w);
+        const prior = this.w;
+        const next = structuredClone(prior);
         const ids = edit(next, lib, work, title);
         this.w = next;
+        queue.follow.rebind(prior, next, ids);
         commits.push(work);
         return ids;
       },
     };
-    if (mode !== "ordinary") {
-      g.replyTo = { request: first, original: first, selected: "house", answer: "You like purple." };
-      if (mode === "dialogue") setDialogue(g.replyTo, true, connectionId);
-    }
     const queue = new CreationQueue(g);
+    if (mode === "dialogue") {
+      queue.session.push(first, "You like purple.", connectionId);
+    } else if (mode === "manual") {
+      g.replyTo = { request: first, original: first, selected: "house", answer: "You like purple." };
+    }
     async function send(text, output, { during, confirm, direct, dictated, audio } = {}) {
       const previous = scenes.length;
       g.draft = text;
@@ -124,19 +130,20 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       assert(scenes.length - previous <= 1, "Unexpected automatic follow-up");
       return scenes.length - previous;
     }
-    return { g, queue, send, commits, repairs, prompts, notices };
+    return { g, queue, send, commits, repairs, prompts, notices, load };
   }
 
-  await checkColors({ fixture, reply, scenes, dialogue, setDialogue, connectionId, make, native, site });
-  await checkTopics({ load, fixture, reply, scenes, dialogue, setDialogue, connectionId, site });
-  await checkFollow({fixture,reply,make,native,dialogue,connectionId});
-  await checkProgress({fixture,make,native,load,reply});
-  await checkSegments({fixture,reply,scenes,connectionId,dialogue,site});
+  await checkColors({ fixture, reply, scenes, connectionId, make, native, site });
+  await checkTopics({ load, fixture, reply, scenes, connectionId, site });
+  await checkFollow({ fixture, reply, make, native, connectionId });
+  await checkProgress({ fixture, make, native, load, reply });
+  await checkSegments({ fixture, reply, scenes, connectionId, site });
 
   async function blocked(mode, text, output, options = {}) {
-    const { g, send, commits, repairs, prompts, notices } = fixture(mode);
+    const { g, queue, send, commits, repairs, prompts, notices } = fixture(mode);
     const before = structuredClone(g.w),
-      quote = g.replyTo;
+      quote = g.replyTo,
+      turns = queue.session.turns.length;
     const label = mode + ": " + text + " / " + output.slice(0, 145);
     const calls = await send(text, output, options);
     if (text === why || text === first) assert.equal(calls, 1, label);
@@ -145,18 +152,19 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     assert.deepEqual(prompts, [], label);
     assert.deepEqual(repairs, [], label);
     assert.equal(g.replyTo, quote, label);
-    if (mode === "dialogue") assert.equal(dialogue(quote).earlier.length, 0, label);
+    assert.equal(queue.session.turns.length, turns, label);
     if (!options.dictated) assert.equal(g.draft, text, label);
     assert(notices.length && !notices.some((s) => s.includes(claim)), label);
   }
 
   for (const mode of ["ordinary", "manual", "dialogue"]) {
-    const { g, send } = fixture(mode);
+    const { g, queue, send } = fixture(mode);
+    const beforeTurns = queue.session.turns.length;
     assert.equal(await send(why, reply()), 1);
     assert.equal(g.w.archive.at(-1).answer, explanation);
     assert.equal(g.w.archive.at(-1).status, "chat");
-    assert.equal(!!g.replyTo, mode === "dialogue");
-    if (g.replyTo) assert.equal(dialogue(g.replyTo).earlier.length, 1);
+    assert.equal(g.replyTo, undefined);
+    assert.equal(queue.session.turns.length, beforeTurns + 1);
     await blocked(mode, why, reply([paint("tree")]));
     await blocked(mode, why, reply([paint("house")], claim));
     await blocked(mode, why, reply([], claim));
@@ -251,10 +259,10 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       await blocked(mode, text, reply([], "I could not do that."), { direct: true });
   }
   {
-    const { g, send } = fixture();
-    await send("Paint Nest teal.", reply([], "Which shade of teal?"));
+    const { g, queue, send } = fixture();
+    await send("Paint Nest teal.", reply([], "Which shade of teal?"), { direct: true });
     assert.equal(g.w.archive.at(-1)?.answer, "Which shade of teal?");
-    assert.equal(dialogue(g.replyTo).earlier.length, 1);
+    assert.equal(queue.session.turns.length, 2);
   }
 
   for (const output of [
@@ -315,9 +323,9 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     [{ op: "change", id: "house", data: { color: "#309c94", size: 3 } }],
     [remove],
   ])
-    await blocked("dialogue", instruction, reply(ops));
+    await blocked("dialogue", instruction, reply(ops), { direct: true });
   await blocked("ordinary", instruction, reply([paint("tree")]), { direct: true });
-  await blocked("dialogue", instruction, reply([], claim));
+  await blocked("dialogue", instruction, reply([], claim), { direct: true });
   await blocked(
     "dialogue",
     instruction,
@@ -328,6 +336,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       undefined,
       '@@rule {"id":"other","title":"Other","en":"Other"}\nreturn;\n',
     ),
+    { direct: true },
   );
   await blocked(
     "dialogue",
@@ -339,9 +348,10 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
       undefined,
       '@@asset {"kind":"new_tree","title":"Tree","en":"Tree"}\nreturn {};\n',
     ),
+    { direct: true },
   );
-  await blocked("dialogue", "Can you paint it teal?", reply([paint("tree")]));
-  await blocked("dialogue", "I want you to paint Nest teal.", reply([paint("tree")]));
+  await blocked("dialogue", "Can you paint it teal?", reply([paint("tree")]), { direct: true });
+  await blocked("dialogue", "I want you to paint Nest teal.", reply([paint("tree")]), { direct: true });
   for (const text of [
     instruction,
     "Can you paint it teal?",
@@ -351,7 +361,12 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   ]) {
     const { g, send, commits } = fixture();
     const tree = structuredClone(g.w.entities.find((e) => e.id === "tree"));
-    assert.equal(await send(text, reply([paint("house")], claim, "我改了树。", { natural: claim })), 1);
+    assert.equal(
+      await send(text, reply([paint("house")], claim, "我改了树。", { natural: claim }), {
+        direct: true,
+      }),
+      1,
+    );
     assert.equal(commits.length, 1);
     assert.equal(g.w.entities.find((e) => e.id === "house").data.color, "#309c94");
     assert.deepEqual(
@@ -368,34 +383,32 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   const rain = { op: "env", data: { weather: "rain" } };
   const rock = { op: "create", kind: "rock" };
   for (const words of ["Make it rain.", "Add two rocks."])
-    await blocked("dialogue", words, reply([paint("tree")]));
-  await blocked("dialogue", "Make it rain.", reply([{ op: "env", data: { weather: "snow" } }]));
-  await blocked("dialogue", "Make it rain.", reply([{ op: "env", data: { weather: "rain", hour: 9 } }]));
-  await blocked("dialogue", "Make it rain.", reply([rain, paint("tree")]));
-  await blocked("dialogue", "Add two rocks.", reply([rock]));
-  await blocked("dialogue", "Add two rocks.", reply([rock, { op: "create", kind: "grove" }]));
-  await blocked("dialogue", "Add two rocks.", reply([{ ...rock, count: 2 }, paint("tree")]));
-  await blocked("dialogue", "Add two rocks.", reply([{ ...rock, count: 3 }]));
-  await blocked("dialogue", "Add two rocks.", reply([], "Should I remove Pip?"));
+    await blocked("dialogue", words, reply([paint("tree")]), { direct: true });
+  await blocked("dialogue", "Make it rain.", reply([{ op: "env", data: { weather: "snow" } }]), { direct: true });
+  await blocked("dialogue", "Make it rain.", reply([{ op: "env", data: { weather: "rain", hour: 9 } }]), { direct: true });
+  await blocked("dialogue", "Make it rain.", reply([rain, paint("tree")]), { direct: true });
+  await blocked("dialogue", "Add two rocks.", reply([rock]), { direct: true });
+  await blocked("dialogue", "Add two rocks.", reply([rock, { op: "create", kind: "grove" }]), { direct: true });
+  await blocked("dialogue", "Add two rocks.", reply([{ ...rock, count: 2 }, paint("tree")]), { direct: true });
+  await blocked("dialogue", "Add two rocks.", reply([{ ...rock, count: 3 }]), { direct: true });
+  await blocked("dialogue", "Add two rocks.", reply([], "Should I remove Pip?"), { direct: true });
   for (const ops of [[rain], [{ ...rock, count: 2 }], [rock, rock]]) {
     const { g, send, commits } = fixture();
     const weather = ops[0].op === "env";
     const words = weather ? "Make it rain." : "Add two rocks.";
-    assert.equal(await send(words, reply(ops)), 1, words);
+    assert.equal(await send(words, reply(ops), { direct: true }), 1, words);
     assert.equal(commits.length, 1, words);
     if (weather) assert.equal(g.w.env.weather, "rain");
     else assert.equal(g.w.entities.filter((e) => e.kind === "rock").length, 2);
     assert.equal(g.replyTo, undefined);
   }
   {
-    const { g, send, commits } = fixture();
-    const q = g.replyTo;
+    const { g, queue, send, commits } = fixture();
     await send(why, reply([], claim));
-    assert.equal(g.replyTo, q);
+    assert.equal(queue.session.turns.length, 1);
     await send(why, reply());
     assert.equal(commits.length, 1);
-    assert.equal(dialogue(g.replyTo).earlier.length, 1);
-    assert.deepEqual(scenes.at(-1).replyTo, q);
+    assert.equal(queue.session.turns.length, 2);
     assert(!JSON.stringify(scenes.at(-1)).includes(claim));
   }
   for (const during of [
@@ -436,7 +449,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     const signal = { op: "signal", id: "greet", name: cue };
     const law = { id: signal.id, title: "Greeting", code: "if (called) return;", cues: [cue] };
     g.w.laws.push({ ...law, on: true }, { ...law, id: "paused", on: false });
-    if (mode === "ordinary") {
+    if (mode !== "manual") {
       assert.equal(await send(cue, reply([paint("tree")])), 0, "Saved cue called the provider");
       assert.deepEqual(commits[0].ops, [signal]);
       assert.equal(g.w.laws[0].signal?.words, cue);
@@ -465,7 +478,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     checkWrites(scope, parse(reply([{ op: "create", kind: "island_whale_v1" }])));
     assert.throws(() => checkWrites(scope, parse(reply([remove]))), Refused);
     const add = prefix + " to create a rock.";
-    assert.equal(await send(add, reply([{ op: "create", kind: "rock" }])), 1);
+    assert.equal(await send(add, reply([{ op: "create", kind: "rock" }]), { direct: true }), 1);
     assert.equal(commits.length, 1, add);
     assert.equal(g.w.entities.filter((e) => e.kind === "rock").length, 1, add);
     assert.equal(g.w.archive.at(-1).request, add);
@@ -482,7 +495,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   const { RepairDesk } = await load("repair/desk");
   {
     const { g, send } = fixture();
-    await send("Paint it teal.", reply([], "Which shade of teal?"));
+    await send("Paint it teal.", reply([], "Which shade of teal?"), { direct: true });
     const item = g.w.archive.at(-1);
     assert.equal(item.replyOnly.selected, "house");
     const desk = new RepairDesk(g);
@@ -594,8 +607,8 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
   await blocked("dialogue", "Remove Nest.", reply([remove]));
   await blocked("dialogue", "Remove this cottage.", reply([remove]));
   await blocked("dialogue", "Remove Pip.", reply([{ ...remove, id: "house" }]));
-  await blocked("dialogue", "Add a rock.", reply([paint("house")]));
-  await blocked("dialogue", "Add a rock.", reply([], "Should I remove Pip?"));
+  await blocked("dialogue", "Add a rock.", reply([paint("house")]), { direct: true });
+  await blocked("dialogue", "Add a rock.", reply([], "Should I remove Pip?"), { direct: true });
   await blocked(
     "dialogue",
     "Remove Pip.",
@@ -636,8 +649,9 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     if (choice === "cancel") assert.equal(g.replyTo, before);
   }
   for (const mode of ["manual", "dialogue"]) {
-    const { g, send, commits } = fixture(mode);
+    const { g, queue, send, commits } = fixture(mode);
     const q = g.replyTo;
+    const before = queue.session.turns.length;
     for (const words of ["Pause time.", "Resume time."]) {
       assert.equal(await send(words, reply([paint("house")])), 0);
       assert.equal(g.paused, words === "Pause time.");
@@ -658,7 +672,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     assert.equal(commits.length, 0);
     await send(why, reply());
     assert.equal(commits.length, 1);
-    if (mode === "dialogue") assert.equal(dialogue(g.replyTo).earlier.length, 1);
+    assert.equal(queue.session.turns.length, before + 1);
   }
   {
     const { g, send, commits } = fixture();
@@ -695,13 +709,13 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     while (g.w.entities.length < max)
       make(g.w, native.rock, 1, 1, { name: "Rock " + g.w.entities.length });
     const prompt = "The island is full. " + ask;
-    await send("Add a rock.", reply([], prompt, "小岛满了。要移走 Pip 吗？"));
+    await send("Add a rock.", reply([], prompt, "小岛满了。要移走 Pip 吗？"), { direct: true });
     assert(g.replyTo && queue.canReplace(g.replyTo, connectionId));
     assert.equal(g.w.archive.at(-1).answer, prompt);
-    assert.equal(dialogue(g.replyTo).earlier.length, 1);
+    assert.equal(queue.session.turns.length, 2);
     const old = g.replyTo;
     g.draft = acceptRemoval;
-    queue.chooseTopic("new");
+    queue.newTopic();
     assert.equal(g.draft, "");
     assert(!queue.canReplace(old, connectionId));
     assert.equal(await send(acceptRemoval, reply([remove, create])), 0);
@@ -725,7 +739,7 @@ export async function checkIntent(load, connectionId, scenes, respond, site) {
     const max = capacity(g.w).maxTotal;
     while (g.w.entities.length < max)
       make(g.w, native.rock, 1, 1, { name: "Rock " + g.w.entities.length });
-    assert.equal(await send("Add a rock.", reply([], ask, "要移走 Pip 吗？")), 1);
+    assert.equal(await send("Add a rock.", reply([], ask, "要移走 Pip 吗？"), { direct: true }), 1);
     const quoted = g.replyTo;
     assert(quoted && queue.canReplace(quoted, connectionId), choice);
     assert(!queue.canReplace(structuredClone(quoted), connectionId));

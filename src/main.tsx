@@ -199,7 +199,7 @@ function App() {
         else if (editing) setEditing(false);
         else if (g.notes.selected) g.notes.exit();
         else if (g.replyTo) g.cancelReply();
-        else if (g.follow.active || g.follow.offer) g.follow.exit();
+        else if (g.follow.houses.length) g.follow.cancelHouse();
         else g.select();
         g.notify();
         return;

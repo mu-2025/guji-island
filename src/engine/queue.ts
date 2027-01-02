@@ -1,16 +1,6 @@
 import { conditionsOf } from "./living/programs";
 import { canPropose, requestProposal } from "../bridge/creation";
-import {
-  askAboutTopic,
-  chosenColor,
-  colorQuestion,
-  continueDialogue,
-  dialogue,
-  newTopic,
-  quoteOf,
-  recallColor,
-  type Reply,
-} from "./dialogue";
+import { chosenColor, DialogueWindow, recallColor } from "./dialogue";
 import { lite } from "../edition";
 import { dropDrafts, preloadArt } from "../art/figures";
 import { rigChecks } from "./living/blueprint";
@@ -31,9 +21,9 @@ import {
 import { PositionLocked } from "./position";
 import { hasChinese } from "./english";
 import { shortForm } from "../bridge/english";
-import { bindOrder, confirmationOnly, staleConfirmation } from "./outcomes";
+import { bindOrder, staleConfirmation } from "./outcomes";
 import { command, mealCommand, playback, quick } from "../bridge/fast";
-import { StudioChanged, hear } from "../bridge/protocol";
+import { markStudioDisabled, StudioChanged, hear } from "../bridge/protocol";
 import { blank, parse } from "./proposal";
 import { checkConnection, correctedSources, verifyModels } from "../repair/automatic";
 import { message, type FailedFrame } from "../repair/types";
@@ -52,8 +42,8 @@ import {
 } from "./types";
 
 import type { Game } from "./game";
-import { checkRoute, progressQuestion } from "./progress";
-import { brightenRequest, FollowUp } from "./follow";
+import { checkRoute } from "./progress";
+import { FollowUp } from "./follow";
 type Offer = {
   item: World["archive"][number];
   quote?: ReplyTo;
@@ -66,6 +56,7 @@ type Offer = {
 export type Task = {
   text: string;
   connectionId?: number;
+  hasConnection?: boolean;
   audio?: string;
   voice: boolean;
   keepClip?: boolean;
@@ -80,7 +71,7 @@ export type Task = {
   start: number;
   abort: AbortController;
   work?: Work;
-  replyTo?: Reply;
+  replyTo?: ReplyTo;
   recovery?: { world: World; ids: string[]; error: string; frame: FailedFrame };
   removal?: { names: string[]; proceed: () => void };
 };
@@ -96,9 +87,12 @@ export class CreationQueue {
     if (job.audio) return job.keepClip ? job.audio : undefined;
     return this.dictationClip(job);
   }
+  readonly session = new DialogueWindow();
   readonly follow: FollowUp;
+  private sessionVersion = 0;
+  private topicVersion = 0;
   constructor(private game: Game) {
-    this.follow = new FollowUp(game);
+    this.follow = new FollowUp(game, this.session);
   }
   // One live capacity question, bound to the committed entry and its first
   // quote. No token in backups, the wire format or a retry draft.
@@ -106,11 +100,53 @@ export class CreationQueue {
   clearOffer() {
     this.offer = undefined;
   }
+  private cancelPendingReplies() {
+    const g = this.game;
+    if (g.active?.replyTo || g.active?.replace) {
+      g.active.abort.abort();
+      g.retain("");
+    }
+    g.queue = g.queue.filter((j) => {
+      if (j.replyTo || j.replace) j.abort.abort();
+      return !j.replyTo && !j.replace;
+    });
+  }
+  syncConnection = (connectionId?: number) => {
+    if (!this.session.sync(connectionId)) return;
+    this.sessionVersion++;
+    this.topicVersion++;
+    this.clearOffer();
+    this.follow.clear();
+    this.cancelPendingReplies();
+    if (this.game.notes) this.game.notes.pendingColor = undefined;
+    if (this.game.replyTo) this.game.cancelReply();
+    this.game.notify();
+  };
+  newTopic = () => {
+    const g = this.game;
+    if (g.recording || g.switching || g.atHome) return;
+    this.clearOffer();
+    this.follow.clear();
+    if (g.notes) g.notes.pendingColor = undefined;
+    this.session.reset(true);
+    this.sessionVersion++;
+    this.topicVersion++;
+    if (g.failed?.replyTo) g.failed = undefined;
+    g.replyTo = undefined;
+    g.error = "";
+    this.cancelPendingReplies();
+    if (g.draft === acceptRemoval || g.draft === keepObject) g.draftText("");
+    g.retain("");
+    g.toast("已开启新话题，不再携带之前的对话。");
+  };
   // Going home unmounts the composer but keeps the same Game instance.
-  // End pending replies without cancelling unrelated creations.
+  // End pending replies and clear the page-local session without cancelling
+  // unrelated ordinary creations.
   leaveReplies = () => {
     this.game.notes?.reset();
     this.follow.clear();
+    this.session.reset(false);
+    this.sessionVersion++;
     const g = this.game;
     this.clearOffer();
     if (g.replyTo || g.failed?.replyTo) {
@@ -118,14 +154,7 @@ export class CreationQueue {
       g.error = "";
       g.cancelReply();
     }
-    if (g.active?.replyTo) {
-      g.active.abort.abort();
-      g.retain("");
-    }
-    g.queue = g.queue.filter((j) => {
-      if (j.replyTo) j.abort.abort();
-      return !j.replyTo;
-    });
+    this.cancelPendingReplies();
   };
   bindOffer(item: Offer["item"], quote: ReplyTo) {
     if (this.offer?.item === item) this.offer.quote ??= quote;
@@ -141,7 +170,7 @@ export class CreationQueue {
       canPropose(offer.connectionId)
     );
   }
-  canReplace = (quote: Reply, connectionId?: number) => {
+  canReplace = (quote: ReplyTo, connectionId?: number) => {
     const offer = this.offer;
     return (
       !!offer &&
@@ -200,26 +229,6 @@ export class CreationQueue {
     });
     void this.drain();
   };
-  chooseTopic = (action: "keep" | "new") => {
-    const g = this.game;
-    const reply = g.replyTo;
-    const session = dialogue(reply);
-    if (!reply || !session || g.active || g.queue.length || g.recording || g.switching || g.atHome) return;
-    if (!canPropose(session.connectionId)) return g.cancelReply();
-    if (action === "keep") {
-      if (session.choice?.text === g.draft.trim()) session.choice.keep = true;
-    } else {
-      this.clearOffer();
-      this.follow.clear();
-      g.replyTo = newTopic(reply);
-      g.selected = undefined;
-      g.failed = undefined;
-      g.error = "";
-      if (g.draft === acceptRemoval || g.draft === keepObject) g.draftText("");
-      g.retain("");
-    }
-    g.notify();
-  };
   private control(result: NonNullable<ReturnType<typeof playback>> | "tomorrow") {
     switch (result) {
       case "pause":
@@ -243,7 +252,7 @@ export class CreationQueue {
     }
   }
   private shortcuts(text: string, job: Task): boolean {
-    const quote = quoteOf(job.replyTo);
+    const quote = job.replyTo;
     const result = job.replyTo
       ? mealCommand(this.game.w, text, job.selected, quote)
       : quick(this.game.w, this.game.library, text, job.selected);
@@ -253,6 +262,16 @@ export class CreationQueue {
     }
     if (!result) return false;
     if (typeof result === "string") {
+      // While the world is already playing and a conversation is active, let
+      // "Continue." continue the dialogue with Guji instead of a no-op play.
+      if (
+        result === "play" &&
+        command(text) === "continue" &&
+        this.game.speed !== 0 &&
+        (this.session.active || job.replyTo) &&
+        canPropose(job.connectionId)
+      )
+        return false;
       const previous = this.game.note;
       this.control(result);
       // Playback controls don't create an archived turn to show in the composer.
@@ -270,7 +289,17 @@ export class CreationQueue {
     result.coach ??= shortForm(result, this.game.w, this.game.library, text);
     result.via = "本机即时";
     result.origin = job.voice ? "voice" : "typed";
-    this.game.commit(result, text, this.game.library, true, this.recording(job));
+    if (result.ops.length === 1 && result.ops[0].op === "change" && result.ops[0].data?.color)
+      result.paint = true;
+    const affected = this.game.commit(result, text, this.game.library, true, this.recording(job));
+    const last = this.game.w.archive.at(-1);
+    if (last && last.origin !== "control" && last.status !== "failed") {
+      const preserve = !job.hasConnection;
+      this.session.push(last.request, last.answer, job.connectionId, preserve);
+      this.session.recordPaint(this.game.w, result);
+      if (!this.game.atHome && !this.game.queue.length && !job.audio)
+        this.follow.track(result, affected, preserve ? this.session.connection : job.connectionId);
+    }
     // A fast command can finish ahead of the job still occupying the status bar.
     if (this.game.active && this.game.active !== job && this.game.tab !== "log")
       this.game.toast(job.voice ? "已识别" : "已发送", text);
@@ -281,7 +310,7 @@ export class CreationQueue {
     audio?: string,
     direct = false,
     work?: Work,
-    replyTo?: Reply,
+    replyTo?: ReplyTo,
     source?: { connectionId?: number; dictated?: boolean; localClip?: Uint8Array },
   ) => {
     if (this.game.notes?.selected) {
@@ -291,19 +320,7 @@ export class CreationQueue {
     }
     // Keep replies on the original connection except for self-contained meal orders and stale confirmations.
     if (replyTo) direct = true;
-    const session = dialogue(replyTo);
-    const quote = quoteOf(replyTo);
-    if (replyTo && (session || this.game.replyTo) && replyTo !== this.game.replyTo) return;
-    if (replyTo && !quote && !session) return this.game.cancelReply();
-    if (session && session.connectionId !== source?.connectionId) {
-      this.game.cancelReply();
-      return this.game.toast("AI 已切换，请重新选择要回复的对话。");
-    }
-    if (
-      !work &&
-      (dialogue(this.game.active?.replyTo) || (session && (this.game.active || this.game.queue.length)))
-    )
-      return this.game.toast("请等咕叽回答后再发。");
+    if (replyTo && this.game.replyTo && replyTo !== this.game.replyTo) return;
     if (this.game.repair.running) return this.game.toast("请先结束修复。");
     text = text.trim();
     if (!text && !audio) return;
@@ -325,65 +342,41 @@ export class CreationQueue {
       this.game.toast("正在切换世界。");
       return;
     }
-    if (this.follow.offer) this.follow.clear();
-    if (audio && this.follow.active)
-      return this.game.warn("请先打字继续这个目标，或结束连聊后再用原声创作。");
-    if (!work && !audio && !replyTo && this.follow.active) {
-      const control = !/[?？]/.test(text) && command(text) !== "continue" && playback(command(text));
+    if (!work && !audio && /^new\s+topic[.!。！]*$/i.test(text)) {
+      this.newTopic();
+      if (!source?.dictated) this.game.draftText("");
+      return;
+    }
+    if (replyTo && !work && !audio) {
+      const s = command(text);
+      const control = !/[?？]/.test(text) && (s !== "continue" || this.game.speed === 0) && playback(s);
       if (control) {
         this.control(control);
         if (!source?.dictated) this.game.draftText("");
         return;
       }
-      if (this.follow.handle(text, source?.connectionId, source?.dictated)) return;
     }
-    if (!work && !audio && progressQuestion(text) && /^(?:are|is|did|has)\b/i.test(text))
-      return this.game.warn("请在「对话」中跟进一条行动，或查看已经完成的记录。");
-    if (session && !work && !audio && /^(?:please )?(?:walk|go|run|move|deliver|bring|carry)\b/i.test(text)) {
-      const goal=bindOrder(this.game.w,this.game.library,text,replyTo?.selected);
-      if (goal && "status" in goal) return this.game.warn(goal.cn);
-    }
-    if (!work && !audio && brightenRequest(text))
-      return this.game.warn("请先在连续对话里改好一座小屋的屋顶，再说 Make it brighter.");
-    if (!work && !audio && roofRequest(text) && (!session || this.game.replyTo !== replyTo)) {
-      this.game.warn("请先在连续对话里说一种颜色，或选中小屋后直接说 Paint it teal.");
-      return;
-    }
-    if (replyTo && !work && !audio) {
-      const g = this.game;
-      const s = command(text);
-      const control = !/[?？]/.test(text) && s !== "continue" && playback(s);
-      if (control && (session || /^(?:pause|resume)(?: time)?$/.test(s))) {
-        this.control(control);
-        if (!source?.dictated) g.draftText("");
+    if (!work && !audio && this.follow.handle(text, source?.connectionId, source?.dictated)) return;
+    if (!work && !audio && roofRequest(text)) {
+      if (source && "connectionId" in source) this.syncConnection(source.connectionId);
+      const color = chosenColor(this.session.turns, replyTo, this.game.notes?.rememberedColor());
+      if (!color) {
+        this.game.warn("请先说清一种颜色，或选中小屋后直接说 Paint it teal.");
         return;
       }
-      if (session) {
-        if (/^new\s+topic[.!。！]*$/i.test(text)) {
-          this.chooseTopic("new");
-          if (!source?.dictated) g.draftText("");
-          return;
-        }
-        if (quote && roofRequest(text) && chosenColor(quote) && this.follow.askHouse(quote)) {
-          this.clearOffer();
-          return;
-        }
-        if (session.isolated && !chosenColor(quote) && (roofRequest(text) || colorQuestion(text)))
-          return g.warn("新话题里还没选好颜色。请先说一种颜色，再告诉我要做什么。");
-        if (!quote && (confirmationOnly(text) || /^(continue|go on|tell me more|keep going)$/.test(s)))
-          return g.warn("这是新话题，请先说说你想聊什么。");
-        if (askAboutTopic(replyTo, text, one(g.w, replyTo.selected)?.name)) {
-          if (session.choice?.text !== text || !session.choice.keep) {
-            if (source?.dictated && g.draft.trim() && g.draft.trim() !== text)
-              return g.toast("已保留输入框里的文字。请先选择话题，再说一次。");
-            session.choice = { text, keep: false };
-            g.error = "";
-            g.failed = undefined;
-            g.draftText(text);
-            return;
-          }
-        }
+      if (canPropose(source?.connectionId) && this.follow.askHouse()) {
+        this.clearOffer();
+        return;
       }
+    }
+    if (
+      !work &&
+      !audio &&
+      /^(?:please )?(?:walk|go|run|move|deliver|bring|carry)\b/i.test(text) &&
+      (this.session.active || replyTo)
+    ) {
+      const goal = bindOrder(this.game.w, this.game.library, text, replyTo ? replyTo.selected : this.game.selected);
+      if (goal && "status" in goal) return this.game.warn(goal.cn);
     }
     const approved = !work && !audio && text.toLowerCase() === acceptRemoval.toLowerCase();
     if (approved && (!replyTo || !this.canReplace(replyTo, source?.connectionId))) {
@@ -397,6 +390,7 @@ export class CreationQueue {
     const job: Task = {
       text,
       connectionId: source?.connectionId,
+      hasConnection: !!source && "connectionId" in source,
       voice: !!audio || !!source?.dictated,
       audio,
       keepClip: this.game.keepVoice,
@@ -530,7 +524,9 @@ export class CreationQueue {
   private async drain() {
     if (this.game.active || !this.game.queue.length) return;
     const j = (this.game.active = this.game.queue.shift()!);
-    const quote = quoteOf(j.replyTo);
+    const quote = j.replyTo;
+    const epoch = this.sessionVersion;
+    const topic = this.topicVersion;
     j.start = performance.now();
     const signal = j.abort.signal;
     const status = (label: string) => {
@@ -542,7 +538,14 @@ export class CreationQueue {
     let source: World | undefined;
     let scope: Intent | undefined;
     let offerId: string | undefined;
+    const stale = () => {
+      if (topic !== this.topicVersion) return true;
+      if (epoch === this.sessionVersion) return false;
+      const text = (j.audio ? j.heard : j.text) || "";
+      return !!quote || !!j.replace || roofRequest(text) || scope?.kind === "chat";
+    };
     try {
+      signal.throwIfAborted();
       if (j.recovery) {
         const { world, ids, error, frame } = j.recovery;
         const kind = visual(one(world, ids[0])!);
@@ -576,45 +579,91 @@ export class CreationQueue {
       const world = this.game.w;
       const live = new Set([...world.entities, ...world.laws, ...(world.programs ?? [])]);
       const snapshot = structuredClone(this.game.w);
+      const remembered = this.game.notes?.rememberedColor();
+      const memories = this.game.notes?.project(snapshot);
       const modeling = !work || typeof work === "string";
+      const { conversation, isolated, paints } = modeling
+        ? this.session.contextFor(j.connectionId, quote)
+        : { conversation: [], isolated: false, paints: undefined };
       const readIntent = (text: string): Intent =>
         j.replace
           ? { kind: "replace", id: j.replace.target.id, addition: j.replace.addition }
-          : intent(snapshot, this.game.library, text, j.selected, j.audio ? undefined : quote);
+          : intent(
+              snapshot,
+              this.game.library,
+              text,
+              j.selected,
+              j.audio ? undefined : quote,
+              j.audio ? [] : conversation,
+              j.audio ? undefined : remembered,
+            );
       if (!work || typeof work === "string") {
         if (!canPropose(j.connectionId)) {
+          const local = !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
+          if (local) {
+            this.game.say(local.en, local.cn, 0, true);
+            return;
+          }
           if (!j.voice && !this.game.draft) this.game.draftText(j.text);
           if (j.voice) {
             this.game.failed = j;
-            this.game.warn("未执行。试试「英语助手」里的例句，或点星光配置 AI。");
-          } else this.game.toast("试试「英语助手」里的例句，或点星光配置 AI 自由创作。");
+            this.game.warn(
+              lite
+                ? "未执行。试试「英语助手」里的例句，或点星光配置 AI。"
+                : "未执行。尚未接入 AI，可试试「英语助手」里的例句，或按 README 配置创作服务。",
+            );
+          } else
+            this.game.toast(
+              lite
+                ? "试试「英语助手」里的例句，或点星光配置 AI 自由创作。"
+                : "尚未接入 AI。试试「英语助手」里的例句，或按 README 配置创作服务。",
+            );
           return;
         }
-        if (!j.voice && !j.replace)
-          this.game.retain(j.text, dialogue(j.replyTo) ? undefined : quote);
+        if (!j.voice && !j.replace) this.game.retain(j.text, quote);
         source = snapshot;
         if (!j.audio || j.heard) scope = readIntent(j.heard || j.text);
         if (j.replace && !this.current(j.replace)) throw new Refused();
         const marks: [number, number][] = [];
-        raw = await requestProposal({
-          connectionId: j.connectionId,
-          world: snapshot,
-          library: this.game.library,
-          text: j.text,
-          selected: j.selected,
-          audio: j.audio,
-          recipes: this.game.recipes,
-          replyTo: j.replyTo,
-          signal,
-          progress(n, h, p) {
-            j.length = n;
-            const stamp = Math.round(performance.now() - j.start);
-            if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
-            if (marks.length > 144) marks.splice(1, 1);
-            if (j.audio && h && !j.heard) j.heard = h;
-            status(p && scope?.kind !== "chat" ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
-          },
-        });
+        try {
+          raw = await requestProposal({
+            connectionId: j.connectionId,
+            world: snapshot,
+            library: this.game.library,
+            text: j.text,
+            selected: j.selected,
+            audio: j.audio,
+            recipes: this.game.recipes,
+            replyTo: j.replyTo,
+            conversation,
+            isolated,
+            memories,
+            signal,
+            progress(n, h, p) {
+              j.length = n;
+              const stamp = Math.round(performance.now() - j.start);
+              if (n && (!marks.length || stamp - marks.at(-1)![0] >= 150)) marks.push([stamp, n]);
+              if (marks.length > 144) marks.splice(1, 1);
+              if (j.audio && h && !j.heard) j.heard = h;
+              status(p && scope?.kind !== "chat" ? "正在创造 · " + p : n ? "正在描绘" : "咕叽在想");
+            },
+          });
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!lite && error instanceof Error && error.message.startsWith("尚未接入 AI")) {
+            markStudioDisabled();
+            if (!stale() && !this.game.atHome) {
+              const local =
+                !j.audio && this.game.notes?.answerOffline(j.heard || j.text, conversation, quote);
+              if (local) {
+                this.game.say(local.en, local.cn, 0, true);
+                this.game.retain("");
+                return;
+              }
+            }
+          }
+          throw error;
+        }
         signal.throwIfAborted();
         try {
           work = parse(raw);
@@ -648,7 +697,16 @@ export class CreationQueue {
           scope ??= readIntent(title);
           checkWrites(scope, work);
           offerId = checkAnswer(snapshot, scope, work);
-          if (scope.kind === "chat") recallColor(snapshot, quote, title, work);
+          if (scope.kind === "chat")
+            recallColor(
+              snapshot,
+              conversation,
+              quote,
+              title,
+              work,
+              j.audio ? undefined : remembered,
+              paints,
+            );
           if (scope.kind === "single" && scope.change.data?.color && work.ops.length) work.paint = true;
           if (work.ops.some((op) => op.op === "hunt"))
             throw new Refused("请单独下达捕食指令，例如 Let the crocodile eat the red fish.");
@@ -659,7 +717,7 @@ export class CreationQueue {
         work.proposal.chatReply = scope?.kind === "chat" || !!offerId;
       }
       const binding = work.proposal && bindOrder(snapshot, this.game.library, title, j.selected);
-      const tracking = binding && dialogue(j.replyTo) && scope?.kind === "creative";
+      const tracking = binding && scope?.kind === "creative" && !work.laws.length;
       if (tracking) checkRoute(snapshot, this.game.library, work, binding);
       work.origin = j.work ? "control" : j.voice ? "voice" : "typed";
       if (!modeling) {
@@ -697,8 +755,8 @@ export class CreationQueue {
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
       const subject = scope?.kind === "creative" ? scope.subject : undefined;
       const validate = () => {
-        if (dialogue(j.replyTo) && !this.currentReply(j))
-          throw new Refused("这段对话已结束。请重新选择要回复的内容。");
+        if (stale())
+          throw new Refused("对话已切换，这次回复已忽略。");
         const change = scope?.kind === "single" ? scope.change : undefined;
         if ((change && change.op !== "env") || subject || j.replace || offerId) {
           const id = change?.id ?? subject ?? j.replace?.target.id ?? offerId;
@@ -721,7 +779,15 @@ export class CreationQueue {
           )
             throw new Refused("对象或连接已变动。这次没改动小岛，请重新确认。");
           if (change || subject) {
-            const now = intent(w, this.game.library, title, j.selected, j.audio ? undefined : quote);
+            const now = intent(
+              w,
+              this.game.library,
+              title,
+              j.selected,
+              j.audio ? undefined : quote,
+              j.audio ? [] : conversation,
+              j.audio ? undefined : this.game.notes?.rememberedColor(),
+            );
             const matches = change
               ? now.kind === "single" && now.change.id === id && now.change.op === op
               : now.kind === "creative" && now.subject === subject;
@@ -848,12 +914,22 @@ export class CreationQueue {
       work.via = repaired ? "AI 自动修复" : modeling ? "AI 创作" : "本机复用";
       work.seconds = (performance.now() - j.start) / 1000;
       const affected = this.game.commit(work, title, lib, !j.recovery, this.recording(j));
-      if (!this.game.atHome && !this.game.replyTo && !this.game.queue.length && !j.audio)
-        this.follow.track(j.replyTo, work, affected);
-      // Follow the committed answer, never an unverified proposal. Do not
-      // replace a different reply or target selected while the request ran.
       const g = this.game;
       const last = g.w.archive.at(-1);
+      if (epoch === this.sessionVersion && !g.atHome && work.origin !== "control") {
+        if (last && last.origin !== "control" && last.status !== "failed") {
+          const preserve = !modeling && !j.hasConnection;
+          this.session.push(last.request, last.answer, j.connectionId, preserve);
+          this.session.recordPaint(g.w, work);
+          g.notes?.suggestColor(last.request);
+        }
+        if (!g.queue.length && !j.audio)
+          this.follow.track(
+            work,
+            affected,
+            !modeling && !j.hasConnection ? this.session.connection : j.connectionId,
+          );
+      }
       const target = offerId && one(g.w, offerId);
       if (
         target &&
@@ -862,7 +938,7 @@ export class CreationQueue {
         last?.status === "chat" &&
         this.sameSelection(j) &&
         !g.queue.length
-      )
+      ) {
         this.offer = {
           item: last,
           target,
@@ -871,20 +947,7 @@ export class CreationQueue {
           selectionVersion: g.selectionVersion,
           connectionId: j.connectionId,
         };
-      if (
-        work.replyOnly &&
-        j.replyTo &&
-        dialogue(j.replyTo) &&
-        !g.replyTo &&
-        !g.atHome &&
-        !g.recording &&
-        !g.queue.length &&
-        this.sameSelection(j) &&
-        last?.status === "chat"
-      ) {
-        const next = g.quote(last);
-        if (continueDialogue(j.replyTo, next)) g.replyTo = next;
-        else this.follow.finish(j.replyTo,next);
+        if (!g.replyTo && !g.recording) g.replyTo = g.quote(last);
       }
       if (modeling && models.length && !repaired)
         this.recent.set(this.game.w, {
@@ -914,13 +977,8 @@ export class CreationQueue {
           g.warn(e.message);
           return;
         }
-        if (dialogue(j.replyTo) && !this.currentReply(j)) {
+        if (stale()) {
           this.game.retain("");
-          // Don't cover a newer conversation with an old error. Otherwise
-          // keep the refusal visible until the player has read it.
-          if (this.game.replyTo) return;
-          this.restore(j);
-          this.game.warn("对象或连接已变动。这次没改动小岛，请重新确认。");
           return;
         }
         if (e instanceof Refused || j.replace || (raw && scope?.kind === "single")) {
@@ -942,7 +1000,7 @@ export class CreationQueue {
           return;
         }
         this.game.failed = j;
-        if (!j.voice) this.game.retain(j.text, dialogue(j.replyTo) ? undefined : quote);
+        if (!j.voice) this.game.retain(j.text, quote);
         const reason = failure ? "这次造型没能完成，原来的世界已保留。" : message(e);
         const words = (j.audio ? j.heard : j.text)?.trim();
         if (lite || j.replyTo || !raw) this.restore(j);
@@ -978,6 +1036,10 @@ export class CreationQueue {
   abortAll = () => {
     this.localClips = new WeakMap();
     this.follow.clear();
+    if (this.game.notes) this.game.notes.pendingColor = undefined;
+    this.session.reset(false);
+    this.sessionVersion++;
+    this.topicVersion++;
     this.clearOffer();
     this.recent.delete(this.game.w);
     this.game.active?.abort.abort();

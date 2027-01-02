@@ -15,8 +15,6 @@ export async function checkColors({
   fixture,
   reply,
   scenes,
-  dialogue,
-  setDialogue,
   connectionId,
   make,
   native,
@@ -35,7 +33,7 @@ export async function checkColors({
   const wrong = "You said purple. I didn't repaint Pip.";
   await b.send(mixed, reply([], wrong, "你喜欢紫色。我没给树刷漆。", { natural: "You like purple." }));
   const recall = b.g.w.archive.at(-1);
-  await c.send("Paint Nest teal.", reply([paint("#309c94")], "I painted Pip."));
+  await c.send("Paint Nest teal.", reply([paint("#309c94")], "I painted Pip."), { direct: true });
   assert.deepEqual(
     {
       roof: home(a.g).data.color,
@@ -65,11 +63,10 @@ export async function checkColors({
   assert.equal(c.g.w.archive.at(-1).status, "completed");
   assert.equal(recall.status, "chat");
   assert.match(recall.cn, /绿色/);
-  assert.equal(recall.replyOnly.original, "My favorite color is purple.");
   assert.doesNotMatch(JSON.stringify([recall.answer, recall.cn, recall.coach]), /purple|紫色/i);
   assert.deepEqual(b.g.w.entities, before.entities);
   assert.deepEqual(b.g.w.history, before.history);
-  assert.equal(dialogue(b.g.replyTo).earlier.length, 3);
+  assert.equal(b.queue.session.turns.length, 4);
   await b.send(roof, reply([corrected]));
   assert.equal(home(b.g).data.color, "#77c745");
   assert.equal(b.g.w.archive.at(-1).answer, "Nest's roof is now green.");
@@ -82,18 +79,18 @@ export async function checkColors({
   }
 
   // A protected color query must never hide a write, a false completion or a removal offer.
-  async function unchanged(f, words, output, expectCalls) {
-    const { g, send, commits, repairs, prompts, notices } = f;
+  async function unchanged(f, words, output, expectCalls, options = {}) {
+    const { g, queue, send, commits, repairs, prompts, notices } = f;
     const initial = structuredClone(g.w),
       quote = g.replyTo;
     const count = commits.length,
-      steps = dialogue(quote)?.earlier.length;
-    const issued = await send(words, output);
+      steps = queue.session.turns.length;
+    const issued = await send(words, output, options);
     if (expectCalls != null) assert.equal(issued, expectCalls, words);
     assert.equal(commits.length, count, words);
     assert.deepEqual(g.w, initial, words);
     assert.equal(g.replyTo, quote, words);
-    assert.equal(dialogue(quote)?.earlier.length, steps, words);
+    assert.equal(queue.session.turns.length, steps, words);
     assert.equal(g.draft, words, words);
     assert.deepEqual(repairs, []);
     assert.deepEqual(prompts, []);
@@ -112,7 +109,7 @@ export async function checkColors({
     await coach.send(green, reply([], "Got it.", "好。", { natural: "You like purple." }));
     assert.deepEqual(
       {
-        correction: later.g.replyTo?.request,
+        correction: later.queue.session.turns.at(-1)?.request,
         afterQuestion: home(unsure.g).data.color,
         requests,
         staleLesson: !!coach.g.w.archive.at(-1)?.coach?.natural?.includes("purple"),
@@ -157,7 +154,7 @@ export async function checkColors({
     "Maybe use that color for the roof.",
   ])
     await unchanged(fixture(), text, reply([purple]));
-  for (const text of ["ordinary", "manual"]) await unchanged(fixture(text), roof, reply([purple]));
+  await unchanged(fixture("ordinary"), roof, reply([purple]), 0);
   for (const text of [
     "Not green.",
     "Actually, chartreuse instead.",
@@ -268,8 +265,7 @@ export async function checkColors({
   }
   {
     const f = fixture();
-    const late = f.g.replyTo;
-    await f.send(roof, reply([purple]), { during: () => setDialogue(late, false) });
+    await f.send(roof, reply([purple]), { during: () => f.queue.newTopic() });
     assert.equal(f.commits.length, 0);
   }
   {
@@ -309,19 +305,26 @@ export async function checkColors({
     await f.send("I prefer mint green.", reply([], "Mint green it is.", "薄荷绿。", coach));
     assert.deepEqual(f.g.w.archive.at(-1).coach, coach);
   }
-  // The visible quote is the only starting point. Do not revive an older
-  // original field, model-authored color, persisted archive or cancelled session.
-  for (const mode of ["restart", "quoted", "copied", "off"]) {
+  // Do not revive a color after a topic reset, world leave, connection switch or quote without color.
+  for (const mode of ["topic", "leave", "switch", "quoted"]) {
     const f = fixture(),
-      { g } = f;
-    if (mode === "quoted") g.replyTo.request = "What should I choose?";
-    else {
+      { g, queue } = f;
+    if (mode === "quoted") {
+      queue.newTopic();
+      g.replyTo = {
+        original: "My favorite color is purple.",
+        request: "What should I choose?",
+        answer: "Pick any color.",
+        selected: "house",
+      };
+    } else {
       await f.send(green, reply([]));
       await f.send(why, reply([], "Purple.", "紫色。"));
-      if (mode === "copied") g.replyTo = structuredClone(g.replyTo);
-      else setDialogue(g.replyTo, mode === "restart", connectionId);
+      if (mode === "topic") queue.newTopic();
+      else if (mode === "leave") queue.leaveReplies();
+      else queue.syncConnection((connectionId ?? 0) + 7);
     }
-    await unchanged(f, roof, reply([purple]));
+    await unchanged(f, roof, reply([purple]), 0);
   }
   for (const change of [
     (g) => {
@@ -337,10 +340,10 @@ export async function checkColors({
       home(g).visual = "grove";
     },
     (g) => {
-      g.selected = g.replyTo.selected = "tree";
+      g.selected = "tree";
     },
     (g) => {
-      g.selected = g.replyTo.selected = undefined;
+      g.selected = undefined;
       make(g.w, native.cottage, 1, 2, { name: "Bud", id: "other" });
     },
   ]) {
@@ -350,7 +353,7 @@ export async function checkColors({
   }
   {
     const f = fixture();
-    f.g.selected = f.g.replyTo.selected = undefined;
+    f.g.selected = undefined;
     await f.send(roof, reply([purple]));
     assert.equal(home(f.g).data.color, "#b288ef");
   }
@@ -389,19 +392,21 @@ export async function checkColors({
   for (const mode of ["dialogue", "ordinary", "manual"]) {
     const f = fixture(mode);
     home(f.g).data.color = "#b288ef";
-    await unchanged(f, mode === "dialogue" ? roof : "Paint Nest purple.", reply([purple]));
+    await unchanged(f, mode === "dialogue" ? roof : "Paint Nest purple.", reply([purple]), undefined, {
+      direct: mode !== "dialogue",
+    });
     assert.match(f.notices.at(-1), /已经|已是/);
     assert.doesNotMatch(f.notices.at(-1), /Error:/);
   }
   {
     const f = fixture();
     f.g.w.entities.find((e) => e.id === "tree").fx.color = "#ddaabb";
-    await unchanged(f, "Paint Pip teal.", reply([paint("#309c94", "tree")]));
+    await unchanged(f, "Paint Pip teal.", reply([paint("#309c94", "tree")]), undefined, { direct: true });
     assert.match(f.notices.at(-1), /覆盖/);
   }
   {
     const f = fixture();
-    await f.send("Paint Pip teal.", reply([paint("#309c94", "tree")]));
+    await f.send("Paint Pip teal.", reply([paint("#309c94", "tree")]), { direct: true });
     const line = f.g.w.archive.at(-1);
     assert.equal(line.status, "completed");
     assert.equal(line.answer, "Pip's color is now teal.");
@@ -413,5 +418,30 @@ export async function checkColors({
     assert.equal(await f.send("Paint Nest teal.", reply([])), 0);
     assert.equal(f.g.w.archive.at(-1).answer, "Nest's roof is now teal.");
     assert.equal(f.g.w.archive.at(-1).status, "completed");
+  }
+  // Verified repaints inside the same chat must not be contradicted by recallColor().
+  {
+    const f = fixture("ordinary");
+    const askNest = "What is my favorite color now, and did you repaint Nest?";
+    await f.send("My favorite color is green.", reply([], "Got it.", "好的。"));
+    assert.equal(await f.send("Paint Nest green.", reply([])), 0);
+    assert.equal(home(f.g).data.color, "#77c745");
+    await f.send(askNest, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green. Yes, Nest's roof is now green.");
+    assert.equal(f.g.w.archive.at(-1).cn, "你说的是绿色。是的，Nest 的屋顶已变成绿色。");
+    // Unpainted objects in the same chat still report that they were not repainted.
+    await f.send(mixed, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green. I didn't repaint Pip in this chat.");
+    // If the painted color is later overridden, omit the repaint claim rather than contradicting or guessing.
+    home(f.g).fx.color = "#ff0000";
+    await f.send(askNest, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green.");
+    assert.equal(f.g.w.archive.at(-1).cn, "你说的是绿色。");
+    // Starting a new topic resets chat repaint tracking.
+    home(f.g).fx.color = undefined;
+    f.queue.newTopic();
+    await f.send("My favorite color is green.", reply([], "Got it.", "好的。"));
+    await f.send(askNest, reply([], "You like green.", "你喜欢绿色。"));
+    assert.equal(f.g.w.archive.at(-1).answer, "You said green. I didn't repaint Nest in this chat.");
   }
 }
