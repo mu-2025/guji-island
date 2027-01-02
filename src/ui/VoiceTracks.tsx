@@ -112,6 +112,7 @@ export function VoicePrivacy({ g }: { g: Game }) {
                 cancelLabel="保留"
                 confirmLabel="确认清除"
                 confirmName="确认清除所有世界的原声、补录和补录台词"
+                guardOpeningTap
                 failure="录音没有删除，请重试。"
                 onConfirm={async () => {
                   silence();
@@ -121,7 +122,7 @@ export function VoicePrivacy({ g }: { g: Game }) {
                   confirm(false);
                   if (completed) {
                     g.voiceRevision++;
-                    g.toast("本机当前档案下所有世界的原声、补录和补录台词已清除。");
+                    g.toast("此浏览器（当前档案）下所有世界的原声、补录和补录台词已清除。");
                   }
                   requestAnimationFrame(() => {
                     // The dialog can restore focus without scrolling after a layout change.
@@ -130,7 +131,7 @@ export function VoicePrivacy({ g }: { g: Game }) {
                   });
                 }}
               >
-                <p>影响当前档案的所有世界</p>
+                <p>影响此浏览器（当前档案）的所有世界</p>
                 <p className="delete-scope"><Trash2 size={16} aria-hidden />永久删除原声、补录和补录台词</p>
                 <p className="keep-scope"><ShieldCheck size={16} aria-hidden />保留原对话文字和回放画面</p>
               </ConfirmDelete>

@@ -46,6 +46,18 @@ async (page) => {
   await remove.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
   await remove.dispatchEvent("click", { detail: 1 });
   check(await remove.isEnabled(), "Holding the action submitted deletion");
+  const cancelBtn = b("取消");
+  await cancelBtn.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+  await page.waitForTimeout(650);
+  await cancelBtn.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+  await cancelBtn.dispatchEvent("click", { detail: 1 });
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await waitForFocus(clear);
+  await clear.click();
+  await page.getByRole("dialog").evaluate((el) => el.close());
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await clear.click();
+  check(await page.getByRole("dialog").isVisible(), "Native close must allow reopening");
   await page.keyboard.press("Escape");
   await waitForFocus(clear);
   check(await focused(clear) && await clear.isEnabled(), "Escape lost the sample");

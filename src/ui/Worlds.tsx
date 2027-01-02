@@ -76,10 +76,19 @@ export function Time({ g }: { g: Game }) {
         </Button>
         <input
           className="field"
+          aria-label="分支名称"
           placeholder={"分支名称"}
           value={name}
           maxLength={30}
           onChange={(e) => rename(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+              e.preventDefault();
+              e.stopPropagation();
+              e.nativeEvent.stopPropagation();
+              e.currentTarget.blur();
+            }
+          }}
         />
         <Button
           wide
@@ -391,6 +400,14 @@ function WorldList({ g }: { g: Game }) {
                 aria-label="当前世界名称"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.nativeEvent.stopPropagation();
+                    edit(false);
+                  }
+                }}
                 maxLength={30}
               />
               <SettingsButton

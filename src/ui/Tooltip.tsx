@@ -16,23 +16,57 @@ export function Tooltip() {
   useEffect(() => {
     let timer = 0;
     let held: HTMLElement | null = null;
+    let pending: HTMLElement | null = null;
+    let shown: HTMLElement | null = null;
+    let lastPointer: { x: number; y: number } | null = null;
+    let suppressAt: { x: number; y: number } | null = null;
     function hide() {
       clearTimeout(timer);
+      pending = null;
+      shown = null;
       setTarget(null);
     }
-    function show(event: PointerEvent | FocusEvent) {
-      if (event instanceof PointerEvent && (event.pointerType === "touch" || event.buttons)) return;
-      const item = trigger(event);
-      if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
-      const keyboard = event.type === "focusin";
-      if (keyboard && (!item.matches(":focus-visible") || item.matches(".pane-head .fold"))) return;
+    function schedule(item: HTMLElement, keyboard: boolean) {
       hide();
+      pending = item;
       timer = window.setTimeout(
         () => {
-          if (item.isConnected && item.matches(keyboard ? ":focus-visible" : ":hover")) setTarget(item);
+          pending = null;
+          if (item.isConnected && item.matches(keyboard ? ":focus-visible" : ":hover")) {
+            shown = item;
+            setTarget(item);
+          }
         },
         keyboard ? 0 : 420,
       );
+    }
+    function show(event: PointerEvent | FocusEvent) {
+      if (event instanceof PointerEvent) {
+        if (event.pointerType === "touch" || event.buttons) return;
+        if (suppressAt) {
+          if (Math.hypot(event.clientX - suppressAt.x, event.clientY - suppressAt.y) < 2) return;
+          suppressAt = null;
+        }
+      }
+      const item = trigger(event);
+      if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
+      const keyboard = event.type === "focusin";
+      if (
+        keyboard &&
+        (!item.matches(":focus-visible") || item.matches(".pane-head .fold, .sheet-heading button"))
+      )
+        return;
+      schedule(item, keyboard);
+    }
+    function move(event: PointerEvent) {
+      if (event.pointerType === "touch") return;
+      lastPointer = { x: event.clientX, y: event.clientY };
+      if (!suppressAt) return;
+      if (Math.hypot(event.clientX - suppressAt.x, event.clientY - suppressAt.y) < 2) return;
+      suppressAt = null;
+      if (event.buttons) return;
+      const item = trigger(event);
+      if (item && item !== pending && item !== shown) schedule(item, false);
     }
     function leave(event: PointerEvent) {
       if (event.pointerType === "touch") return;
@@ -43,20 +77,36 @@ export function Tooltip() {
     function press(event: PointerEvent) {
       hide();
       held = null;
+      if (event.pointerType !== "touch") {
+        lastPointer = { x: event.clientX, y: event.clientY };
+        suppressAt = { x: event.clientX, y: event.clientY };
+        return;
+      }
       const item = trigger(event);
-      if (event.pointerType !== "touch" || !event.isPrimary || !item || item.closest(".scene, .mic")) return;
+      if (!event.isPrimary || !item || item.closest(".scene, .mic")) return;
       timer = window.setTimeout(() => {
         if (!item.isConnected) return;
         held = item;
+        shown = item;
         setTarget(item);
       }, 550);
     }
     function release(event: PointerEvent) {
-      if (event.pointerType !== "touch") return;
+      if (event.pointerType !== "touch") {
+        lastPointer = { x: event.clientX, y: event.clientY };
+        suppressAt = { x: event.clientX, y: event.clientY };
+        return;
+      }
       clearTimeout(timer);
       if (held) timer = window.setTimeout(hide, 1700);
     }
     function cancelClick(event: MouseEvent) {
+      if (event.detail) {
+        lastPointer = { x: event.clientX, y: event.clientY };
+        suppressAt = { x: event.clientX, y: event.clientY };
+      } else if (lastPointer) {
+        suppressAt = { ...lastPointer };
+      }
       if (held && event.detail && trigger(event) === held) {
         event.preventDefault();
         event.stopPropagation();
@@ -64,23 +114,32 @@ export function Tooltip() {
       }
     }
     function escape(event: KeyboardEvent) {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(event.key) && lastPointer) {
+        suppressAt = { ...lastPointer };
+      }
       if (event.key === "Escape" && bubble.current && !document.querySelector(".confirm-delete[open]")) {
         event.stopPropagation();
         event.preventDefault();
         hide();
       }
     }
+    function dismissAndHold() {
+      hide();
+      if (lastPointer) suppressAt = { ...lastPointer };
+    }
     const events = new AbortController();
     const options = { signal: events.signal, capture: true };
     document.addEventListener("pointerover", show, options);
+    document.addEventListener("pointermove", move, options);
     document.addEventListener("pointerout", leave, options);
     document.addEventListener("focusin", show, options);
     document.addEventListener("keydown", escape, options);
     document.addEventListener("pointerdown", press, options);
     document.addEventListener("pointerup", release, options);
     document.addEventListener("click", cancelClick, options);
-    for (const name of ["pointercancel", "focusout", "scroll", "resize", "blur"])
+    for (const name of ["pointercancel", "focusout", "scroll", "blur"])
       window.addEventListener(name, hide, options);
+    window.addEventListener("resize", dismissAndHold, options);
     return () => {
       clearTimeout(timer);
       events.abort();
