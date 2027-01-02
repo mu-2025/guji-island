@@ -165,7 +165,9 @@ export function Memories({ g }: { g: Game }) {
                 ) : (
                   <Summary g={g} note={note} />
                 )}
-                <p>只保存在这个浏览器的这座岛，同用这里的人也能看到。不发给 AI。普通对话照常保留。</p>
+                <p>
+                  只保存在这个浏览器的这座岛，同用这里的人也能看到。启用完整版或轻量版自选 AI 且未暂停记忆时，已核对的摘要（颜色偏好、小屋约定与共同改色）会随持续对话发给所选 AI；暂停后立即停发。本站 AI 和自动修复不发送。普通对话照常保留。
+                </p>
                 <div className="note-actions">
                   <SettingsButton variant="pale" onClick={back}>
                     算了
@@ -230,8 +232,7 @@ export function Memories({ g }: { g: Game }) {
             ) : (
               <>
                 <p className="note-privacy">
-                  仅保存在此浏览器的这座岛，同用的人也能看到。主动选用后才在本机回答，不发给
-                  AI，不随备份或分支复制。
+                  仅保存在此浏览器的这座岛，同用的人也能看到。未暂停时，已核对的偏好、约定和共同改色摘要可供持续对话（仅完整版与轻量自选 AI）和本机问答参考；点「暂停记忆」即停止向 AI 发送。本站 AI、自动修复、备份与分支均不含记忆。
                 </p>
                 {!busy && !notes.editable && (
                   <p role="alert">当前只能查看。请在持有小岛写入权限的窗口管理记忆。</p>
@@ -239,7 +240,7 @@ export function Memories({ g }: { g: Game }) {
                 {page.paused && (
                   <p className="note-paused" role="status">
                     <CirclePause size={18} aria-hidden />
-                    已暂停，可查看和删除。恢复后仍需主动选用。
+                    已暂停，可查看和删除。暂停期间不会发送给 AI，也不参与本机回答。
                   </p>
                 )}
                 {message && <p role="status">{message}</p>}

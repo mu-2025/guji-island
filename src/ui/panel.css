@@ -609,32 +609,6 @@ pre {
     0 2px 8px #1d574a1c,
     inset 0 0 0 1px #d6e8dc;
 }
-.current-world {
-  background:
-    radial-gradient(circle at 100% 0%, #d7f2e4 0%, transparent 55%),
-    linear-gradient(135deg, #f4fcf6, #e9f7ee);
-  border: 1px solid #d5eadd;
-  border-radius: 18px;
-  padding: 14px;
-  box-shadow: 0 3px 12px #184b550a;
-}
-.current-world .split > div {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-.current-world b {
-  font-size: 17px;
-  letter-spacing: -0.2px;
-}
-.current-world .ghost {
-  background: #ffffffc4;
-  box-shadow: inset 0 0 0 1px #d7e9dd;
-}
-.current-world .inline {
-  margin-bottom: 0;
-}
 .world-filter {
   display: grid;
   gap: 7px;
@@ -748,39 +722,6 @@ pre {
 .world-row .world-delete {
   flex: none;
   background: transparent;
-}
-.shelf .world-backup {
-  margin-top: 12px;
-  padding: 0 14px;
-  border: 1px solid #e1ebe2;
-  background: #fffefa;
-  border-radius: 16px;
-  box-shadow: 0 3px 12px #184b5508;
-}
-.world-backup summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--ink);
-}
-.world-backup summary::-webkit-details-marker {
-  display: none;
-}
-.world-backup .chevron {
-  margin-left: auto;
-}
-.world-backup[open] .chevron {
-  transform: rotate(90deg);
-}
-.world-backup .action {
-  flex: 1;
-  padding-inline: 4px;
-}
-.shelf .world-backup p {
-  font-size: 13px;
 }
 .worlds-settings {
   display: grid;

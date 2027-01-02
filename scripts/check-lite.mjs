@@ -4,6 +4,7 @@ import { copyFile, readdir, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 const root = new URL("../dist-lite/", import.meta.url);
 let captureSites = 0;
+let analysisEndpoint = false;
 const files = await readdir(root, { recursive: true });
 for (const path of files) {
   const name = path.replaceAll("\\", "/");
@@ -15,6 +16,10 @@ for (const path of files) {
   );
   if (!/\.(js|mjs|html)$/.test(name)) continue;
   const code = await readFile(new URL(name, root), "utf8");
+  if (code.includes("/api/world-insights/v1")) {
+    analysisEndpoint = true;
+    assert(code.includes("X-Island-Insights"), "Missing one-shot consent header");
+  }
   assert(!/data-cf-beacon|static\.cloudflareinsights\.com/.test(code), "Unexpected analytics in " + name);
   if (process.env.VITE_AI_ACCESS === "key") {
     assert.doesNotMatch(
@@ -52,6 +57,7 @@ for (const path of files) {
   );
 }
 assert.equal(captureSites, 1, "Expected the consent-gated dictation bundle");
+assert.equal(analysisEndpoint, process.env.VITE_RESOURCE_ANALYSIS === "v1", "Unexpected analysis mode");
 assert(files.includes("index.html") && files.some((p) => p.endsWith(".wasm")));
 await copyFile(
   new URL("../THIRD-PARTY-NOTICES.txt", import.meta.url),

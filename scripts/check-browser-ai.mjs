@@ -624,6 +624,8 @@ try {
         undefined,
         new AbortController().signal,
         undefined,
+        [],
+        undefined,
         true,
       );
     }
@@ -643,6 +645,47 @@ try {
     resetTokenUsage();
     assert.equal(getTokenUsage().calls, 0);
     assert.equal(getTokenUsage().inputTokens, 0);
+    // Verify #198 memories & sliding conversation stay after the static prefix in wire payloads.
+    const wireScenes = [];
+    globalThis.fetch = async (_, options) => {
+      const payload = JSON.parse(options.body);
+      wireScenes.push(payload.messages.at(-1).content.split("\n")[1]);
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: okText } }] });
+    };
+    await configure(providers[0].endpoint, "prefix-check-model", "synthetic-prefix-key", false);
+    let prefixConn = 1;
+    while (!permitted(prefixConn) && prefixConn < providers.length + 60) prefixConn++;
+    assert(permitted(prefixConn));
+    await browserTurn(
+      prefixConn,
+      islandA,
+      native,
+      "What color is the roof?",
+      undefined,
+      new AbortController().signal,
+      undefined,
+      [],
+      { favoriteColor: "purple" },
+      true,
+    );
+    await browserTurn(
+      prefixConn,
+      islandB,
+      libWithWhale,
+      "Why is Guji sleepy?",
+      "guji",
+      new AbortController().signal,
+      undefined,
+      [{ request: "What color is the roof?", answer: "Orange." }],
+      { favoriteColor: "green", visits: [{ id: "cottage_1", house: "Home", done: false }] },
+      true,
+    );
+    let wireShared = 0;
+    while (wireShared < wireScenes[0].length && wireScenes[0][wireShared] === wireScenes[1][wireShared])
+      wireShared++;
+    assert.equal(wireShared, shared);
+    assert(wireScenes[1].indexOf('"memories":') > wireScenes[1].indexOf('"moreKinds":'));
+    resetTokenUsage();
     await disconnect();
   }
   console.log("English: scoped requests, provider selection, output checks and cancellation passed.");

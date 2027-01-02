@@ -40,7 +40,7 @@
 | [法则](docs/world-service.md#法则协议) | 什么条件会触发变化？ | [说或写一句法则](docs/world-service.md#用一句话定法则)，可区分某位居民和所有居民，核对后保存。高级设置可用[中英文短句](docs/world-service.md#修改一项法则)安排照明和冷藏，[预演半小时内的目标](docs/world-service.md#在岛上预演法则)，对比鲜度与到家时间，再用[跨岛玩法包](docs/world-service.md#跨岛玩法包)带到另一座岛 | P3 可组合 |
 | [感知](docs/world-service.md#感知协议) | 居民知道什么？ | 小熊记得小屋的位置，居民会根据[近期经历](docs/world-service.md#近期经历与改选)换一处取用果实或补充电量 | P3 可组合 |
 | [行动](docs/world-service.md#行动协议) | 居民打算做什么？ | 居民会[取桶打水、浇树等果](docs/world-service.md#居民的本地目标)，发现有现成果实时可以改道 | P3 可组合 |
-| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问不改岛，换题不带旧问答](docs/world-service.md#连续对话)。[追问五次后可选择继续](docs/world-service.md#另开一段)。核对改色结果后能[接着调亮屋顶](docs/world-service.md#接着改屋顶)，[跟进行动](docs/world-service.md#跟进行动)时看实际位置与库存。可主动[保存、纠正或忘掉本岛记忆](docs/world-service.md#咕叽记住的事)。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，在[资源分析](docs/world-service.md#游戏内资源分析)里查看[本机记录](docs/world-service.md#本机资源记录)与直接原因，试改冷藏时长并核对目标，按需接入单次分析。[给小岛定目标](docs/world-service.md#给小岛定目标)，预演[传动对三项目标的影响](docs/world-service.md#最后两份电)，从同一起点重试并比较两次结果 | P2 可执行 |
+| [反馈](docs/world-service.md#反馈协议) | 实际发生了什么？ | [只问不改岛，换题不带旧问答](docs/world-service.md#持续对话)。[内存滑动窗口保留近期对话](docs/world-service.md#上下文与新话题)。核对改色结果后能[接着调亮屋顶](docs/world-service.md#接着改屋顶)，[跟进行动](docs/world-service.md#跟进行动)时看实际位置与库存。可主动[保存、纠正或忘掉本岛记忆](docs/world-service.md#咕叽记住的事)。从[俯视图定位到三维](docs/world-service.md#同一座岛的两种视角)，在[资源分析](docs/world-service.md#游戏内资源分析)里查看[本机记录](docs/world-service.md#本机资源记录)与直接原因，试改冷藏时长并核对目标，在官网可逐次确认后查看条件预测。[给小岛定目标](docs/world-service.md#给小岛定目标)，预演[传动对三项目标的影响](docs/world-service.md#最后两份电)，从同一起点重试并比较两次结果 | P2 可执行 |
 
 **门灯亮了，不代表小熊已经到家。** 即使附近没有小屋，灯也会按规则亮起。小熊只有真的走到小屋旁，引擎才会报告到达。
 
@@ -50,9 +50,13 @@
 
 官网用[自选 API 密钥](docs/cloudflare.md#创作模型)接入模型。本机轻量版还支持[订阅授权](docs/providers.md#本机轻量版连接-codex)。自托管可选用[世界服务 HTTP v1](docs/world-service.md#同源-http-接口)进行创作、造型修复和英语学习。[居民接口 v1](docs/engine-development.md#本机居民接口-v1) 在本地运行。断开服务后，保存好的规则仍能继续生效。
 
-**想接着聊？** 启用 AI 后，点咕叽纯问答下的「回复」，勾选「连续对话」，可接着回复最多 5 次。用 × 随时结束。每次发送都可能计费，详见[各类 AI 会收到哪些问答](docs/world-service.md#连续对话)。更多当前支持范围见协议说明。
+**持续和咕叽对话。** 启用 AI 后直接接着说即可，无需切换单次或连续模式；选中岛上物体只是指明目标，不会打断对话。当前页内存滑动窗口会自动保留最近最多 6 轮问答，刷新、换岛、切换 AI 或在对话顶部点「新话题」后清零，不把旧存档历史静默外发；已确认且未暂停的[本岛记忆](docs/world-service.md#咕叽记住的事)摘要会随完整版与轻量版自选 AI 请求自然协同（暂停即停，本站 AI 与自动修复不发送，接入自选 AI 时明确告知发送范围）。详见[各类 AI 会收到哪些问答](docs/world-service.md#持续对话)。
 
-选中初始小屋 Nest，说 `My favorite color is purple.`，打开连续对话，再问 `What color did I say?`。想换成绿色，就说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
+选中初始小屋 Nest，说 `My favorite color is purple.`，接着问 `What color did I say?`。想换成绿色，直接说 `Actually, green instead.`。小屋这时还没变。再发 `Use that color for the roof.`，游戏会核对提案。改成绿色后会显示 `Nest's roof is now green.`，可以撤销。
+
+### 可选云存档
+
+默认构建无需账号，存档保留在浏览器。接入[云存档接口](docs/world-service.md#可选云存档接口)的站点可在游戏内打开「我的世界」，选择「登录 / 注册」。登录后可在「云存档」新建或续玩，也可以选择「同步这座岛」创建云端副本，原岛留在本机。换设备前在「我的世界」选择「保存并返回」。两端进度冲突时先导出本机副本，避免丢失更改。
 
 ## 一起共建
 

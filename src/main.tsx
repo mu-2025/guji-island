@@ -1,3 +1,4 @@
+import { cloudEnabled, returnToWorlds } from "./bridge/save-session";
 import { Button } from "./ui/primitives/functional";
 import { PerformanceMonitor } from "./ui/PerformanceMonitor";
 import { IslandAudio } from "./ui/Sound";
@@ -198,7 +199,7 @@ function App() {
         else if (editing) setEditing(false);
         else if (g.notes.selected) g.notes.exit();
         else if (g.replyTo) g.cancelReply();
-        else if (g.follow.active || g.follow.offer) g.follow.exit();
+        else if (g.follow.houses.length) g.follow.cancelHouse();
         else g.select();
         g.notify();
         return;
@@ -317,11 +318,8 @@ function App() {
             ? "这个世界在另一个标签页运行。请回到那里，或关闭它后刷新此页。"
             : g.error || "正在唤醒世界…"}
         </p>
-        {g.status !== "loading" && (
-          <Button onClick={() => location.reload()}>
-            重新打开
-          </Button>
-        )}
+        {g.cloud && g.status !== "loading" && <Button onClick={returnToWorlds}>返回我的世界</Button>}
+        {g.status !== "loading" && <Button onClick={() => location.reload()}>重新打开</Button>}
       </div>
     );
   return (
@@ -421,7 +419,20 @@ function renderRoute() {
   if (started) return;
   started = true;
   lock((ok) => {
-    if (ok) void g.begin();
+    if (ok)
+      void g.begin().then(() => {
+        if (
+          cloudEnabled &&
+          !g.cloud &&
+          g.status === "ready" &&
+          new URLSearchParams(location.search).has("worlds")
+        ) {
+          const url = new URL(location.href);
+          url.searchParams.delete("worlds");
+          history.replaceState(null, "", url);
+          g.panel("worlds");
+        }
+      });
     else {
       g.status = "locked";
       g.notify();

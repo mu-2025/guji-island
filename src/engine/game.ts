@@ -1,3 +1,4 @@
+import { cloudSaves } from "../bridge/cloud-saves";
 import { designs } from "../collection";
 import { wav } from "../bridge/pcm";
 import { remember, type Line } from "../cinema/memory";
@@ -39,7 +40,6 @@ import { sharedBatteryWorld } from "./shared-battery";
 import { CreationQueue, type Task } from "./queue";
 import { IslandMemories } from "./memories";
 import { lastCaption } from "./shared";
-import { dialogue, setDialogue, type Reply } from "./dialogue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
 import { advance, editSnapshot } from "./rules";
@@ -87,6 +87,7 @@ function seed() {
 }
 export { acceptRemoval, keepObject };
 export class Game {
+  readonly cloud = cloudSaves(() => this.notify());
   book: Book = { id: "loading", world: start(initialIsland, "island", 1) };
   get w() {
     return this.book.world;
@@ -105,7 +106,7 @@ export class Game {
     if (this.selection === id) return;
     this.selection = id;
     this.selectionVersion++;
-    this.follow.clear();
+    this.follow.cancelHouse();
     if (this.replyTo && this.replyTo.selected !== id) this.cancelReply();
   }
   tab?: Tab;
@@ -222,7 +223,7 @@ export class Game {
   history: Snapshot[] = [];
   future: Snapshot[] = [];
   draft = "";
-  replyTo?: Reply;
+  replyTo?: ReplyTo;
   recording = false;
   translation = "";
   saved: Saved[] = [];
@@ -407,12 +408,15 @@ export class Game {
       }
       this.metas = worlds;
       this.recipes = recipes;
-      const first = id ? await store.getWorld(id) : undefined;
-      const book = first || {
-        id: store.uuid(),
-        world: start(initialIsland, "island", seed()),
-      };
-      await this.openBook(book, !first);
+      const fresh = () => ({ id: store.uuid(), world: start(initialIsland, "island", seed()) });
+      const active = this.cloud?.id ?? id;
+      const first = active ? await store.getWorld(active) : undefined;
+      if (this.cloud) {
+        const { book, assets } = await this.cloud.open(first, this.library, fresh);
+        for (const asset of assets ?? []) this.library[asset.kind] = asset;
+        await this.openBook(book, !first, assets);
+        if (first && assets?.length) await this.persist({ assets });
+      } else await this.openBook(first || fresh(), !first);
       window.addEventListener("pagehide", () => {
         this.abortAll();
         this.persist();
@@ -432,6 +436,10 @@ export class Game {
       this.notify();
     } catch (e) {
       this.status = "broken";
+      if (this.cloud) {
+        this.warn("无法打开云存档，原进度保留。" + String(e));
+        return;
+      }
       this.warn("无法打开浏览器的本地存档。请确认允许网站储存数据后刷新。" + String(e));
     }
   }
@@ -738,6 +746,7 @@ export class Game {
     this.lastPersist = performance.now();
     this.storing = true;
     const id = ++this.lockId;
+    const sync = this.cloud?.prepare(this.book, this.library);
     return store
       .write(this.book, part)
       .then(() => {
@@ -750,6 +759,7 @@ export class Game {
         if (id === this.lockId) {
           this.storing = false;
           this.unsaved = false;
+          sync?.();
           this.notify();
         }
       })
@@ -1194,9 +1204,8 @@ export class Game {
   cancelReply = () => {
     if (!this.replyTo || (this.recording && !this.atHome)) return;
     this.work.clearOffer();
-    this.follow.clear();
+    this.follow.cancelHouse();
     if (this.failed?.replyTo === this.replyTo) this.failed = undefined;
-    setDialogue(this.replyTo, false);
     this.replyTo = undefined;
     if (this.draft === acceptRemoval || this.draft === keepObject) this.draft = "";
     if (!this.active) this.retain("");
@@ -1223,8 +1232,6 @@ export class Game {
     } catch {}
   };
   draftText = (text: string) => {
-    const session = dialogue(this.replyTo);
-    if (session?.choice && session.choice.text !== text.trim()) session.choice = undefined;
     if (this.follow.houses.length && this.draft !== text) this.follow.cancelHouse();
     if (this.notes.selected?.paint && text !== this.draft) {
       this.notes.selected.paint = undefined;
@@ -1246,7 +1253,6 @@ export class Game {
     const prior = this.w;
     const snapshot = structuredClone(prior);
     const affected = editSnapshot(snapshot, lib, work, requestText);
-    this.follow.clear();
     this.notes.clear();
     const recording = work.origin === "voice" ? this.newRecording(pcm) : undefined;
     if (work.origin === "voice" && snapshot.archive.length)
@@ -1256,6 +1262,7 @@ export class Game {
     this.revision++;
     this.endObservation();
     this.book.world = snapshot;
+    this.follow.rebind(prior, snapshot, affected);
     const observing = tracking(this.book.goal);
     afterGoalEdit(this.book.goal, snapshot, prior.minute, work.ops);
     if (observing && this.book.goal?.stopped === "clock") {
@@ -1340,7 +1347,11 @@ export class Game {
   notes = new IslandMemories(this);
   private work = new CreationQueue(this);
   follow = this.work.follow;
-  chooseTopic = this.work.chooseTopic;
+  get hasSession() {
+    return this.work.session.active;
+  }
+  newTopic = this.work.newTopic;
+  syncConnection = this.work.syncConnection;
   leaveReplies = this.work.leaveReplies;
   canReplace = this.work.canReplace;
   enqueue = this.work.enqueue;
