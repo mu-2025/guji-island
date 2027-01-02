@@ -4,7 +4,6 @@ import { Memories, NoteUse } from "./Memories";
 import { AISettings } from "./AISettings";
 import { useDictation } from "../bridge/dictation";
 import { Dictation } from "./Dictation";
-import { dialogue, followUpLimit, quoteOf } from "../engine/dialogue";
 import { useConnection } from "../bridge/browserAI";
 import { lite } from "../edition";
 import {
@@ -14,7 +13,6 @@ import {
   Crosshair,
   MousePointer2,
   ChevronUp,
-  MessageCirclePlus,
   Reply,
   LoaderCircle,
   Mic,
@@ -32,6 +30,7 @@ import { useVoiceMode } from "../audio/voice";
 import { cueCaption, silence } from "../bridge/reader";
 import { Listen } from "./Reader";
 import { acceptRemoval, keepObject, type Game, type Task } from "../engine/game";
+import { colorName } from "../engine/colors";
 import { one } from "../engine/types";
 import { clean } from "../engine/properties";
 import { gotoInput } from "./Atlas";
@@ -290,16 +289,22 @@ export function Composer({ g }: { g: Game }) {
   };
   const reply = g.replyTo;
   const memory = g.notes.selected;
-  const follow = g.follow.active;
-  const offer = g.follow.offer;
-  const goal = follow ?? offer;
-  const subject = goal?.target;
-  const colorTarget = subject?.kind === "color" && subject.home ? subject.home.name : "你选的颜色";
-  const title = subject?.kind==="action" ? subject.actor.name + " → " + subject.target.name :
-    subject?.kind==="roof" ? subject.home.name+" · 屋顶" :
-    subject?.kind==="answer" ? subject.request :
-    goal?.choice ? colorTarget + " · " + goal.choice : "选一种颜色";
+  const pendingColor = g.notes.pendingColor;
+  const savedColor = g.notes.preference?.word;
   const houses = g.follow.houses;
+  const showMemoryUpdate =
+    !!pendingColor &&
+    !!savedColor &&
+    pendingColor !== savedColor &&
+    g.notes.enabled &&
+    !memory &&
+    !reply &&
+    !g.active &&
+    !g.moving &&
+    !g.error &&
+    !rec &&
+    g.tab !== "log" &&
+    !houses.length;
   const houseChoice = !!houses.length && (
     <div className="topic-choice" role="group" aria-label="选择小屋">
       <strong role="alert">请选中一座小屋。<span lang="en">Which house?</span></strong>
@@ -321,22 +326,10 @@ export function Composer({ g }: { g: Game }) {
       </div>
     </div>
   );
-  const quote = quoteOf(reply);
-  const session = dialogue(reply);
-  const choosing = session?.choice && !session.choice.keep && !rec;
-  const choose = (action: "new" | "keep") => {
-    g.chooseTopic(action);
-    ref.current?.focus();
-  };
-  const latest = g.w.archive.at(-1);
   useLayoutEffect(() => {
     if (memory && memory.connectionId !== connection?.id) g.notes.revoke();
-    if (goal && goal.connectionId !== connection?.id) g.follow.exit();
-    if (session && session.connectionId !== connection?.id) {
-      g.cancelReply();
-      g.toast("AI 已切换，连续对话已结束。");
-    }
-  }, [g, session, goal, memory, connection?.id]);
+    g.syncConnection(connection?.id);
+  }, [g, memory, connection?.id]);
   const target = one(g.w, rec ? speakingTo.current : reply ? reply.selected : g.selected);
   const removalQuestion = reply && g.canReplace(reply, connection?.id);
   const suggest = (text: string) => {
@@ -393,45 +386,8 @@ export function Composer({ g }: { g: Game }) {
       ) : reply ? (
         <div className="rehearsal shell reply-context">
           <div>
-            <div className="reply-heading">
-              <small>
-                {session
-                  ? `连续对话 · 第 ${session.used + 1}/${followUpLimit} 次${rec ? " · 正在听你说" : ""}`
-                  : `回复咕叽 · ${rec ? "正在听你说" : "用英语打字或说话"}`}
-              </small>
-              {session && quote && !choosing && !rec && (
-                <Button variant="pale" className="new-topic" onClick={() => choose("new")}>
-                  <MessageCirclePlus size={15} aria-hidden />
-                  换个话题
-                </Button>
-              )}
-            </div>
-            {houseChoice || (choosing ? (
-              <div className="topic-choice" role="group" aria-labelledby="topic-question">
-                <strong id="topic-question" role="status">
-                  带上前文吗？选好再发送。
-                </strong>
-                <div>
-                  <Button variant="pale" onClick={() => choose("keep")}>
-                    <Reply size={16} aria-hidden />
-                    接着聊
-                  </Button>
-                  <Button variant="pale" onClick={() => choose("new")}>
-                    <MessageCirclePlus size={16} aria-hidden />
-                    换个话题
-                  </Button>
-                </div>
-              </div>
-            ) : quote ? (
-              <strong lang="en">
-                {quote.answer}
-                {session && g.cn && latest?.answer === quote.answer && latest.request === quote.request && (
-                  <span lang="zh">{latest.cn}</span>
-                )}
-              </strong>
-            ) : (
-              <strong role="status">新话题 · 不带之前的对话</strong>
-            ))}
+            <small>回复咕叽 · {rec ? "正在听你说" : "用英语打字或说话"}</small>
+            {houseChoice || <strong lang="en">{reply.answer}</strong>}
             {removalQuestion && !rec && !g.draft && (
               <div className="reply-suggestions">
                 <button onClick={() => suggest(acceptRemoval)}>同意并继续</button>
@@ -440,19 +396,11 @@ export function Composer({ g }: { g: Game }) {
             )}
           </div>
           {g.tab !== "log" && !rec && <ExpandChat g={g} />}
-          {!rec && (
-            <Btn
-              icon={X}
-              label={session ? "结束连续对话" : "取消回复"}
-              tip={session ? (lite ? "结束连聊，保留档案" : "结束连聊，普通发送会带最近 5 轮") : undefined}
-              size={16}
-              fire={g.cancelReply}
-            />
-          )}
+          {!rec && <Btn icon={X} label="取消回复" size={16} fire={g.cancelReply} />}
         </div>
       ) : g.tab === "log" ? null : g.active ? (
         <JobLine g={g} j={g.active} key={g.active.start} />
-      ) : follow && houseChoice && !rec && !g.tab ? (
+      ) : houseChoice && !rec && !g.tab ? (
         <div className="rehearsal shell reply-context">
           <div>
             <small>选好后请再按发送</small>
@@ -487,33 +435,18 @@ export function Composer({ g }: { g: Game }) {
         !memory && g.showHint && <Answers g={g} />
       )}
       {memory && !rec && !g.tab && <NoteUse g={g} />}
-      {offer && !rec && !g.tab && !g.moving && !reply && !g.active && (
-        <div className="follow-line shell" role="group" aria-label="本段已结束">
+      {showMemoryUpdate && (
+        <div className="memory-update shell" role="status">
           <span>
-            <b>{title}</b>
-            <small>{offer.target.kind==="answer" ? "只引用最后一问一答" : "5 次已用完 · 只留这个目标"}</small>
+            已记住{colorName(savedColor)}，要更新为{colorName(pendingColor)}吗？
           </span>
-          <Button variant="pale" onClick={() => {
-            g.follow.resume(connection?.id);
-            ref.current?.focus();
-          }}>{offer.target.kind==="answer" ? "接着上句聊" : "继续这个目标"}</Button>
-          <Btn icon={X} label="不再继续" size={16} fire={g.follow.exit} />
+          <Button variant="pale" onClick={() => g.notes.choose(pendingColor, "chat")}>
+            更新记忆
+          </Button>
+          <Btn icon={X} label="暂不更新" size={16} fire={g.notes.dismissSuggestion} />
         </div>
       )}
-      {follow && !rec && !g.tab && !g.moving && (
-        <div className="follow-line shell" role="group" aria-label="本段目标">
-          <span>
-            <b>{title}</b>
-            <small>本机接着聊 · 第 {follow.used+1}/{followUpLimit} 次</small>
-          </span>
-          {(!lite || connection) && <Button variant="pale" onClick={() => {
-            g.follow.switchTopic();
-            ref.current?.focus();
-          }}>换个话题</Button>}
-          <Btn icon={X} label="结束连续对话" size={16} fire={g.follow.exit} />
-        </div>
-      )}
-      {target && !g.moving && !goal && (
+      {target && !g.moving && (
         <div className="command-target shell" aria-live="polite">
           <button
             className="target-name"
@@ -557,18 +490,20 @@ export function Composer({ g }: { g: Game }) {
                   }
                 }}
                 placeholder={
-                  memory ? g.notes.prompt(memory.note) : voice.placeholder ||
-                  (follow ? follow.target.kind==="roof" ? "Make it brighter." : follow.target.kind==="action" ? "Are we there yet?" : "What color did I choose?" : reply
-                      ? quote ? "用英语回复…" : "用英语聊点别的…"
-                    : target
-                      ? "Make it bigger."
-                      : g.active
-                        ? "继续说，下一个想法是…"
-                        : voice.intro && (lite || dictation || service?.allowAudio || service?.localSpeech)
-                          ? "轻点打字，按住说话"
-                          : offline && !connection
-                            ? "试试 Make it rain."
-                            : "说出想法，或先点选物体…")
+                  memory
+                    ? g.notes.prompt(memory.note)
+                    : voice.placeholder ||
+                      (reply
+                        ? "用英语回复…"
+                        : target
+                          ? "Make it bigger."
+                          : g.active
+                            ? "继续说，下一个想法是…"
+                            : voice.intro && (lite || dictation || service?.allowAudio || service?.localSpeech)
+                              ? "轻点打字，按住说话"
+                              : offline && !connection
+                                ? "试试 Make it rain."
+                                : "说出想法，或先点选物体…")
                 }
               />
             </div>
@@ -587,9 +522,9 @@ export function Composer({ g }: { g: Game }) {
               ) : (
                 <Btn
                   icon={Sparkles}
-                  off={!!reply || !!follow}
+                  off={!!reply}
                   label={
-                    follow ? "当前目标由本机处理" : offline
+                    offline
                       ? "本机模式 · 未配置 AI"
                       : reply
                         ? "回复将直接交给 AI"
@@ -610,7 +545,7 @@ export function Composer({ g }: { g: Game }) {
           </>
         )}
         {!rec && g.draft.trim() ? (
-          <button className="send" data-tip="发送" aria-label="发送" disabled={!!choosing || !!houses.length} onClick={send}>
+          <button className="send" data-tip="发送" aria-label="发送" disabled={!!houses.length} onClick={send}>
             <ArrowUp size={23} />
           </button>
         ) : memory ? null : lite || dictation ? (

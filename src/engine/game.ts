@@ -39,7 +39,6 @@ import { sharedBatteryWorld } from "./shared-battery";
 import { CreationQueue, type Task } from "./queue";
 import { IslandMemories } from "./memories";
 import { lastCaption } from "./shared";
-import { dialogue, setDialogue, type Reply } from "./dialogue";
 import { acceptRemoval, keepObject } from "./intent";
 import { recipe } from "./recipes";
 import { advance, editSnapshot } from "./rules";
@@ -105,7 +104,7 @@ export class Game {
     if (this.selection === id) return;
     this.selection = id;
     this.selectionVersion++;
-    this.follow.clear();
+    this.follow.cancelHouse();
     if (this.replyTo && this.replyTo.selected !== id) this.cancelReply();
   }
   tab?: Tab;
@@ -222,7 +221,7 @@ export class Game {
   history: Snapshot[] = [];
   future: Snapshot[] = [];
   draft = "";
-  replyTo?: Reply;
+  replyTo?: ReplyTo;
   recording = false;
   translation = "";
   saved: Saved[] = [];
@@ -1180,9 +1179,8 @@ export class Game {
   cancelReply = () => {
     if (!this.replyTo || (this.recording && !this.atHome)) return;
     this.work.clearOffer();
-    this.follow.clear();
+    this.follow.cancelHouse();
     if (this.failed?.replyTo === this.replyTo) this.failed = undefined;
-    setDialogue(this.replyTo, false);
     this.replyTo = undefined;
     if (this.draft === acceptRemoval || this.draft === keepObject) this.draft = "";
     if (!this.active) this.retain("");
@@ -1209,8 +1207,6 @@ export class Game {
     } catch {}
   };
   draftText = (text: string) => {
-    const session = dialogue(this.replyTo);
-    if (session?.choice && session.choice.text !== text.trim()) session.choice = undefined;
     if (this.follow.houses.length && this.draft !== text) this.follow.cancelHouse();
     if (this.notes.selected?.paint && text !== this.draft) {
       this.notes.selected.paint = undefined;
@@ -1326,7 +1322,11 @@ export class Game {
   notes = new IslandMemories(this);
   private work = new CreationQueue(this);
   follow = this.work.follow;
-  chooseTopic = this.work.chooseTopic;
+  get hasSession() {
+    return this.work.session.active;
+  }
+  newTopic = this.work.newTopic;
+  syncConnection = this.work.syncConnection;
   leaveReplies = this.work.leaveReplies;
   canReplace = this.work.canReplace;
   enqueue = this.work.enqueue;

@@ -1,5 +1,5 @@
 import { colorName, colors, cottage, paintIssue } from "./colors";
-import { colorMention, colorQuestion } from "./dialogue";
+import { chosenColor, colorMention, colorQuestion, type Exchange } from "./dialogue";
 import type { Game } from "./game";
 import { roofRequest } from "./intent";
 import {
@@ -13,7 +13,52 @@ import {
 import { houseLabel, localPainting, paintingText, stillHere, visitText } from "./shared";
 import { blank } from "./proposal";
 import { canWriteNotes, readNotes, writeNotes, getTake, uuid } from "./storage";
-import { one, stamp, visible, type Entity, type World } from "./types";
+import { one, stamp, visible, type Entity, type ReplyTo, type World } from "./types";
+
+export type MemorySummary = {
+  favoriteColor?: string;
+  visits?: { id: string; house: string; done: boolean }[];
+  shared?: { id: string; house: string; painted: string; now?: string }[];
+};
+
+const namedColor = (value: unknown) =>
+  typeof value === "string"
+    ? Object.keys(colors).find((k) => colors[k] && colors[k] === value.toLowerCase())
+    : undefined;
+
+// Project only verified, non-paused structured notes for read-only dialogue context.
+// Never includes free text, recordings, internal take tokens or stale entities.
+export function projectMemories(w: World, page?: Notebook): MemorySummary | undefined {
+  if (!page || page.paused || !page.items.length) return;
+  const out: MemorySummary = {};
+  const pref = page.items.find((n): n is Preference => n.kind === "color");
+  if (pref && Object.hasOwn(colors, pref.word) && colors[pref.word]) out.favoriteColor = pref.word;
+  const visits: NonNullable<MemorySummary["visits"]> = [];
+  const shared: NonNullable<MemorySummary["shared"]> = [];
+  for (const item of page.items) {
+    if (item.kind === "visit") {
+      const h = stillHere(w, item);
+      if (h) visits.push({ id: h.id, house: houseLabel(w, h), done: item.done });
+    } else if (item.kind === "paint") {
+      const h = stillHere(w, item);
+      if (!h) continue;
+      const now =
+        h.fx.color == null && !h.data.tint && Number(h.data.opacity ?? 1) > 0
+          ? namedColor(h.data.color)
+          : undefined;
+      shared.push({
+        id: h.id,
+        house: houseLabel(w, h),
+        painted: item.word,
+        ...(now ? { now } : {}),
+      });
+    }
+  }
+  if (visits.length) out.visits = visits;
+  if (shared.length) out.shared = shared;
+  if (!out.favoriteColor && !out.visits && !out.shared) return;
+  return out;
+}
 
 type Card =
   | { kind: "list" | "colors" | "checking" }
@@ -61,10 +106,79 @@ export class IslandMemories {
   page?: Notebook;
   panel?: Card;
   selected?: Use;
+  pendingColor?: string;
   busy = false;
   failure = "";
   message = "";
   constructor(private g: Game) {}
+
+  project(w: World = this.g.w): MemorySummary | undefined {
+    return projectMemories(w, this.page);
+  }
+  rememberedColor(): string | undefined {
+    return this.page && !this.page.paused ? this.preference?.word : undefined;
+  }
+  suggestColor(text: string) {
+    if (!this.enabled || !this.preference) return;
+    const word = colorMention(text);
+    if (word && word !== this.preference.word) this.pendingColor = word;
+    else if (word === this.preference.word || word === null) this.pendingColor = undefined;
+  }
+  dismissSuggestion = () => {
+    if (!this.pendingColor) return;
+    this.pendingColor = undefined;
+    this.g.notify();
+  };
+  answerOffline(
+    text: string,
+    history: readonly Exchange[],
+    quote?: ReplyTo,
+  ): { en: string; cn: string } | undefined {
+    const page = this.page;
+    if (!page || page.paused || !page.items.length) return;
+    const line = text.trim().replace(/\s+/g, " ");
+    const planQ =
+      /^(?:what (?:did we plan|did we agree to do|was our plan|did we promise)|what['’]s our plan)[?.!]*$/i.test(
+        line,
+      );
+    const sharedQ =
+      /^(?:what (?:did we do(?: together)?|did we change|colou?r did we (?:use|paint the roof)))[?.!]*$/i.test(
+        line,
+      );
+    const colorQ = colorQuestion(line);
+    if (colorQ && !colorQ[1]) {
+      const choice = chosenColor(history, quote, this.rememberedColor());
+      if (choice === undefined) return;
+      return choice
+        ? { en: "You like " + choice + ".", cn: "你当前偏好的颜色是" + colorName(choice) + "。" }
+        : { en: "Which color do you mean?", cn: "你指的是哪种颜色？" };
+    }
+    if (planQ) {
+      const visits = page.items.filter((n): n is Visit => n.kind === "visit" && !!stillHere(this.g.w, n));
+      if (!visits.length) return;
+      const open = visits.find((v) => !v.done) ?? visits[0];
+      const en = visitText(this.g.w, open);
+      const h = stillHere(this.g.w, open)!;
+      const label = houseLabel(this.g.w, h);
+      return {
+        en,
+        cn: open.done ? "你已把去 " + label + " 的约定标为完成。" : "我们约好下次一起看看 " + label + "。",
+      };
+    }
+    if (sharedQ) {
+      const paints = page.items.filter(
+        (n): n is Painting => n.kind === "paint" && !!stillHere(this.g.w, n),
+      );
+      if (!paints.length) return;
+      const latest = paints[0];
+      const en = paintingText(this.g.w, latest);
+      const h = stillHere(this.g.w, latest)!;
+      return {
+        en,
+        cn: "我们一起把 " + houseLabel(this.g.w, h) + " 的屋顶刷成了" + colorName(latest.word) + "。",
+      };
+    }
+  }
 
   get editable() {
     return (
@@ -136,15 +250,18 @@ export class IslandMemories {
   };
   reset = () => {
     this.clear();
+    this.pendingColor = undefined;
     this.panel = undefined;
     this.message = "";
   };
   choose = (word: string, source: Preference["source"]) => {
-    if (this.enabled && Object.hasOwn(colors, word) && colors[word])
+    if (this.enabled && Object.hasOwn(colors, word) && colors[word]) {
+      this.pendingColor = undefined;
       this.open({
         kind: "save",
         note: { kind: "color", word, source, time: Math.floor(this.g.w.minute) },
       });
+    }
   };
 
   async save(items: Note[], paused: boolean, action: "save" | "visit" | "forget" = "save") {
@@ -168,10 +285,11 @@ export class IslandMemories {
       const next = await writeNotes(book, page.revision, { items, paused }, current, checkpoint);
       if (!current()) return;
       this.page = next;
+      this.pendingColor = undefined;
       if (deleting) this.message = "已从本岛记忆中忘掉。";
       else if (paused)
         this.message = ""; // The persistent pause notice stays visible.
-      else if (page.paused) this.message = "已恢复，选用后才会生效。";
+      else if (page.paused) this.message = "已恢复，可在持续对话和本机问答中使用。";
       else if (prompt?.kind === "save" && prompt.note.kind === "color") {
         const changed = page.items.some((item) => item.kind === "color");
         this.message = (changed ? "已更正为" : "已记住你喜欢") + colorName(prompt.note.word) + "。";

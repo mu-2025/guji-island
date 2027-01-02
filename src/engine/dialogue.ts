@@ -1,79 +1,73 @@
 import { colorName, colors, colorWord } from "./colors";
 import type { ReplyTo, Work, World } from "./types";
 
-export const followUpLimit = 5;
-type Exchange = Pick<ReplyTo, "request" | "answer">;
-// A player can stay in a conversation without quoting an old answer. The
-// start marker exists only on this page and is never a wire or archive entry.
-export type Reply = ReplyTo | { newTopic: true; selected?: never };
-export const quoteOf = (reply?: Reply) => (reply && "request" in reply ? reply : undefined);
-export type Dialogue = {
-  connectionId?: number;
-  used: number;
-  isolated: boolean;
-  earlier: Exchange[];
-  choice?: { text: string; keep: boolean };
-};
+export const conversationLimit = 6;
+export const conversationChars = 2500;
+export type Exchange = Pick<ReplyTo, "request" | "answer">;
 
-// Opt-in belongs to this exact quote. It cannot survive serialization, a fresh
-// selection from the archive, or a switch to another world.
-const sessions = new WeakMap<Reply, Dialogue>();
-export const dialogue = (quote?: Reply) => quote && sessions.get(quote);
+// In-memory sliding conversation window scoped to one page, one world and one
+// AI connection. Never serialized into saves, backups, takes or wire metadata.
+export class DialogueWindow {
+  private items: Exchange[] = [];
+  private connectionId?: number;
+  private bound = false;
+  private isolated = false;
 
-export function setDialogue(quote: Reply, enabled: boolean, connectionId?: number) {
-  if (enabled && quoteOf(quote))
-    sessions.set(quote, { connectionId, used: 0, isolated: false, earlier: [] });
-  else sessions.delete(quote);
-}
+  get turns(): Exchange[] {
+    return [...this.items];
+  }
+  get active() {
+    return this.items.length > 0;
+  }
+  get fresh() {
+    return this.isolated;
+  }
+  get connection() {
+    return this.connectionId;
+  }
 
-export function newTopic(previous: Reply): Reply | undefined {
-  const session = dialogue(previous);
-  if (!session) return;
-  sessions.delete(previous);
-  return emptyTopic(session.used, session.connectionId);
-}
+  sync(connectionId?: number) {
+    if (!this.bound) {
+      this.bound = true;
+      this.connectionId = connectionId;
+      return false;
+    }
+    if (this.connectionId === connectionId) return false;
+    const had = this.items.length > 0;
+    this.items = [];
+    this.connectionId = connectionId;
+    this.isolated = true;
+    return had;
+  }
 
-export function emptyTopic(used: number, connectionId?: number): Reply {
-  const next: Reply = { newTopic: true };
-  sessions.set(next, { connectionId, used, isolated: true, earlier: [] });
-  return next;
-}
-
-export function continueDialogue(previous: Reply, next: ReplyTo) {
-  const session = dialogue(previous);
-  if (!session || session.used + 1 >= followUpLimit) return false;
-  const quote = quoteOf(previous);
-  sessions.set(next, {
-    connectionId: session.connectionId,
-    used: session.used + 1,
-    isolated: session.isolated,
-    earlier: quote ? [...session.earlier, { request: quote.request, answer: quote.answer }] : [],
-  });
-  return true;
-}
-
-// Only a short, explicit subject change warrants a choice. Never switch or
-// submit on the strength of this heuristic, or take a suggestion from the AI.
-export function askAboutTopic(reply: Reply, text: string, selectedName?: string) {
-  const quote = quoteOf(reply);
-  const session = dialogue(reply);
-  if (!session || !quote) return false;
-  const question = text.toLowerCase().replace(/\s+/g, " ");
-  const match =
-    /^(?:(?:why|how|where|what|when|who) (?:is|are|was|were|do|does|did|can|will)|tell me about|what about) (?:the |a |an )?([a-z]+)\b/.exec(
-      question,
-    );
-  if (!match) return false;
-  const word = match[1];
-  if (colorWord(word)) return false;
-  if (
-    /^(?:i|we|you|he|she|it|they|this|that|these|those|my|our|your|his|her|their|its|there|one|another|more|now|colou?rs?|roof)$/.test(
-      word,
+  push(request: string, answer: string, connectionId?: number) {
+    this.sync(connectionId);
+    this.items.push({ request, answer });
+    const chars = () => this.items.reduce((n, q) => n + q.request.length + q.answer.length, 0);
+    while (
+      this.items.length > conversationLimit ||
+      (this.items.length > 1 && chars() > conversationChars)
     )
-  )
-    return false;
-  const previous = [selectedName, quote.request, ...session.earlier.map((q) => q.request)];
-  return !previous.some((line) => line?.toLowerCase().match(/[a-z]+/g)?.includes(word));
+      this.items.shift();
+  }
+
+  reset(isolated = true) {
+    this.items = [];
+    this.isolated = isolated;
+    if (!isolated) {
+      this.bound = false;
+      this.connectionId = undefined;
+    }
+  }
+
+  contextFor(connectionId?: number, quote?: ReplyTo) {
+    this.sync(connectionId);
+    const list = [...this.items];
+    // Avoid sending the exact quoted turn twice when replying to the latest answer.
+    const last = list.at(-1);
+    if (quote && last && last.request === quote.request && last.answer === quote.answer) list.pop();
+    return { conversation: list, isolated: this.isolated };
+  }
 }
 
 // A correction we cannot resolve clears the choice. An unrelated question
@@ -108,15 +102,24 @@ export function colorMention(request: string) {
     return null;
 }
 
-// An opt-in segment has at most five prior requests. Never read the assistant's
-// wording, an inherited original goal, or turns outside this exact quote.
-export function chosenColor(quote?: ReplyTo) {
-  const session = dialogue(quote);
-  if (!quote || !session) return;
-  for (const { request } of [quote, ...session.earlier.slice().reverse()]) {
-    const choice = colorMention(request);
+// Read player utterances in the current in-memory sliding window (plus an
+// explicit quote), falling back to verified island memory only when the
+// current session neither stated nor withdrew a color.
+// Priority: current quote/L1 window > L2 long-term memory.
+export function chosenColor(
+  history: readonly Exchange[],
+  quote?: ReplyTo,
+  remembered?: string,
+) {
+  if (quote) {
+    const quoted = colorMention(quote.request);
+    if (quoted !== undefined) return quoted;
+  }
+  for (let i = history.length - 1; i >= 0; i--) {
+    const choice = colorMention(history[i].request);
     if (choice !== undefined) return choice;
   }
+  return remembered;
 }
 
 // Match whole palette names, including "mint green" and "sky blue", before
@@ -131,24 +134,36 @@ function otherColor(text: string, choice: string | null) {
 }
 
 export const colorQuestion = (text: string) =>
-  /^(?:what (?:is|was) my favou?rite colou?r|what's my favou?rite colou?r|(?:what|which) colou?r (?:is my favou?rite|did i (?:say|choose|pick|like|prefer)))(?: now)?(?:,? and did you (?:paint|repaint) ([a-z][a-z'-]{0,40}))?[?!.]*$/i.exec(
+  /^(?:what (?:is|was) my favou?rite colou?r|what's my favou?rite colou?r|(?:what|which) colou?r (?:is my favou?rite|do i (?:like|prefer)|did i (?:say|choose|pick|like|prefer)))(?: now)?(?:,? and did you (?:paint|repaint) ([a-z][a-z'-]{0,40}))?[?!.]*$/i.exec(
     text.trim().replace(/’/g, "'").replace(/\s+/g, " "),
   );
 
-// Called only after both write and completion checks accepted a read-only
-// answer. An active segment has exclusively chat receipts up to this point.
-export function recallColor(w: World, quote: ReplyTo | undefined, text: string, work: Work) {
+// Called only after both write and completion checks accepted a read-only answer.
+export function recallColor(
+  w: World,
+  history: readonly Exchange[],
+  quote: ReplyTo | undefined,
+  text: string,
+  work: Work,
+  remembered?: string,
+) {
   const match = colorQuestion(text);
-  const previous = chosenColor(quote);
+  const local = chosenColor(history, quote);
+  const previous = local !== undefined ? local : remembered;
   if (previous === undefined) return;
   const stated = match ? undefined : colorMention(text);
   if (!match && !stated) return;
   const choice = stated || previous;
+  const fromMemory = !!match && local === undefined && !!choice;
   if (work.coach && otherColor(JSON.stringify(work.coach), choice)) work.coach = undefined;
   // A correct acknowledgement can still have a stale language suggestion.
   if (!match && !otherColor(work.en + " " + work.cn, choice)) return;
-  work.en = choice ? "You said " + choice + "." : "Which color do you mean?";
-  work.cn = choice ? "你说的是" + colorName(choice) + "。" : "你指的是哪种颜色？";
+  work.en = choice
+    ? (fromMemory ? "You like " : "You said ") + choice + "."
+    : "Which color do you mean?";
+  work.cn = choice
+    ? (fromMemory ? "你喜欢的颜色是" : "你说的是") + colorName(choice) + "。"
+    : "你指的是哪种颜色？";
   if (match?.[1]) {
     const targets = w.entities.filter((e) => e.name.toLowerCase() === match[1].toLowerCase());
     if (targets.length === 1) {

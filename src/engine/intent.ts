@@ -2,7 +2,7 @@
 // previous turn nor a model-supplied flag can turn an answer into an edit.
 import { chatReply, command, quick, target } from "../bridge/fast";
 import { colorName, colors, colorWord, cottage, paintIssue } from "./colors";
-import { chosenColor } from "./dialogue";
+import { chosenColor, type Exchange } from "./dialogue";
 import { capacity, native } from "./library";
 import { bindOrder, chat } from "./outcomes";
 import {
@@ -41,7 +41,7 @@ const action =
 const rule = /^(?:whenever|when|every|at|after|before|while|during|each|once|keep|let's) .+/;
 
 export const roofRequest = (text: string) =>
-  !chat(text) && /^use that colou?r for (?:the |this |its )?roof$/.test(command(text));
+  !chat(text) && /^use (?:that|my favou?rite) colou?r for (?:the |this |its )?roof$/.test(command(text));
 
 function single(w: World, change: Change): Intent {
   if (change.op === "change" && typeof change.data?.color === "string") {
@@ -51,8 +51,14 @@ function single(w: World, change: Change): Intent {
   return { kind: "single", change };
 }
 
-function roofPaint(w: World, selected: string | undefined, quote: ReplyTo): Intent {
-  const color = chosenColor(quote);
+function roofPaint(
+  w: World,
+  selected: string | undefined,
+  history: readonly Exchange[],
+  quote?: ReplyTo,
+  remembered?: string,
+): Intent {
+  const color = chosenColor(history, quote, remembered);
   if (!color) throw new Refused("请先说清一种颜色，再告诉我给屋顶上色。");
   const homes = w.entities.filter((e) => (selected ? e.id === selected : e.kind === "cottage"));
   const home = homes[0];
@@ -67,10 +73,13 @@ export function intent(
   text: string,
   selected?: string,
   quote?: ReplyTo,
+  history: readonly Exchange[] = [],
+  remembered?: string,
 ): Intent {
   const read = { kind: "chat" } as const;
   if (chat(text) || chatReply(text)) return read;
-  if (quote && roofRequest(text)) return roofPaint(w, selected, quote);
+  if ((quote || history.length || remembered) && roofRequest(text))
+    return roofPaint(w, selected, history, quote, remembered);
   const request = command(text)
     .replace(/^i(?:’d| would) like\b/, "i'd like")
     .replace(/^(?:i want|i'd like) you to (?:please )?/, "");
@@ -106,7 +115,9 @@ export function intent(
   }
   // A missed or incomplete single-field command is not a free-form edit.
   if (
-    /^(?:paint|repaint|colou?r|rename|name|keep (?:it|this|that)|use that colou?r)\b/.test(s) ||
+    /^(?:paint|repaint|colou?r|rename|name|keep (?:it|this|that)|use (?:that|my favou?rite) colou?r)\b/.test(
+      s,
+    ) ||
     /^keep (?:the |my )?\S+(?: unchanged| as (?:it )?is| the same)?$/.test(s) ||
     /^(?:make|change|turn) (?:it|this|that)(?: one)?$/.test(s) ||
     /^(?:change|make|turn) (?:it|this|that) (?:brighter|darker|lighter|bigger|smaller|faster|slower|glow)$/.test(

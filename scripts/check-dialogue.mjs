@@ -1,8 +1,9 @@
-// Exercise the queue, actual provider adapters and receipts with synthetic turns only.
+// Exercise the queue, actual provider adapters, sliding window and receipts with synthetic turns only.
 import assert from "node:assert/strict";
 import { indexedDB } from "fake-indexeddb";
 import { createServer } from "vite";
 import { checkIntent } from "./check-intent.mjs";
+import { checkMemoryDialogue } from "./check-memory-dialogue.mjs";
 
 globalThis.indexedDB = indexedDB;
 const original = globalThis.fetch;
@@ -16,10 +17,10 @@ async function check(mode, site = false) {
   });
   try {
     const load = (name) => server.ssrLoadModule("/src/" + name + ".ts");
-    const { start, native } = await load("engine/library");
+    const { start, make, native } = await load("engine/library");
     const { edit } = await load("engine/changes");
     const { CreationQueue } = await load("engine/queue");
-    const { dialogue, setDialogue } = await load("engine/dialogue");
+    const { conversationLimit } = await load("engine/dialogue");
     const { quick } = await load("bridge/fast");
     const ai = await load("bridge/browserAI");
     const lite = mode === "lite";
@@ -28,17 +29,37 @@ async function check(mode, site = false) {
     else if (lite) await ai.configure("https://example.invalid/v1", "mock", "", false);
 
     const w = start("unused-name", "island", 52);
+    make(w, native.cottage, -2, 1, { id: "house", name: "Nest" });
     w.archive.push({ request: "unused-question", answer: "unused-answer", recording: "unused-clip" });
     const g = {
-      w, library: native, recipes: [], queue: [], selected: "guji",
+      w,
+      library: native,
+      recipes: [],
+      queue: [],
+      selected: "guji",
+      selectionVersion: 0,
+      speed: 1,
+      playing: 1,
       repair: { resolveMatching() {} },
-      notify() {}, toast() {}, warn() {}, draftText() {},
-      cancelReply() { this.replyTo = undefined; },
-      retain(_, quote) { assert(!dialogue(quote)); },
-      quote({ request, answer, replyOnly }) {
-        return { request, answer, original: replyOnly.original || request, selected: replyOnly.selected };
+      notify() {},
+      toast() {},
+      warn() {},
+      draftText() {},
+      cancelReply() {
+        this.replyTo = undefined;
       },
-      commit(work, title) { edit(w, native, work, title); },
+      retain() {},
+      quote({ request, answer, replyOnly }) {
+        return {
+          request,
+          answer,
+          original: replyOnly?.original || request,
+          selected: replyOnly?.selected,
+        };
+      },
+      commit(work, title) {
+        return edit(w, native, work, title);
+      },
     };
     const queue = new CreationQueue(g);
     const scenes = [];
@@ -47,17 +68,27 @@ async function check(mode, site = false) {
     globalThis.fetch = async (url, { body }) => {
       if (fail) throw Error("simulated outage");
       const data = JSON.parse(body);
+      assert.doesNotMatch(body, /unused-question|unused-answer|unused-clip/);
       if (lite) assert.doesNotMatch(body, /unused-|recording|"earlier"|connectionId/);
-      assert.equal(url, !lite ? "/imagine" : site ? "/api/world/v1" : "https://example.invalid/v1/chat/completions");
-      const scene = !lite ? data.world : JSON.parse(site ? data.scene : data.messages.at(-1).content.split("\n")[1]);
+      assert.equal(
+        url,
+        !lite ? "/imagine" : site ? "/api/world/v1" : "https://example.invalid/v1/chat/completions",
+      );
+      const scene = !lite
+        ? data.world
+        : JSON.parse(site ? data.scene : data.messages.at(-1).content.split("\n")[1]);
       scenes.push(scene);
       const output = respond
         ? respond()
         : '@@reply {"en":"Answer ' + scenes.length + '","cn":"合成回答"}\n@@world\n[]';
       if (!lite) return new Response(JSON.stringify({ done: true, final: output }) + "\n");
-      return Response.json(site ? { version: 1, output } : {
-        choices: [{ finish_reason: "stop", message: { content: output } }],
-      });
+      return Response.json(
+        site
+          ? { version: 1, output }
+          : {
+              choices: [{ finish_reason: "stop", message: { content: output } }],
+            },
+      );
     };
     async function send(text, id = connectionId) {
       queue.enqueue(text, undefined, false, undefined, g.replyTo, { connectionId: id });
@@ -65,60 +96,99 @@ async function check(mode, site = false) {
       assert(!g.active);
       return w.archive.at(-1);
     }
+
     assert.equal(quick(w, native, "Continue."), "play");
+    // Turn 1 starts clean: never sends persisted archive from disk in either edition.
     const first = await send("My favorite color is purple.");
     assert.equal(first.status, "chat");
-    assert.equal(scenes[0].conversation.length, lite ? 0 : 1);
-    const startChat = () => {
-      g.replyTo = g.quote(first);
-      setDialogue(g.replyTo, true, connectionId);
-    };
-    startChat();
-    const lines = ["What color?", "Actually, green instead.", "Which one now?", "Tell me more.", "Continue."];
+    assert.deepEqual(scenes[0].conversation, []);
+    assert.equal(g.replyTo, undefined, "Continuous dialogue should not force a reply banner");
+
+    // Continuous dialogue runs naturally across 7+ turns and object selection changes
+    // using a 6-turn sliding window without a 5-turn cutoff.
+    const lines = [
+      "What color?",
+      "Actually, green instead.",
+      "Which one now?",
+      "Tell me more.",
+      "Continue.",
+      "What about the sea?",
+      "Why is the sky blue?",
+    ];
     for (const [i, text] of lines.entries()) {
-      const previous = g.replyTo;
-      assert.equal(dialogue(previous).earlier.length, i);
-      assert(!dialogue(structuredClone(previous)));
+      if (i === 2) {
+        g.selected = "house";
+        g.selectionVersion++;
+      }
       const item = await send(text);
       assert.equal(item.status, "chat");
       assert.equal(item.answer, "Answer " + (i + 2));
+      assert.equal(g.replyTo, undefined);
       const scene = scenes.at(-1);
-      assert.deepEqual(scene.replyTo, previous);
-      assert.equal(scene.selected, "guji");
-      assert.equal(scene.replyTo.original, first.request);
-      assert.equal(scene.replyTo.request, lines[i - 1] ?? first.request);
-      assert.deepEqual(scene.conversation, site ? [] : w.archive.slice(1, 1 + i).map(
-        ({ request, answer }) => ({ request, answer }),
-      ));
+      assert.equal(scene.selected, i >= 2 ? "house" : "guji");
+      const expected = w.archive
+        .slice(1, -1)
+        .slice(-conversationLimit)
+        .map(({ request, answer }) => ({ request, answer }));
+      assert.deepEqual(scene.conversation, site ? [] : expected);
+      assert(scene.conversation.length <= conversationLimit);
       if (lite) assert.deepEqual(scene.recent, []);
     }
-    assert(!g.replyTo);
-    await send("What is next?");
-    assert(!scenes.at(-1).replyTo);
-    assert.equal(scenes.at(-1).conversation.length, lite ? 0 : 5);
-    startChat();
-    await send("How about blue?");
-    setDialogue(g.replyTo, false);
-    await send("What now?");
-    assert(!g.replyTo);
-    if (lite) assert.deepEqual(scenes.at(-1).conversation, []);
-    startChat();
-    assert.equal((await send("Build a moon tower.")).status, "failed");
-    assert(!g.replyTo);
-    startChat();
-    await send("Who chose purple?");
-    const quote = g.replyTo;
+    // After 8 total turns, the oldest turn ("My favorite color is purple.") slid out.
+    assert.equal(queue.session.turns.length, conversationLimit);
+    assert.equal(queue.session.turns[0].request, "Actually, green instead.");
+
+    // Explicit quote reply attaches replyTo without duplicating the trailing turn,
+    // and clears the quote banner after sending.
+    const quoted = g.quote(w.archive.at(-1));
+    g.replyTo = quoted;
+    await send("Can you explain more?");
+    assert.equal(g.replyTo, undefined);
+    assert.deepEqual(scenes.at(-1).replyTo, quoted);
+    if (!site) {
+      assert.equal(scenes.at(-1).conversation.length, conversationLimit - 1);
+      assert.notDeepEqual(scenes.at(-1).conversation.at(-1), {
+        request: quoted.request,
+        answer: quoted.answer,
+      });
+    }
+
+    // New topic clears the sliding window and isolates old world events without
+    // deleting persisted archive or forcing a deselection.
+    queue.newTopic();
+    assert.equal(queue.session.turns.length, 0);
+    assert.equal(g.selected, "house");
+    await send("Why do stars twinkle?");
+    assert.deepEqual(scenes.at(-1).conversation, []);
+    assert.deepEqual(scenes.at(-1).recent, []);
+
+    // Failed turns never enter the sliding window; retry preserves clean history.
+    const beforeFail = queue.session.turns.length;
     fail = true;
     await send("What happened?");
     assert(g.failed);
-    assert.equal(dialogue(g.failed.replyTo).earlier.length, 1);
+    assert.equal(queue.session.turns.length, beforeFail);
     fail = false;
-    g.replyTo = g.failed.replyTo;
     await send("What happened?");
-    assert.deepEqual(scenes.at(-1).replyTo, quote);
-    assert.equal(dialogue(g.replyTo).earlier.length, 2);
-    await checkIntent(load, connectionId, scenes, (fn) => { respond = fn; }, site);
+    assert.equal(queue.session.turns.length, beforeFail + 1);
+    assert.equal(queue.session.turns.at(-1).request, "What happened?");
+
+    await checkIntent(load, connectionId, scenes, (fn) => {
+      respond = fn;
+    }, site);
+    await checkMemoryDialogue({
+      load,
+      connectionId,
+      scenes,
+      setRespond: (fn) => {
+        respond = fn;
+      },
+      lite,
+      site,
+      ai,
+    });
     respond = undefined;
+
     if (!lite) {
       const { studioStatus, requestRaw } = await load("bridge/protocol");
       assert.equal(typeof studioStatus, "function", "Bind follow-ups to this process");
@@ -128,28 +198,32 @@ async function check(mode, site = false) {
       globalThis.fetch = async (url, init) => {
         if (url === "/status") {
           assert(!init.body);
-          return Response.json({creationInstance:instance});
+          return Response.json({ creationInstance: instance });
         }
-        assert.equal(url,"/imagine");
-        assert.equal(init.headers["X-Guji-Instance"],"a".repeat(32));
+        assert.equal(url, "/imagine");
+        assert.equal(init.headers["X-Guji-Instance"], "a".repeat(32));
         assert(!init.body.includes(instance));
         posts++;
-        return new Response("",{status:409});
+        return new Response("", { status: 409 });
       };
       await studioStatus();
-      const sendQuote = () => requestRaw(w,native,"Why?",undefined,undefined,controller.signal,()=>{},[],undefined,quote);
-      await assert.rejects(sendQuote,/重新打开/);
-      assert.equal(posts,1);
-      instance="b".repeat(32);
-      await assert.rejects(sendQuote,/重新打开/);
-      assert.equal(posts,1);
+      const sendQuote = () =>
+        requestRaw(w, native, "Why?", undefined, undefined, controller.signal, () => {}, [], undefined, quoted);
+      await assert.rejects(sendQuote, /重新打开/);
+      assert.equal(posts, 1);
+      instance = "b".repeat(32);
+      await assert.rejects(sendQuote, /重新打开/);
+      assert.equal(posts, 1);
     }
+
     if (lite) {
-      const count = scenes.length;
+      // Switching AI connection resets the sliding window so prior turns never leak across providers.
+      assert(queue.session.turns.length > 0);
       await ai.configure("https://example.invalid/v1", "other", "", false);
-      await send("What now?", 2);
-      assert(!g.replyTo);
-      assert.equal(scenes.length, count);
+      queue.syncConnection(2);
+      assert.equal(queue.session.turns.length, 0);
+      await send("Fresh start?", 2);
+      assert.deepEqual(scenes.at(-1).conversation, []);
     }
   } finally {
     globalThis.fetch = original;
@@ -159,4 +233,4 @@ async function check(mode, site = false) {
 await check("production");
 await check("lite");
 await check("lite", true);
-console.log("Dialogue: bounded follow-ups, opt-out, provider isolation and retry passed.");
+console.log("Dialogue: 6-turn sliding window, topic reset, provider isolation and retry passed.");

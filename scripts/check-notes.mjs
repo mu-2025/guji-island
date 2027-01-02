@@ -119,12 +119,12 @@ export async function checkNotes({ server, store, db, keys, read, id, world, sca
     say() {},
     toast() {},
   });
-  follow.watch(1, 3);
-  assert(!follow.active && notes.selected, "an order cannot replace a private note implicitly");
+  follow.watch(1);
+  assert(!follow.action && notes.selected, "an order cannot replace a private note implicitly");
   notes.exit();
-  follow.watch(1, 3);
-  assert.equal(follow.active?.target.kind, "action");
-  follow.exit();
+  follow.watch(1);
+  assert.equal(follow.action?.kind, "action");
+  follow.clear();
   notes.use(held, 3);
   const originalWorld = structuredClone(g.w);
   notes.respond("What color do I like?", 3);

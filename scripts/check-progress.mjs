@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 export async function checkProgress({ fixture, make, native, load, reply }) {
   const { advance } = await load("engine/rules");
   const move = { op: "move", id: "tofu", x: -2, z: 1 };
@@ -7,7 +8,7 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
   const job = () => {
     const f = fixture();
     make(f.g.w, native.puff, 2, -1, { name: "Tofu", id: "tofu", data: { speed: 0.18, fruit: 1 } });
-    f.g.selected = f.g.replyTo.selected = "tofu";
+    f.g.selected = "tofu";
     return f;
   };
   const read = async (h, pattern, text = "Are we there yet?") => {
@@ -35,7 +36,9 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
   await read(f, /Tofu reached Nest/);
   f.g.w.archive = [];
   await read(f, /Tofu reached Nest/, "Continue.");
-  assert(!f.queue.follow.active);
+  // Unrelated conversation works naturally and clears the completed action tracker.
+  assert.equal(await f.send("Why is the wind warm?", reply([], "Summer breeze.", "夏天的微风。")), 1);
+  assert.equal(f.queue.follow.action, undefined);
 
   for (const ops of [
     [{ ...move, x: 9 }],
@@ -46,8 +49,8 @@ export async function checkProgress({ fixture, make, native, load, reply }) {
     const h = job(),
       initial = structuredClone(h.g.w);
     await h.send(request, reply(ops, lie));
-    assert.deepEqual(h.g.w, initial);
     assert.equal(h.commits.length, 0);
+    assert.deepEqual(h.g.w, initial);
     assert(h.notices.length);
   }
   const missing = job();
