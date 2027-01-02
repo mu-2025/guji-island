@@ -61,7 +61,7 @@ function StoragePanel({ g, close }: { g: Game; close: () => void }) {
       <div className="storage-panel" aria-busy={busy}>
         <div className="storage-summary">
           <div>
-            <span>当前档案 · 游戏数据估算</span>
+            <span>此浏览器（当前档案）· 游戏数据估算</span>
             <strong>{usage ? bytes(total) : "—"}</strong>
           </div>
           <button aria-label="刷新用量" disabled={busy} onClick={() => void refresh()}>

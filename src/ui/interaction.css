@@ -479,7 +479,7 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
 }
 .island-capacity summary, .map-preview summary, .engine-copy summary, .observation-position summary {
   cursor: pointer;
-  color: var(--jade);
+  color: var(--teal);
   padding-block: 8px;
   line-height: 1.5;
 }

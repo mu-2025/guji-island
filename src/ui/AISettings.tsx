@@ -28,6 +28,7 @@ import {
 import { providers, type Provider } from "../bridge/aiProviders";
 import type { Game } from "../engine/game";
 import { AIModelPicker } from "./AIModelPicker";
+import { ConfirmDelete } from "./primitives/ConfirmDelete";
 import { Sheet } from "./Sheet";
 import { StorageSettings } from "./StorageSettings";
 import openai from "./providers/openai.svg";
@@ -121,14 +122,22 @@ function SubscriptionForm({ saving, locked, run }: PanelActions & { saving: bool
 type Profile = ReturnType<typeof useProfiles>[number];
 type Service = { preset?: Provider; endpoint: string; profile?: Profile };
 
-function ApiForm({ service, run, locked, back }: PanelActions & { service: Service; back: () => void }) {
+function ApiForm({
+  service,
+  run,
+  locked,
+  back,
+  onBeforeRemove,
+}: PanelActions & { service: Service; back: () => void; onBeforeRemove: () => void }) {
   const existing = useProfiles();
   const profiles = existing.filter((p) => p.endpoint === service.endpoint);
   const [uid, setUid] = useState(service.profile?.uid);
   const saved = profiles.find((p) => p.uid === uid);
   const [address, setAddress] = useState(service.endpoint);
   const [changed, setChanged] = useState(false);
+  const [deleting, setDeleting] = useState<{ uid: string; model: string }>();
   const save = useRef<HTMLButtonElement>(null);
+  const removeBtn = useRef<HTMLButtonElement>(null);
   function reviewScope() {
     const button = save.current;
     button?.focus({ preventScroll: true });
@@ -180,6 +189,7 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
             onChange={(e) => {
               setAddress(service.endpoint);
               setChanged(false);
+              setDeleting(undefined);
               setUid(e.target.value);
             }}
           >
@@ -226,17 +236,13 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
         {saved && (
           <button
             type="button"
+            ref={removeBtn}
             className="ai-remove"
             aria-label="删除配置"
+            aria-haspopup="dialog"
             title="删除配置"
             disabled={locked}
-            onClick={() => {
-              if (confirm("删除 " + saved.model + " 的配置？"))
-                void run(async () => {
-                  await removeProfile(saved.uid);
-                  back();
-                });
-            }}
+            onClick={() => setDeleting({ uid: saved.uid, model: saved.model })}
           >
             <Trash2 size={18} />
           </button>
@@ -245,6 +251,36 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
           保存并启用
         </button>
       </div>
+      {deleting && (
+        <ConfirmDelete
+          title={`删除 ${deleting.model} 的配置？`}
+          cancelLabel="保留"
+          confirmLabel="确认删除"
+          failure="配置没有删除，请重试。"
+          onConfirm={async () => {
+            onBeforeRemove();
+            await removeProfile(deleting.uid);
+          }}
+          onClose={(deleted) => {
+            setDeleting(undefined);
+            if (deleted) {
+              back();
+              return;
+            }
+            requestAnimationFrame(() => removeBtn.current?.focus({ preventScroll: true }));
+          }}
+        >
+          <p>仅删除此浏览器保存的这条 AI 配置。</p>
+          <p className="delete-scope">
+            <Trash2 size={16} aria-hidden />
+            移除已保存的密钥和模型设置
+          </p>
+          <p className="keep-scope">
+            <ShieldCheck size={16} aria-hidden />
+            保留全部世界存档、造物和对话
+          </p>
+        </ConfirmDelete>
+      )}
     </form>
   );
 }
@@ -254,6 +290,8 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
   const [saving, setSaving] = useState(false);
   const [subscription, setSubscription] = useState(false);
   const [service, select] = useState<Service>();
+  const [askClear, setAskClear] = useState(false);
+  const clearBtn = useRef<HTMLButtonElement>(null);
   const profiles = useProfiles();
   const current = useConnection();
   const special =
@@ -271,6 +309,7 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
   const locked = busy || saving;
   const choose = (item?: Service) => {
     select(item);
+    setAskClear(false);
     warn("");
   };
   const run = async (action: () => Promise<void>, close = false) => {
@@ -300,7 +339,13 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
           <span>密钥仅保存在当前浏览器，本站不存储。</span>
         </div>
         {service ? (
-          <ApiForm service={service} run={run} locked={locked} back={() => choose()} />
+          <ApiForm
+            service={service}
+            run={run}
+            locked={locked}
+            back={() => choose()}
+            onBeforeRemove={() => g.cancelReply()}
+          />
         ) : (
           <>
             {profiles.some((p) => p.available) && (
@@ -428,16 +473,45 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
                 {home && <StorageSettings g={g} />}
                 {profiles.length > 1 && (
                   <button
+                    type="button"
+                    ref={clearBtn}
                     className="ai-clear"
+                    aria-haspopup="dialog"
                     disabled={locked}
-                    onClick={() => {
-                      if (confirm("关闭 AI 并清除全部模型配置？")) void run(disconnect);
-                    }}
+                    onClick={() => setAskClear(true)}
                   >
                     清除全部配置
                   </button>
                 )}
               </div>
+            )}
+            {askClear && (
+              <ConfirmDelete
+                title="清除全部 AI 配置？"
+                cancelLabel="保留"
+                confirmLabel="确认清除"
+                failure="配置没有清除，请重试。"
+                onConfirm={async () => {
+                  g.cancelReply();
+                  await disconnect();
+                }}
+                onClose={(cleared) => {
+                  setAskClear(false);
+                  if (!cleared) {
+                    requestAnimationFrame(() => clearBtn.current?.focus({ preventScroll: true }));
+                  }
+                }}
+              >
+                <p>将关闭 AI 并仅删除此浏览器保存的全部模型配置。</p>
+                <p className="delete-scope">
+                  <Trash2 size={16} aria-hidden />
+                  移除全部已保存的密钥、服务商和模型设置
+                </p>
+                <p className="keep-scope">
+                  <ShieldCheck size={16} aria-hidden />
+                  保留全部世界存档、造物、法则和对话
+                </p>
+              </ConfirmDelete>
             )}
           </>
         )}

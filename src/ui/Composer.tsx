@@ -474,7 +474,19 @@ export function Composer({ g }: { g: Game }) {
       <div className={"compose shell" + (rec ? " recording" : "")}>
         {!rec && (
           <>
-            <div className="voice-field" onPointerDown={memory ? undefined : voice.onPointerDown}>
+            <div
+              className="voice-field"
+              onPointerDown={
+                memory
+                  ? (e) => {
+                      if (e.target !== ref.current) {
+                        e.preventDefault();
+                        ref.current?.focus();
+                      }
+                    }
+                  : voice.onPointerDown
+              }
+            >
               <textarea
                 onFocus={memory ? undefined : voice.onFocus}
                 onBlur={memory ? undefined : voice.onBlur}

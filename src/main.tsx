@@ -189,6 +189,21 @@ function App() {
         return;
       }
       if (e.key === "Escape") {
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+        const active = e.target;
+        if (
+          active instanceof HTMLElement &&
+          active.closest(".shelf") &&
+          (active.isContentEditable ||
+            (active instanceof HTMLSelectElement && !active.disabled) ||
+            ((active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
+              !active.readOnly &&
+              !active.disabled))
+        ) {
+          e.preventDefault();
+          active.blur();
+          return;
+        }
         if (g.hidden) {
           g.hidden = false;
           g.notify();

@@ -6,9 +6,10 @@ async (page) => {
       start.port === "4397" || !["127.0.0.1", "localhost", "[::1]"].includes(start.hostname))
     throw Error("Use a dedicated loopback port and a resizable test viewport.");
 
-  // Safari 27.1 examples, then synthetic tablet and layout boundary cases. CSS pixels only.
+  // Safari 27.1 examples, DESIGN.md standard viewports, then synthetic tablet and layout boundary cases.
   const sizes = [
     [382, 580], [951, 585], [951, 620], [385, 571], [669, 867], [594, 368], [382, 580],
+    [1440, 900], [390, 844], [360, 640],
     [1194, 834], [834, 1194], [600, 834], [375, 834], [1194, 834],
     [559, 370], [560, 370], [740, 345], [740, 346], [382, 580],
   ];
@@ -26,16 +27,28 @@ async (page) => {
       samples.push(await page.evaluate((node) => {
         const root = document.documentElement;
         const vp = window.visualViewport;
-        const r = node?.getBoundingClientRect();
         const x = vp?.offsetLeft ?? 0, y = vp?.offsetTop ?? 0;
         const w = vp?.width ?? innerWidth, h = vp?.height ?? innerHeight;
+        let focusInView = null;
+        if (node) {
+          const r = node.getBoundingClientRect();
+          const clipRe = /^(auto|scroll|hidden|clip)$/;
+          let cl = x, ct = y, cr = x + w, cb = y + h;
+          for (let p = node.parentElement; p; p = p.parentElement) {
+            const s = getComputedStyle(p);
+            if (!clipRe.test(s.overflowX) && !clipRe.test(s.overflowY)) continue;
+            const box = p.getBoundingClientRect();
+            if (clipRe.test(s.overflowX)) { cl = Math.max(cl, box.left); cr = Math.min(cr, box.right); }
+            if (clipRe.test(s.overflowY)) { ct = Math.max(ct, box.top); cb = Math.min(cb, box.bottom); }
+          }
+          focusInView = r.width > 0 && r.height > 0 && cr > cl && cb > ct &&
+            r.top >= ct - 1 && r.left >= cl - 1 && r.right <= cr + 1 && r.bottom <= cb + 1;
+        }
         return {
           size: [innerWidth, innerHeight], visible: [w, h], layout: root.dataset.layout,
-          short: root.dataset.viewportShort === "true",
           overflow: Math.max(0, root.scrollWidth - root.clientWidth),
           sameFocus: node ? node === document.activeElement : null,
-          focusInView: r ? r.width > 0 && r.height > 0 && r.top >= y && r.left >= x &&
-            r.right <= x + w && r.bottom <= y + h : null,
+          focusInView,
         };
       }, focus));
     }

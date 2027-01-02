@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 更改偏好或世界规则 | 设置用 SettingsSwitch，法则用 Switch。参见 [录音偏好](../../src/ui/VoiceTracks.tsx) | 用 label 命名。补充说明关联 aria-describedby。含多个操作的行不整行触发 |
 | 操作游戏画面 | [工具栏](../../src/ui/controls.tsx)使用 [Btn](../../src/ui/primitives/Btn.tsx) | 切换项传 pressed。撤销等命令传 off 控制禁用。保留原有悬停和长按提示 |
-| 确认不可撤销的批量删除 | [清除本机录音](../../src/ui/VoiceTracks.tsx)使用 [ConfirmDelete](../../src/ui/primitives/ConfirmDelete.tsx) | 写清范围，默认聚焦取消。调用方负责提交、失败时拒绝 Promise、关闭后恢复焦点。保留单项撤销、原生下载和已有专用确认流程 |
+| 确认不可撤销的批量删除 | [清除本机录音](../../src/ui/VoiceTracks.tsx)与[删除世界](../../src/ui/Worlds.tsx)使用 [ConfirmDelete](../../src/ui/primitives/ConfirmDelete.tsx) | 写清范围，默认聚焦取消，触屏重排入口可启用 guardOpeningTap。调用方负责提交、失败时拒绝 Promise、关闭后恢复焦点。保留单项撤销、原生下载和已有专用确认流程 |
 
 在每个样例里打开「查看用法」可复制相对 src/ui 的引入示例。使用 [检查命令](../ui-components.yaml) 的 preview 一节复测离线页。
 
