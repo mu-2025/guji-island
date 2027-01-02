@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
@@ -51,7 +51,7 @@ function Consent({ recipient }: { recipient: string }) {
     <>
       <label className="ai-consent">
         <input type="checkbox" required />
-        <span>同意向 {recipient} 发送指令、相关对话、场景和英语助手内容。 仅本页有效。</span>
+        <span>同意向 {recipient} 发送指令、相关对话、场景和英语助手内容。仅本页有效，可能计费。</span>
       </label>
       <details className="ai-details">
         <summary>
@@ -128,14 +128,31 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
   const saved = profiles.find((p) => p.uid === uid);
   const [address, setAddress] = useState(service.endpoint);
   const [changed, setChanged] = useState(false);
+  const save = useRef<HTMLButtonElement>(null);
+  function reviewScope() {
+    const button = save.current;
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "end" });
+  }
   const reuse = !changed && saved?.available && saved.remembered ? saved.uid : "";
   return (
     <form
       className="ai-form"
       method="post"
       autoComplete="off"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+        if (e.repeat || e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          if (!e.repeat) reviewScope();
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault();
+        if ((e.nativeEvent as SubmitEvent).submitter !== save.current) {
+          reviewScope();
+          return;
+        }
         const data = new FormData(e.currentTarget);
         const key = String(data.get("key") ?? "").trim();
         void run(async () => {
@@ -201,6 +218,10 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
         initial={saved?.model}
         locked={locked}
       />
+      <p className="ai-disclosure" id="provider-scope">
+        创作会向所选服务发送指令、相关对话、场景、造型代码和法则，可能计费。
+        造型出错时，代码和诊断会发回该服务，最多自动修复一次，可能额外计费。
+      </p>
       <div className="ai-actions">
         {saved && (
           <button
@@ -220,7 +241,7 @@ function ApiForm({ service, run, locked, back }: PanelActions & { service: Servi
             <Trash2 size={18} />
           </button>
         )}
-        <button className="sheet-action" disabled={locked}>
+        <button type="submit" ref={save} className="sheet-action" aria-describedby="provider-scope" disabled={locked}>
           保存并启用
         </button>
       </div>
@@ -282,6 +303,11 @@ function AIPanel({ g, home, dismiss }: { g: Game; home: boolean; dismiss: () => 
           <ApiForm service={service} run={run} locked={locked} back={() => choose()} />
         ) : (
           <>
+            {profiles.some((p) => p.available) && (
+              <p className="ai-disclosure">
+                点已配置的服务即可切换。之后的创作会向它发送指令、相关对话、场景和代码，可能计费。
+              </p>
+            )}
             {special && (
               <div className="ai-line">
                 <button

@@ -26,7 +26,7 @@ import {
 import { splitRecords } from "./records";
 import type { PowerBill } from "../contracts/electricity";
 import type { ActionReceipt } from "../contracts/ports";
-import type { ResourceSelection } from "../contracts/resource-window";
+import type { ResourceSelection, ResourceWindow } from "../contracts/resource-window";
 import { observeResource } from "./resource-window";
 import { native, start } from "./library";
 import { gardenWorld } from "./living/garden-world";
@@ -669,7 +669,9 @@ export class Game {
       );
       return true;
     } catch {
-      this.toast("删除失败，请稍后重试。");
+      this.toast(current && this.book.id !== id
+        ? "删除失败，已切换世界。请在「我的世界」查看原岛后重试。"
+        : "删除失败，请稍后重试。");
       return false;
     } finally {
       this.switching = false;
@@ -962,7 +964,15 @@ export class Game {
     void this.step(n);
   };
   private busy = false;
-  stepMinute = async () => {
+  stepMinute = () => this.manualSteps(1);
+  // Explicit player action only. A reading, preview or service result cannot advance the island.
+  async stepForReading(from: ResourceWindow, minutes: number) {
+    const handle = this.observation;
+    if (!handle?.current(this.w, from) || !Number.isInteger(minutes) || minutes < 1 || minutes > 3)
+      return;
+    await this.manualSteps(minutes, handle);
+  }
+  private async manualSteps(n: number, handle?: ReturnType<typeof observeResource>) {
     if (
       this.speed ||
       this.busy ||
@@ -972,14 +982,16 @@ export class Game {
       document.hidden ||
       this.atHome ||
       this.arriving ||
-      (this.tab !== "detail" && (this.tab !== "overview" || !!this.overviewAt))
+      (this.tab !== "detail" &&
+        (this.tab !== "overview" || !!this.overviewAt) &&
+        !(handle && this.tab === "laws"))
     )
       return;
-    await this.step(1, true);
+    await this.step(n, true, handle);
     this.notify();
     if (!this.switching) await this.persist();
-  };
-  private async step(n: number, manual = false) {
+  }
+  private async step(n: number, manual = false, handle?: ReturnType<typeof observeResource>) {
     const epoch = this.revision,
       entry = this.tab,
       w = this.w;
@@ -992,6 +1004,7 @@ export class Game {
           epoch !== this.revision ||
           this.switching ||
           (manual ? this.speed !== 0 || this.tab !== entry : !this.speed) ||
+          (handle && (this.observation !== handle || this.maintenanceBlocked || this.startingBranch)) ||
           document.hidden ||
           this.dragging ||
           this.repair.running
@@ -1033,6 +1046,7 @@ export class Game {
             );
           break;
         }
+        if (handle && handle !== this.observation) break;
         if (this.stepTo && w.minute >= this.stepTo) {
           this.pause();
           const events = w.history.filter((x) => x.time > w.minute - 1440 && x.source !== "player");

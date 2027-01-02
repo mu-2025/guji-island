@@ -39,10 +39,10 @@ import {
   type ObjectView,
 } from "../engine/observation";
 import { Button } from "./primitives/functional";
-import { testName } from "./RelationWorkshop";
+import { clauseText, objectName, programName, visibleTrace } from "./law-text";
 import { IslandGoalPanel } from "./IslandGoals";
+import { ResourceEntry } from "./ResourceAnalysis";
 import { deadline } from "../engine/relations";
-import type { Test } from "../engine/living/programs";
 import "./overview.css";
 
 type Frame = ReturnType<typeof readFrame>;
@@ -301,17 +301,11 @@ function RuleNote({ w, id }: { w: World; id: string }) {
   const p = w.programs?.find((p) => p.id === id);
   if (!p) return null;
   const c = p.spec;
-  const describe = (t: Test) => {
-    if (!t.read.endsWith(".outsideShelter")) return testName(t);
-    const id = t.read.split(".")[0];
-    return (w.entities.find((e) => e.id === id)?.name ?? id) + (t.value ? "在外" : "已回家");
-  };
   return (
     <details className="overview-rule">
-      <summary>查看当前设置 · {p.name}</summary>
+      <summary>查看当前设置 · {programName(w,p)}</summary>
       <p>
-        {p.on ? "启用" : "停用"} · {c.when?.map(describe).join(c.any ? " 或 " : " 且 ") || "始终"}
-        {c.unless?.length ? "，除非" + c.unless.map(describe).join(" 且 ") : ""}
+        {p.on ? "启用" : "停用"} · {clauseText(w,c)}
       </p>
       <p>
         优先级 {c.priority ?? 0} · {deadline(c)}
@@ -320,7 +314,13 @@ function RuleNote({ w, id }: { w: World; id: string }) {
   );
 }
 function Trail({ w, item, open }: { w: World; item: ObjectView; open?: (no: number) => void }) {
-  const entries = objectTrail(w, item);
+  const entries = objectTrail(w, item).map((entry)=>{
+    if(entry.kind!=="entry")return entry;
+    const found=w.history.find(t=>t.no===entry.no);
+    if(!found)return entry;
+    const {title,why}=visibleTrace(w,found);
+    return {...entry,title,why};
+  });
   return (
     <div className="observation-trail">
       {entries.map((t, i) =>
@@ -367,10 +367,13 @@ function Body({ item }: { item: ObjectView }) {
         ))}
       </div>
       {item.reason && <p>{item.reason}</p>}
-      <small className="observation-position">
+      <details className="observation-position">
+        <summary>位置与高度</summary>
+        <small>
         X {item.x.toFixed(2)}　Z {item.z.toFixed(2)}　高度 {item.y.toFixed(2)} ·{" "}
         {ground.cell < 0 ? "导航网格外" : ground.land ? "陆地范围" : "陆地范围外"}
       </small>
+      </details>
     </>
   );
 }
@@ -380,6 +383,7 @@ export function Observation({ g, e }: { g: Game; e: Entity }) {
     <details className="paper object-observation" open={g.fromOverview || undefined}>
       <summary>状态与足迹 · {stamp(g.w.minute)}</summary>
       <Body item={item} />
+      <ResourceEntry g={g} entity={e} />
       <Button wide variant="pale" onClick={() => g.openOverview()}>
         <Scan size={15} />
         俯视这座岛
@@ -511,7 +515,7 @@ export function Overview({ g }: { g: Game }) {
                 >
                   {frame.items.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name} · {m.id}
+                      {objectName(w,m.id)}
                     </option>
                   ))}
                 </select>

@@ -11,6 +11,12 @@ views:
     module: src/ui/primitives/configuration
     exports: { button: SettingsButton, switch: SettingsSwitch }
     uses: [preferences, sound_settings, world_management, backup, voice_retention]
+skin:
+  source: src/ui/primitives/Skin.ts
+  provider: SkinProvider
+  default: companion
+  options: [companion, classic]
+  applies_to: [switch, world_toolbar, delete_confirmation]
 controls:
   button:
     source: src/ui/primitives/Button.tsx
@@ -25,7 +31,24 @@ controls:
     replaces: 'button[role="switch"]'
     controlled: true
     required: { label: string, checked: boolean, onCheckedChange: "(next: boolean) => void" }
-    optional: { disabled: boolean, aria-describedby: string }
+    optional: { disabled: boolean, aria-describedby: string, skin: SwitchSkin }
+    skins: [companion, classic]
+    skin_default: defaultSwitchSkin
+    skin_provider: SwitchSkinProvider
+  toolbar:
+    source: src/ui/primitives/Btn.tsx
+    required: [icon, label, fire]
+    optional: [pressed, off, tip, panel, cls, size, children, tool]
+    tool: [objects, laws, events, timeline, edit-canvas]
+    example: src/ui/controls.tsx
+  delete_confirmation:
+    source: src/ui/primitives/ConfirmDelete.tsx
+    required: [title, children, cancelLabel, confirmLabel, failure, onConfirm, onClose]
+    optional: [confirmName, guardOpeningTap]
+    example: src/ui/VoiceTracks.tsx
+    initial_focus: cancel
+    pending: block_duplicate_and_dismiss
+    on_failure: keep_open_and_allow_retry
 preserve:
   icon_toolbar: { module: src/ui/controls, export: Btn }
   native: [download_link, sheet_action, segmented_control, tab, checkbox]
@@ -41,6 +64,15 @@ checks:
     exclude_ports: [4397]
     run:
       - playwright-cli run-code --filename=scripts/check-ui-primitives.js
+      - playwright-cli run-code --filename=scripts/check-panel-controls.js
+      - playwright-cli run-code --filename=scripts/check-voice-confirm.js
+  preview:
+    run:
+      - node docs/ui/offline.mjs
+      - playwright-cli -s=guji-preview open "file://$PWD/checks/ui-preview.html"
+      - playwright-cli -s=guji-preview run-code --filename=docs/ui/check.js
+    cleanup:
+      - playwright-cli -s=guji-preview close
   form:
     run:
       - pnpm exec esbuild scripts/ui-primitives.fixture.tsx --bundle --jsx=automatic --outfile=checks/ui-primitives.fixture.js

@@ -17,7 +17,7 @@ try {
   const { sharedMarket } = await load("living/shared-market");
   const { advance, editSnapshot } = await load("rules");
   const { one } = await load("types");
-  const { observeResource } = await load("resource-window");
+  const { observeResource, resourceChoices } = await load("resource-window");
   const { decayReceipt } = await load("living/meter-events");
   const { readFrame } = await load("observation");
   const { capture, forkSnapshot } = await load("snapshots");
@@ -317,6 +317,68 @@ try {
   assert(!next.current(last));
   await g.persist();
   assert.doesNotMatch(JSON.stringify(await storage.getWorld(g.book.id)), /branchRef|worldRef/);
+  {
+    await g.createRelay(false);
+    g.panel("laws");
+    const { initialGoal, goalOptions, goalResource } = await load("island-goals");
+    const box = one(g.w, "basket"),
+      power = one(g.w, "blossom");
+    assert.deepEqual(resourceChoices(box)[0], food);
+    assert(resourceChoices(box).some((s) => s.metric === "servings"));
+    const list = goalOptions(g.w);
+    const stock = list.find((c) => c.kind === "stock" && c.id === power.id);
+    const fresh = list.find((c) => c.kind === "fresh" && c.id === box.id);
+    assert.deepEqual(goalResource(g.w, fresh), food);
+    assert(
+      resourceChoices(power).some((s) => s.metric === "stock" && s.key === goalResource(g.w, stock).key),
+    );
+    const prior = power.port.binding;
+    power.port.binding = "changed";
+    assert.equal(goalResource(g.w, stock), undefined);
+    power.port.binding = prior;
+    const begin = g.w.minute;
+    g.setIslandGoal({ ...initialGoal(g.w), minutes: 4 }, g.w);
+    const inspect = g.watchResource(food);
+    const first = inspect.snapshot();
+    for (const minutes of [-1, 0, 1.5, 4, Infinity, NaN]) await g.stepForReading(first, minutes);
+    await g.stepMinute();
+    assert.equal(g.w.minute, begin);
+    await g.stepForReading(first, 3);
+    assert.deepEqual(
+      inspect.snapshot().samples.map((v) => v.value),
+      [100, 99, 98, 97],
+    );
+    await g.stepForReading(first, 1);
+    assert.equal(g.w.minute, begin + 3);
+    await g.stepForReading(inspect.snapshot(), 3);
+    assert.equal(g.w.minute, begin + 4);
+    assert(g.book.goal.result);
+    const last = inspect.snapshot();
+    inspect.stop();
+    await g.stepForReading(last, 1);
+    assert.equal(g.w.minute, begin + 4);
+  }
+  {
+    await g.createRelay(false);
+    g.panel("detail");
+    const inspect = g.watchResource(food);
+    const atStart = inspect.snapshot();
+    const release = Promise.withResolvers();
+    const previous = g.runner.exec;
+    g.w.laws.push({ on: true });
+    g.runner.exec = () => release.promise;
+    const pending = g.stepForReading(atStart, 3);
+    inspect.stop();
+    g.w.laws.pop();
+    release.resolve([]);
+    await pending;
+    g.runner.exec = previous;
+    assert.equal(g.w.minute, atStart.minute);
+    const fresh = g.watchResource(food);
+    await g.stepForReading(fresh.snapshot(), 1);
+    assert.equal(g.w.minute, atStart.minute + 1);
+    fresh.stop();
+  }
   console.log(
     "Local resource windows: receipts, causality, missing evidence, bounded sampling, branches, batch play and privacy passed.",
   );

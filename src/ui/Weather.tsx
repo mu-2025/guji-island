@@ -34,7 +34,7 @@ export function Climate({ g }: { g: Game }) {
         <Sunrise size={18} />
         {g.stepTo ? "停止推演" : "推演到明早"}
       </Button>
-      <p>让生态和法则逐分钟运行，到明早 8 点自动暂停。你可以随时按暂停停下来。</p>
+      <p>让小岛运行到明早 8 点自动暂停，途中可随时暂停。</p>
       {section("只调整钟表")}
       <div className="options">
         {[

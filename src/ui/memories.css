@@ -90,24 +90,6 @@
 }
 .note-ai-share-row .switch {
   flex: none;
-  width: 39px;
-  height: 23px;
-  border-radius: 25px;
-  background: #c8d5cc;
-  display: flex;
-  justify-content: start;
-  padding: 3px;
-  position: relative;
-}
-.note-ai-share-row .switch:hover:not(:disabled) {
-  background: #9eb7ab;
-}
-.note-ai-share-row .switch[aria-checked="true"] {
-  background: #269874;
-}
-.note-ai-share-row .switch:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 .island-notes .note-empty,
 .island-notes [role="alert"],

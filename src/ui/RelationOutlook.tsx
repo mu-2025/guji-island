@@ -1,6 +1,7 @@
 import { GoalProjection, useProjection } from "./GoalProjection";
 import { Button } from "./primitives/functional";
-import { clock } from "../engine/types";
+import { forecastText } from "./law-text";
+import { clock, type World } from "../engine/types";
 import { futureClock, windowMinutes, type Outlook } from "../engine/relation-forecast";
 import type { Comparison } from "./project-edit";
 
@@ -8,11 +9,13 @@ export type Period = "first" | "goal" | "future";
 
 export function RelationOutlook({
   view,
+  world,
   revise,
   period,
   select,
 }: {
   view: Comparison;
+  world: World;
   revise?: { priority: number; run: () => void };
   period: Period;
   select: (period: Period) => void;
@@ -89,14 +92,14 @@ export function RelationOutlook({
               <tbody>
                 {outcome.rows.map((r, i) => (
                   <tr key={i} data-change={r.before !== r.after}>
-                    <th scope="row">{r.label}</th>
+                    <th scope="row">{forecastText(world, r.label)}</th>
                     <td>{r.before}</td>
                     <td>{r.after}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p>{outcome.note}</p>
+            <p>{forecastText(world, outcome.note)}</p>
           </>
         ) : (
           <p>{problem || "正在对照两种设置…"}</p>

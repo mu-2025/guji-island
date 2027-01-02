@@ -1,0 +1,106 @@
+.shelf .relation-builder label[hidden] {
+  display: none;
+}
+.shelf .program-summary details {
+  padding-top: 0;
+}
+.shelf .program-summary .program-sentence + details summary {
+  color: #477169;
+}
+.shelf .program-summary .split > b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.shelf .program-summary .program-sentence {
+  color: var(--ink);
+  margin: 9px 0 4px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.program-summary details summary {
+  color: var(--teal);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 7px 0;
+  min-height: 36px;
+}
+.program-summary .program-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.program-summary .link {
+  min-height: 36px;
+}
+.program-remove {
+  flex: 1 0 100%;
+}
+.program-remove .link + .link {
+  margin-left: 14px;
+}
+.relation-builder {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  min-width: 0;
+}
+.shelf .relation-builder label {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.relation-builder label span {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.relation-builder svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--teal);
+}
+.shelf .relation-builder select {
+  width: 100%;
+  min-width: 0;
+  appearance: none;
+  cursor: pointer;
+  padding: 9px 30px 9px 11px;
+  border-radius: 12px;
+  min-height: 43px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid #c7dfd5;
+}
+.shelf .relation-builder .relation-frequency span {
+  grid-column: 2;
+}
+.shelf .relation-builder .relation-frequency select {
+  background: transparent;
+  color: var(--teal);
+  border: 0;
+  font-weight: 600;
+  min-height: 36px;
+  padding-block: 5px;
+}
+.shelf .relation-builder select:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 1px;
+}
+.shelf .relation-builder [role="status"] {
+  color: var(--teal);
+  margin: 0;
+}
+.shelf .relation-builder .action {
+  margin: 0;
+  min-height: 44px;
+}

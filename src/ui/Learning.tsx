@@ -358,9 +358,7 @@ export function English({ g }: { g: Game }) {
                 {busy ? <LoaderCircle size={14} className="spin" /> : <RotateCw size={14} />}
                 {busy ? "正在想…" : "换一组"}
               </button>
-            ) : (
-              <AISettings g={g} learning />
-            ),
+            ) : null,
           )}
           {lite && connection && (
             <small className="study-notice">物体、时间和天气将发给 {connection.model}，可能计费</small>
@@ -414,6 +412,12 @@ export function English({ g }: { g: Game }) {
           对话复盘
         </button>
       </div>
+      {current === "suggest" && !ready && lite && (
+        <div className="split study-more">
+          <span>用 AI 换一组灵感</span>
+          <AISettings g={g} learning />
+        </div>
+      )}
     </div>
   );
 }

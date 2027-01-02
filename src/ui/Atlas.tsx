@@ -1,3 +1,4 @@
+import { visibleTrace } from "./law-text";
 import { Button, Switch } from "./primitives/functional";
 import { ModelHealth } from "./ModelHealth";
 import { AbilityEditor } from "./AbilityEditor";
@@ -170,7 +171,10 @@ export function Capacity({ g }: { g: Game }) {
   const { total, maxTotal, custom, maxCustom } = capacity(g.w);
   return (
     <div className="island-capacity">
-      岛上物体 {total}/{maxTotal} · 内置和自创 {custom}/{maxCustom}
+      <details>
+        <summary>岛上 {total} 件 · 查看容量</summary>
+        总数 {total}/{maxTotal} · 内置和自创 {custom}/{maxCustom}
+      </details>
       {custom >= maxCustom ? (
         <div>造物名额已满。移除一件内置或自创造物才能再添一件，隐藏仍占名额。</div>
       ) : total >= maxTotal ? (
@@ -528,7 +532,7 @@ export function Detail({ g }: { g: Game }) {
                 />
               </div>
             </div>
-            <p>开启「编辑」后，拖动物体或名字平移，拖 ↕ 升降。</p>
+            <p>点「编辑」可拖动位置和高度。</p>
           </>
         ) : (
           <p>已固定在原地，法则也不能移动它。</p>
@@ -602,13 +606,11 @@ export function Detail({ g }: { g: Game }) {
               </dd>
             </div>
           ))}
-        <div>
-          <dt>坐标</dt>
-          <dd>
-            {e.x.toFixed(1)}, {e.z.toFixed(1)}
-          </dd>
-        </div>
       </dl>
+      <details className="model-health">
+        <summary>位置坐标</summary>
+        X {e.x.toFixed(1)}　Z {e.z.toFixed(1)}
+      </details>
       {phases.length > 0 && (
         <>
           {section("影响过它的法则")}
@@ -624,7 +626,7 @@ export function Detail({ g }: { g: Game }) {
       {events.map((item) => (
         <button className="row" key={item.no} onClick={() => g.seen(item.no)}>
           <div>
-            <b>{item.title}</b>
+            <b>{visibleTrace(g.w,item).title}</b>
             <small>{stamp(item.time)}</small>
           </div>
           <Chevron />

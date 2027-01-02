@@ -423,3 +423,13 @@
     padding-block: 7px;
   }
 }
+
+.ai-panel .ai-disclosure {
+  margin: 12px 0;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: #eef5ec;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}

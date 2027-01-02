@@ -385,6 +385,12 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
 .voice-row button:nth-child(3) {
   color: #b44727;
 }
+.worlds-settings .voice-pref .setting-link.danger {
+  min-height: 40px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
 .voice-pref .switch {
   flex-shrink: 0;
 }
@@ -520,4 +526,20 @@ html[data-layout="landscape"] .pin:has(.object-tag):not([hidden]) {
   min-height: 30px;
   border-radius: 16px;
   padding: 4px 10px;
+}
+
+.study-more {
+  margin-bottom: 4px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.island-capacity summary, .map-preview summary, .engine-copy summary, .observation-position summary {
+  cursor: pointer;
+  color: var(--jade);
+  padding-block: 8px;
+  line-height: 1.5;
+}
+.map-preview summary, .engine-copy summary {
+  font-size: 14px;
+  font-weight: 650;
 }
