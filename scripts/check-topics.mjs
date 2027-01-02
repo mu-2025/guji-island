@@ -139,7 +139,7 @@ export async function checkTopics({ load, fixture, reply, scenes, connectionId, 
     assert.equal(commits.length, 0);
   }
 
-  // Going home or starting a new topic while a request is in flight discards the late response.
+  // Going home while a read-only chat request is in flight discards the late chat reply.
   for (const offline of [true, false]) {
     const { g, queue, send, commits } = fixture();
     await send(moon, answer, {
@@ -153,6 +153,62 @@ export async function checkTopics({ load, fixture, reply, scenes, connectionId, 
     assert(!g.failed && !g.replyTo && !g.active);
     assert.equal(commits.length, 0);
     assert.equal(queue.session.turns.length, 0);
+  }
+
+  // Going home must preserve an in-flight ordinary creation (and keep retry on failure)
+  // without repopulating the cleared page-local conversation window.
+  {
+    const { g, queue, send, commits } = fixture();
+    const build = reply([{ op: "create", kind: "grove", id: "pine", name: "Pine" }], "Added Pine.", "种下了松树。");
+    await send("Create a cozy tree.", build, {
+      during() {
+        g.atHome = true;
+        queue.leaveReplies();
+        g.atHome = false;
+      },
+    });
+    assert.equal(commits.length, 1);
+    assert(g.w.entities.some((e) => e.id === "pine"));
+    assert.equal(queue.session.turns.length, 0);
+  }
+  {
+    const { g, queue, send, commits } = fixture();
+    await send("Create a cozy tree.", answer, {
+      during() {
+        g.atHome = true;
+        queue.leaveReplies();
+        g.atHome = false;
+        throw Error("temporary outage");
+      },
+    });
+    assert.equal(commits.length, 0);
+    assert(g.failed, "failed ordinary creation after leaving home must remain retryable");
+  }
+
+  // Starting a new topic while another request is running cancels queued quoted replies
+  // so old-topic quotes are never sent after the reset.
+  {
+    const { g, queue, send } = fixture();
+    const oldQuote = {
+      request: "My favorite color is purple.",
+      answer: "You like purple.",
+      original: "My favorite color is purple.",
+      selected: "house",
+    };
+    let queued = false;
+    const before = scenes.length;
+    await send(moon, answer, {
+      during() {
+        if (queued) return;
+        queued = true;
+        queue.enqueue("Follow up on old quote.", undefined, true, undefined, oldQuote, { connectionId });
+        assert.equal(g.queue.length, 1);
+        queue.enqueue("New topic.", undefined, false, undefined, undefined, { connectionId });
+        assert.equal(g.queue.length, 0);
+      },
+    });
+    assert.equal(scenes.length, before + 1);
+    assert(!scenes.slice(before).some((s) => s.replyTo?.request === oldQuote.request));
   }
 
   // A targeted write whose selection changes while in flight is rejected with a warning.

@@ -90,6 +90,7 @@ export class CreationQueue {
   readonly session = new DialogueWindow();
   readonly follow: FollowUp;
   private sessionVersion = 0;
+  private topicVersion = 0;
   constructor(private game: Game) {
     this.follow = new FollowUp(game, this.session);
   }
@@ -99,12 +100,31 @@ export class CreationQueue {
   clearOffer() {
     this.offer = undefined;
   }
+  private cancelPendingReplies() {
+    const g = this.game;
+    if (g.active?.replyTo || g.active?.replace) {
+      g.active.abort.abort();
+      g.retain("");
+    }
+    g.queue = g.queue.filter((j) => {
+      if (j.replyTo || j.replace) j.abort.abort();
+      return !j.replyTo && !j.replace;
+    });
+  }
   syncConnection = (connectionId?: number) => {
     const had = this.session.sync(connectionId);
-    if (!had) return;
+    const pending =
+      !!this.offer ||
+      !!this.game.replyTo ||
+      !!this.game.active?.replyTo ||
+      !!this.game.active?.replace ||
+      this.game.queue.some((j) => j.replyTo || j.replace);
+    if (!had && !pending) return;
     this.sessionVersion++;
+    this.topicVersion++;
     this.clearOffer();
     this.follow.clear();
+    this.cancelPendingReplies();
     if (this.game.notes) this.game.notes.pendingColor = undefined;
     if (this.game.replyTo) this.game.cancelReply();
     this.game.notify();
@@ -117,16 +137,18 @@ export class CreationQueue {
     if (g.notes) g.notes.pendingColor = undefined;
     this.session.reset(true);
     this.sessionVersion++;
+    this.topicVersion++;
     if (g.failed?.replyTo) g.failed = undefined;
     g.replyTo = undefined;
     g.error = "";
+    this.cancelPendingReplies();
     if (g.draft === acceptRemoval || g.draft === keepObject) g.draftText("");
     g.retain("");
     g.toast("已开启新话题，不再携带之前的对话。");
   };
   // Going home unmounts the composer but keeps the same Game instance.
   // End pending replies and clear the page-local session without cancelling
-  // unrelated creations.
+  // unrelated ordinary creations.
   leaveReplies = () => {
     this.game.notes?.reset();
     this.follow.clear();
@@ -139,14 +161,7 @@ export class CreationQueue {
       g.error = "";
       g.cancelReply();
     }
-    if (g.active?.replyTo) {
-      g.active.abort.abort();
-      g.retain("");
-    }
-    g.queue = g.queue.filter((j) => {
-      if (j.replyTo) j.abort.abort();
-      return !j.replyTo;
-    });
+    this.cancelPendingReplies();
   };
   bindOffer(item: Offer["item"], quote: ReplyTo) {
     if (this.offer?.item === item) this.offer.quote ??= quote;
@@ -518,6 +533,7 @@ export class CreationQueue {
     const j = (this.game.active = this.game.queue.shift()!);
     const quote = j.replyTo;
     const epoch = this.sessionVersion;
+    const topic = this.topicVersion;
     j.start = performance.now();
     const signal = j.abort.signal;
     const status = (label: string) => {
@@ -529,7 +545,14 @@ export class CreationQueue {
     let source: World | undefined;
     let scope: Intent | undefined;
     let offerId: string | undefined;
+    const stale = () => {
+      if (topic !== this.topicVersion) return true;
+      if (epoch === this.sessionVersion) return false;
+      const text = (j.audio ? j.heard : j.text) || "";
+      return !!quote || !!j.replace || roofRequest(text) || scope?.kind === "chat";
+    };
     try {
+      signal.throwIfAborted();
       if (j.recovery) {
         const { world, ids, error, frame } = j.recovery;
         const kind = visual(one(world, ids[0])!);
@@ -714,7 +737,7 @@ export class CreationQueue {
         a?.kind === b?.kind && a?.visual === b?.visual && a?.name === b?.name && a?.born === b?.born;
       const subject = scope?.kind === "creative" ? scope.subject : undefined;
       const validate = () => {
-        if (epoch !== this.sessionVersion)
+        if (stale())
           throw new Refused("对话已切换，这次回复已忽略。");
         const change = scope?.kind === "single" ? scope.change : undefined;
         if ((change && change.op !== "env") || subject || j.replace || offerId) {
@@ -936,7 +959,7 @@ export class CreationQueue {
           g.warn(e.message);
           return;
         }
-        if (epoch !== this.sessionVersion) {
+        if (stale()) {
           this.game.retain("");
           return;
         }
@@ -998,6 +1021,7 @@ export class CreationQueue {
     if (this.game.notes) this.game.notes.pendingColor = undefined;
     this.session.reset(false);
     this.sessionVersion++;
+    this.topicVersion++;
     this.clearOffer();
     this.recent.delete(this.game.w);
     this.game.active?.abort.abort();
